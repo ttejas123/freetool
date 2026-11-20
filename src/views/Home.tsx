@@ -41,6 +41,7 @@ import { trackPageView } from '../lib/analytics';
 import { TypingText } from '../components/ui/TypingText';
 import { Counter } from '../components/ui/Counter';
 import { UpcomingTools } from '../components/home/UpcomingTools';
+import { HeroArtwork } from '../components/home/HeroArtwork';
 
 const getCategoryConfig = (category: string) => {
   const cat = category.toLowerCase();
@@ -393,69 +394,89 @@ export const Home = () => {
     <div className="flex-1 w-full bg-transparent transition-colors duration-200 overflow-x-hidden">
 
       {/* Hero Section */}
-      <section className="relative pt-32 pb-48 overflow-hidden">
-        {/* Title Highlight Glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-brand-500/10 blur-[120px] rounded-full pointer-events-none z-0 opacity-40" />
+      <section className="relative pt-20 md:pt-24 pb-40 overflow-hidden">
+        <div className="container mx-auto px-6 relative z-10">
+          <div className="text-center">
+            <div className="inline-flex items-center gap-2.5 text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-[0.25em] mb-6 anim-fade-up anim-delay-0">
+              <span className="w-2 h-2 rounded-full bg-brand-500" aria-hidden="true" />
+              Independent software studio
+            </div>
 
-        <div className="container mx-auto px-6 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-500/10 text-brand-500 text-[10px] font-black mb-10 border border-brand-500/20 uppercase tracking-[0.2em] shadow-sm anim-fade-up anim-delay-0">
-            <Sparkles className="w-4 h-4" />
-            <span>OVER <Counter value={100} duration={1.5} />+ FREE TOOLS FOR DEVELOPERS</span>
+            <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-[6.5rem] font-black tracking-[-0.06em] leading-[0.92] mb-6 anim-fade-up anim-delay-1">
+              <span className="block text-gray-900 dark:text-white">We build software.</span>
+              <span className="block text-gray-500 dark:text-gray-400">We make tools.</span>
+            </h1>
+
+            <p className="text-lg text-gray-500 dark:text-gray-400 max-w-xl mx-auto leading-relaxed anim-fade-up anim-delay-2">
+              Websites and apps for businesses. Free utilities for everyday work.
+            </p>
           </div>
 
-          <h1 className="text-6xl md:text-8xl font-black tracking-tighter text-gray-900 dark:text-white mb-10 leading-[0.9] anim-fade-up anim-delay-1">
-            Scale your workflow.<br />
-            <span className="text-gradient drop-shadow-sm">
-              {"Fast. Free. Secure.".split(" ").map((word, i) => (
-                <span
-                  key={i}
-                  className={`inline-block mr-4 text-gradient anim-fade-up`}
-                  style={{ animationDelay: `${0.2 + i * 0.04}s` }}
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-4 max-w-6xl mx-auto text-left anim-fade-up anim-delay-3">
+            {/* Card: Build with us */}
+            <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0A0A] overflow-hidden flex flex-col">
+              <div className="relative h-56 md:h-64 bg-[#030712] overflow-hidden">
+                <HeroArtwork />
+              </div>
+              <div className="p-6 flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl md:text-[2rem] font-black tracking-[-0.05em] leading-tight text-gray-900 dark:text-white">Build with us</h2>
+                  <p className="text-sm md:text-base text-gray-500 dark:text-gray-400 mt-1">Websites, apps and custom software.</p>
+                </div>
+                <a
+                  href="/contact"
+                  className="shrink-0 px-5 py-2.5 rounded-full bg-brand-500 hover:bg-brand-600 text-white text-sm font-bold transition-colors"
                 >
-                  {word}
-                </span>
-              ))}
-            </span>
-          </h1>
+                  Explore services
+                </a>
+              </div>
+            </div>
 
-          <p className="text-xl text-gray-500 dark:text-gray-400 max-w-2xl mx-auto mb-14 leading-relaxed font-medium anim-fade-up anim-delay-2">
-            <TypingText text="Professional-grade tools for modern engineers. No tracking, no accounts—just pure performance in the browser." />
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-6 anim-fade-up anim-delay-3">
-            <button
-              onClick={() => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' })}
-              className="w-full sm:w-auto px-10 py-5 bg-gray-900 dark:bg-white text-white dark:text-black rounded-2xl font-black text-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3 shadow-2xl shadow-brand-500/20 active:shadow-none"
-            >
-              Explore All Tools
-              <ArrowRight className="w-6 h-6" />
-            </button>
-            <button
-              onClick={() => {
-                const newParams = new URLSearchParams(searchParams.toString());
-                newParams.set('tab', 'top');
-                router.replace(`${pathname}?${newParams.toString()}`, { scroll: false });
-                document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="w-full sm:w-auto px-10 py-5 glass rounded-2xl font-black text-xl hover:bg-white dark:hover:bg-white/10 transition-all border border-gray-200 dark:border-white/10 active:scale-95 shadow-xl"
-            >
-              View Popular
-            </button>
-          </div>
-
-          <div className="mt-20 flex flex-wrap items-center justify-center gap-8 md:gap-16 opacity-30 anim-fade-up anim-delay-4">
-             <div className="flex items-center gap-2 font-bold text-xs hover:text-brand-500 transition-colors cursor-default">
-                <Shield className="w-5 h-5 text-brand-500" />
-                PRIVACY FIRST
-             </div>
-             <div className="flex items-center gap-2 font-bold text-xs hover:text-amber-500 transition-colors cursor-default">
-                <Zap className="w-5 h-5 text-amber-500" />
-                ULTRA FAST
-             </div>
-             <div className="flex items-center gap-2 font-bold text-xs hover:text-accent-purple transition-colors cursor-default">
-                <Clock className="w-5 h-5 text-accent-purple" />
-                NO LOGIN REQ.
-             </div>
+            {/* Card: Use free tools */}
+            <div className="rounded-2xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0A0A] overflow-hidden flex flex-col">
+              <div
+                className="relative h-56 md:h-64 bg-gray-50 dark:bg-white/[0.03] flex items-center justify-center px-6 overflow-hidden"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(to right, rgb(128 128 128 / 0.12) 1px, transparent 1px), linear-gradient(to bottom, rgb(128 128 128 / 0.12) 1px, transparent 1px)',
+                  backgroundSize: '24px 24px',
+                }}
+                aria-hidden="true"
+              >
+                <div className="w-full max-w-sm bg-white dark:bg-[#111] rounded-lg border border-gray-200 dark:border-white/10 shadow-xl overflow-hidden">
+                  <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-white/10">
+                    <span className="flex gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
+                    </span>
+                    <span className="font-mono text-[11px] text-gray-500">free-tool.json</span>
+                  </div>
+                  <pre className="font-mono text-xs leading-[1.7] text-gray-800 dark:text-gray-200 px-3 py-3 m-0">
+                    {'{'}{'\n'}
+                    {'  '}<span className="font-semibold text-gray-900 dark:text-white">&quot;tool&quot;</span>: <span className="text-brand-500">&quot;JSON Formatter&quot;</span>,{'\n'}
+                    {'  '}<span className="font-semibold text-gray-900 dark:text-white">&quot;runsIn&quot;</span>: <span className="text-brand-500">&quot;browser&quot;</span>,{'\n'}
+                    {'  '}<span className="font-semibold text-gray-900 dark:text-white">&quot;price&quot;</span>: <span className="text-brand-500">0</span>{'\n'}
+                    {'}'}
+                  </pre>
+                  <div className="px-3 py-1.5 border-t border-gray-100 dark:border-white/10 bg-gray-50 dark:bg-white/5 font-mono text-[11px] text-gray-500">
+                    ✓ Valid JSON
+                  </div>
+                </div>
+              </div>
+              <div className="p-6 flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl md:text-[2rem] font-black tracking-[-0.05em] leading-tight text-gray-900 dark:text-white">Use free tools</h2>
+                  <p className="text-sm md:text-base text-gray-500 dark:text-gray-400 mt-1">Format, convert and work with data.</p>
+                </div>
+                <button
+                  onClick={() => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="shrink-0 px-5 py-2.5 rounded-full border-2 border-gray-900 dark:border-white text-gray-900 dark:text-white text-sm font-bold hover:bg-gray-900 hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors"
+                >
+                  Browse tools
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
