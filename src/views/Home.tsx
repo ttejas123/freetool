@@ -247,6 +247,20 @@ const ToolCard = React.memo(({
 
 ToolCard.displayName = 'ToolCard';
 
+/** Slides its child in from the right the first time it scrolls into view. */
+const SlideInRight = ({ children, delayMs = 0 }: { children: React.ReactNode; delayMs?: number }) => {
+  const ref = useInView({ threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+  return (
+    <div
+      ref={ref as React.RefObject<HTMLDivElement>}
+      className="slide-in-right h-full"
+      style={{ transitionDelay: `${delayMs}ms` }}
+    >
+      {children}
+    </div>
+  );
+};
+
 export const Home = () => {
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -391,7 +405,7 @@ export const Home = () => {
   const statsRef = useInView();
 
   return (
-    <div className="flex-1 w-full bg-transparent transition-colors duration-200 overflow-x-hidden">
+    <div className="flex-1 w-full bg-transparent transition-colors duration-200 overflow-x-clip">
 
       {/* Hero Section */}
       <section className="relative pt-20 md:pt-24 pb-40 overflow-hidden">
@@ -670,7 +684,8 @@ export const Home = () => {
            })}
         </div>
 
-        <div id="tool-listing" className="flex flex-col md:flex-row items-center justify-between mb-16 gap-8 px-2 scroll-mt-24">
+        {/* Sticky listing bar: stays under the header while scrolling through the tools */}
+        <div id="tool-listing" className="sticky top-[var(--header-offset,64px)] transition-[top] duration-300 z-30 -mx-6 px-8 py-4 mb-12 bg-white/85 dark:bg-[#050505]/85 backdrop-blur-xl border-b border-gray-100 dark:border-white/5 flex flex-col md:flex-row items-center justify-between gap-4 md:gap-8 scroll-mt-24">
            <div className="flex flex-col">
               <h3 className="text-4xl font-black text-gray-900 dark:text-white capitalize leading-tight">
                 {selectedCategory === 'All' ? tab === 'top' ? 'Trending Tools' : 'Global collection' : `${selectedCategory}`}
@@ -710,16 +725,17 @@ export const Home = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8 min-h-[400px]">
             {filteredTools.length > 0 ? (
-              filteredTools.map((tool) => (
-                <ToolCard 
-                  key={tool.id} 
-                  tool={tool} 
-                  stats={metrics[tool.id] || getToolMetricsSync(tool.id)}
-                  globalRank={rankedTools.findIndex(t => t.id === tool.id) + 1}
-                  catClass={getCategoryColor(tool.category)}
-                  isPinned={pinnedToolIds.includes(tool.id)}
-                  onTogglePin={handleTogglePin}
-                />
+              filteredTools.map((tool, index) => (
+                <SlideInRight key={tool.id} delayMs={(index % 4) * 80}>
+                  <ToolCard
+                    tool={tool}
+                    stats={metrics[tool.id] || getToolMetricsSync(tool.id)}
+                    globalRank={rankedTools.findIndex(t => t.id === tool.id) + 1}
+                    catClass={getCategoryColor(tool.category)}
+                    isPinned={pinnedToolIds.includes(tool.id)}
+                    onTogglePin={handleTogglePin}
+                  />
+                </SlideInRight>
               ))
             ) : (
               <div className="col-span-full flex flex-col items-center justify-center py-48 text-center anim-fade-up">

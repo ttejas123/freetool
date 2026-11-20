@@ -100,6 +100,27 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Hide the header while scrolling down, bring it back when scrolling up.
+  const [isHeaderHidden, setIsHeaderHidden] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastY;
+      if (Math.abs(delta) < 6) return; // ignore tiny jitter
+      setIsHeaderHidden(delta > 0 && y > 120);
+      lastY = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  const headerHidden = isHeaderHidden && !isMobileMenuOpen && !showSearchDropdown;
+
+  // Let sticky elements on the page (e.g. the tools bar) sit right under the header.
+  useEffect(() => {
+    document.documentElement.style.setProperty('--header-offset', headerHidden ? '0px' : '64px');
+  }, [headerHidden]);
+
   useEffect(() => {
     const consent = localStorage.getItem('cookie_consent');
     if (consent === 'granted') {
@@ -159,14 +180,14 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col transition-colors duration-300 bg-transparent overflow-x-hidden ${isFullScreen ? 'h-screen overflow-hidden' : ''}`}>
+    <div className={`min-h-screen flex flex-col transition-colors duration-300 bg-transparent overflow-x-clip ${isFullScreen ? 'h-screen overflow-hidden' : ''}`}>
       <BackgroundEffects />
       {/* Premium Navbar */}
       {!isFullScreen && (
         <header 
           className={`sticky top-0 z-50 w-full transition-all duration-300 ${
             isScrolled ? 'py-3 glass shadow-sm' : 'py-5 bg-transparent'
-          }`}
+          } ${headerHidden ? '-translate-y-full' : 'translate-y-0'}`}
         >
           <div className="container mx-auto px-6 flex items-center justify-between gap-8">
             <div className="flex items-center gap-10">

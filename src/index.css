@@ -156,6 +156,24 @@
     transform: translateY(0);
   }
 
+  /* Tool cards: slide in from the right when they scroll into view */
+  .slide-in-right {
+    opacity: 0;
+    transform: translateX(80px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .slide-in-right.in-view {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slide-in-right {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+  }
+
   /* ─── Tool Description Styling ─────────────────────────────────────── */
   .tool-description h3 {
     @apply text-2xl md:text-3xl font-black tracking-tight text-gray-900 dark:text-white mt-16 mb-8 flex items-center gap-3;
