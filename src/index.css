@@ -22,7 +22,21 @@
   --color-cat-seo: #f59e0b;
   --color-cat-text: #6366f1;
 
-  --font-sans: 'Inter', 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  /* FreeTool studio palette (pastel cards + ink) */
+  --color-ft-ink: #141414;
+  --color-ft-lavender: #e6dff8;
+  --color-ft-lime: #d4fbb6;
+  --color-ft-pink: #fbcaca;
+  --color-ft-yellow: #fcf0b6;
+  --color-ft-sky: #d4e4f8;
+  --color-ft-purple: #5b2be0;
+  --color-ft-mist: #f3f1f8;
+  --color-ft-orange: #ff5a36;
+  --color-ft-violet: #c8b6f9;
+  --color-ft-lilac: #eee7fd;
+  --color-ft-stone: #e4e4e7;
+
+  --font-sans: var(--font-figtree), 'Inter', ui-sans-serif, system-ui, sans-serif;
 
   --animate-float: float 6s ease-in-out infinite;
   --animate-float-slow: float 8s ease-in-out infinite;
@@ -124,6 +138,45 @@
   to   { opacity: 1; transform: scale(1); }
 }
 
+@keyframes ftBlink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+
+@keyframes ftWave {
+  0%, 100% { transform: scaleY(0.45); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes ftPixelPop {
+  from { opacity: 0; transform: scale(0.3); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ftRowIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ftBarGrow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes ftWallUp {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+
+@keyframes ftWallDown {
+  from { transform: translateY(-50%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes ftSpin {
+  to { transform: rotate(360deg); }
+}
+
 @keyframes progressFill {
   from { width: 0; }
   to   { width: var(--progress-width, 0%); }
@@ -166,6 +219,42 @@
     opacity: 1;
     transform: translateX(0);
   }
+  /* Hero collage micro-animations */
+  .anim-blink {
+    transform-origin: center;
+    animation: ftBlink 5s ease-in-out infinite;
+  }
+  .anim-wave {
+    transform-origin: center;
+    animation: ftWave 1.2s ease-in-out infinite;
+  }
+  .anim-spin-slow {
+    animation: ftSpin 18s linear infinite;
+  }
+  /* Icon wall: each column holds its icons twice, so moving by -50% loops seamlessly */
+  .anim-wall-up {
+    animation: ftWallUp 14s linear infinite;
+  }
+  .anim-wall-down {
+    animation: ftWallDown 14s linear infinite;
+  }
+  /* Hero tool scene: pixels pop in one by one (delay set inline) */
+  .anim-pixel-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ftPixelPop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .anim-row-in {
+    animation: ftRowIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .anim-bar-grow {
+    transform-origin: bottom;
+    animation: ftBarGrow 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .anim-blink, .anim-wave, .anim-spin-slow, .anim-wall-up, .anim-wall-down, .anim-pixel-pop, .anim-row-in, .anim-bar-grow { animation: none; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .slide-in-right {
       opacity: 1;

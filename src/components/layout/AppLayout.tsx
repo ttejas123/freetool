@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toolRegistry } from '@/tools/toolRegistry';
@@ -10,20 +10,12 @@ import { useToolStore } from '@/store/toolStore';
 import { 
   Moon, 
   Sun, 
-  Search, 
-  Plus, 
-  Menu, 
-  X, 
+  Search,
+  Plus,
   Github, 
   Twitter, 
   Eye, 
   Compass,
-  ChevronDown,
-  LayoutGrid,
-  Newspaper,
-  Zap,
-  Info,
-  Mail
 } from 'lucide-react';
 import { ToastContainer } from '../ui/Toast';
 import { trackPageView } from '@/lib/analytics';
@@ -32,6 +24,7 @@ import { getCachedMetrics } from '@/lib/toolStats';
 import { BackgroundEffects } from '../ui/BackgroundEffects';
 import { CommandPalette } from '../ui/CommandPalette';
 import { RichToolDescription } from '../ui/RichToolDescription';
+import { Logo } from '../ui/Logo';
 
 const getCategoryColor = (category: string) => {
   const cat = category.toLowerCase();
@@ -116,6 +109,17 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   }, []);
   const headerHidden = isHeaderHidden && !isMobileMenuOpen && !showSearchDropdown;
 
+  // Close the + menu when clicking anywhere outside the header.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) setIsMobileMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [isMobileMenuOpen]);
+
   // Let sticky elements on the page (e.g. the tools bar) sit right under the header.
   useEffect(() => {
     document.documentElement.style.setProperty('--header-offset', headerHidden ? '0px' : '64px');
@@ -150,6 +154,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowSearchDropdown(false);
+        setIsMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -184,103 +189,57 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <BackgroundEffects />
       {/* Premium Navbar */}
       {!isFullScreen && (
-        <header 
+        <header
+          ref={headerRef}
           className={`sticky top-0 z-50 w-full transition-all duration-300 ${
-            isScrolled ? 'py-3 glass shadow-sm' : 'py-5 bg-transparent'
+            isScrolled ? 'py-2.5 bg-white/85 dark:bg-[#050505]/85 backdrop-blur-xl border-b border-gray-100 dark:border-white/5' : 'py-4 bg-white dark:bg-[#050505]'
           } ${headerHidden ? '-translate-y-full' : 'translate-y-0'}`}
         >
-          <div className="container mx-auto px-6 flex items-center justify-between gap-8">
-            <div className="flex items-center gap-10">
-              <a href="/" className="flex items-center gap-2.5 group">
-                <div className="relative flex items-center justify-center w-9 h-9">
-                   <img src="/favicon.webp" alt="Logo" className="w-9 h-9" />
-                </div>
-                <span className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
-                  Free<span className="text-gradient">Tool</span>
-                </span>
+          <div className="w-full max-w-[1920px] mx-auto px-4 md:px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+            {/* Left: search pill */}
+            <div className="flex items-center justify-start">
+              <a
+                href="/#browse"
+                className="md:hidden w-9 h-9 rounded-full bg-ft-purple text-white flex items-center justify-center"
+                aria-label="Search tools"
+              >
+                <Search className="w-4 h-4" />
               </a>
 
-              <nav className="hidden lg:flex items-center gap-10 text-[14px] font-bold">
-                <a href="/" className="text-gray-900 dark:text-white hover:text-brand-500 transition-colors">
-                  Tools
-                </a>
-                
-                {/* Resources Dropdown */}
-                <div className="relative group/dropdown">
-                  <button 
-                    className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-brand-500 transition-colors py-2"
-                    aria-haspopup="true"
-                    aria-expanded="false"
-                  >
-                    Resources
-                    <ChevronDown className="w-4 h-4 group-hover/dropdown:rotate-180 transition-transform duration-300" />
-                  </button>
-                  
-                  <div className="absolute top-full -left-4 w-64 pt-4 opacity-0 scale-95 group-hover/dropdown:opacity-100 group-hover/dropdown:scale-100 transition-all duration-200 pointer-events-none group-hover/dropdown:pointer-events-auto z-[100]">
-                    <div className="bg-white dark:bg-[#0A0A0A] border border-gray-100 dark:border-white/10 rounded-[2rem] shadow-2xl p-4 overflow-hidden">
-                      {[
-                        { name: 'Latest Blogs', desc: 'Expert guides & updates', icon: LayoutGrid, path: '/blogs' },
-                        { name: 'Tech News', desc: 'Daily developer digests', icon: Newspaper, path: '/tech-news' },
-                        { name: 'Product Scope', desc: 'Roadmap & upcoming', icon: Zap, path: '/#upcoming' },
-                      ].map((item) => (
-                        <a
-                          key={item.name}
-                          href={item.path}
-                          className="flex items-center gap-4 p-3 rounded-2xl hover:bg-gray-50 dark:hover:bg-white/5 transition-all group/item"
-                        >
-                          <div className="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-white/5 text-gray-400 group-hover/item:bg-brand-500 group-hover/item:text-white transition-all">
-                            <item.icon className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="text-sm font-bold text-gray-900 dark:text-white">{item.name}</div>
-                            <div className="text-[10px] text-gray-500 dark:text-gray-400">{item.desc}</div>
-                          </div>
-                        </a>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-  
-                <a href="/about" className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-brand-500 transition-colors">
-                  <Info className="w-4 h-4" />
-                  About
-                </a>
-
-                <a href="/contact" className="flex items-center gap-1.5 text-gray-500 dark:text-gray-400 hover:text-brand-500 transition-colors">
-                  <Mail className="w-4 h-4" />
-                  Support
-                </a>
-              </nav>
-            </div>
-  
-            <div className="flex items-center gap-4">
-              <form onSubmit={handleSearch} className="relative hidden md:block">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                <input 
-                  type="text" 
-                  placeholder="Search tools..." 
+              <form onSubmit={handleSearch} className="relative hidden md:block w-full max-w-[300px]">
+                <input
+                  type="text"
+                  placeholder={`Search ${toolRegistry.length}+ tools`}
                   value={navSearch}
                   onChange={(e) => {
                     setNavSearch(e.target.value);
                     setShowSearchDropdown(true);
                   }}
                   onFocus={() => setShowSearchDropdown(true)}
-                  className="w-48 lg:w-72 pl-10 pr-4 py-2 bg-gray-100/50 dark:bg-white/5 border border-transparent dark:border-white/5 rounded-full text-sm text-gray-900 dark:text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:bg-white dark:focus:bg-black/50 transition-all duration-200"
-                 />
-  
+                  aria-label="Search tools"
+                  className="w-full pl-5 pr-12 py-2.5 bg-ft-mist dark:bg-white/5 border border-transparent dark:border-white/10 rounded-full text-sm text-gray-900 dark:text-gray-200 placeholder:text-ft-purple/80 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ft-purple/20 transition-all duration-200"
+                />
+                <button
+                  type="submit"
+                  aria-label="Search"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-ft-purple text-white flex items-center justify-center hover:opacity-90 transition-opacity"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </button>
+
                 {/* Search Results Dropdown */}
                 <AnimatePresence>
                   {showSearchDropdown && (
                     <>
-                      <div 
-                        className="fixed inset-0 z-10" 
+                      <div
+                        className="fixed inset-0 z-10"
                         onClick={() => setShowSearchDropdown(false)}
                       />
                       <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute top-full mt-3 right-0 w-[400px] glass border border-gray-200 dark:border-white/10 rounded-3xl shadow-2xl overflow-hidden z-20"
+                        className="absolute top-full mt-3 left-0 w-[400px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 rounded-[20px] shadow-2xl overflow-hidden z-20"
                       >
                         <div className="p-2 max-h-[450px] overflow-y-auto custom-scrollbar">
                           {searchResults.length > 0 ? (
@@ -305,10 +264,10 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-center justify-between gap-2 mb-0.5">
-                                        <span className="font-bold text-sm text-gray-900 dark:text-white truncate group-hover:text-brand-500 transition-colors">
+                                        <span className="font-semibold text-sm text-gray-900 dark:text-white truncate">
                                           {highlightMatch(tool.name, navSearch)}
                                         </span>
-                                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                                        <span className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
                                           {tool.category}
                                         </span>
                                       </div>
@@ -323,11 +282,9 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                                             </span>
                                           </div>
                                         )}
-                                        <div className="flex items-center gap-3">
-                                          <div className="flex items-center gap-1.5 text-[10px] text-gray-500 font-medium">
-                                            <Eye className="w-3 h-3" />
-                                            {stats.views.toLocaleString()} views
-                                          </div>
+                                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500 font-medium">
+                                          <Eye className="w-3 h-3" />
+                                          {stats.views.toLocaleString()} views
                                         </div>
                                       </div>
                                     </div>
@@ -340,19 +297,19 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                               <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gray-100 dark:bg-white/5 mb-3 text-gray-400">
                                 <Search className="w-6 h-6" />
                               </div>
-                              <p className="text-sm font-bold text-gray-900 dark:text-white">No tools found</p>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-white">No tools found</p>
                               <p className="text-xs text-gray-500 mt-1">Try a different search term</p>
                             </div>
                           )}
-                          
+
                           <div className="mt-2 pt-2 border-t border-gray-100 dark:border-white/5 px-2 pb-1">
-                            <button 
+                            <button
                               type="button"
                               onClick={(e) => {
                                 e.preventDefault();
                                 handleSearch();
                               }}
-                              className="w-full py-2 text-xs font-bold text-brand-500 hover:bg-brand-500/10 rounded-xl transition-all"
+                              className="w-full py-2 text-xs font-semibold text-ft-purple dark:text-white hover:bg-ft-mist dark:hover:bg-white/10 rounded-xl transition-all"
                             >
                               {navSearch.trim() ? `View all results for "${navSearch}"` : 'View all tools'}
                             </button>
@@ -363,59 +320,85 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   )}
                 </AnimatePresence>
               </form>
-  
-              <div className="flex items-center gap-2 border-l border-gray-200 dark:border-white/10 pl-4 ml-2">
-                <button
-                  onClick={toggleTheme}
-                  className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-all"
-                  aria-label="Toggle Theme"
-                >
-                  {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-                </button>
-                
-                <a
-                  href="/contact"
-                  className="hidden sm:flex items-center gap-2 px-5 py-2 bg-gray-900 dark:bg-white text-white dark:text-black rounded-full text-sm font-semibold hover:opacity-90 transition-all shadow-md active:scale-95"
-                >
-                  <Plus className="w-4 h-4" />
-                  Submit
-                </a>
-  
-                <button 
-                  className="lg:hidden p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5"
-                  onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                  aria-label={isMobileMenuOpen ? "Close Menu" : "Open Menu"}
-                >
-                  {isMobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-                </button>
-              </div>
+            </div>
+
+            {/* Center: logo */}
+            <Logo />
+
+            {/* Right: contact, browse, menu */}
+            <div className="flex items-center justify-end gap-2 sm:gap-3">
+              <a
+                href="/contact"
+                className="hidden sm:inline-flex px-5 py-2 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-transparent text-gray-900 dark:text-white text-sm hover:border-gray-900 dark:hover:border-white transition-colors"
+              >
+                Contact
+              </a>
+              <a
+                href="/#browse"
+                className="hidden sm:inline-flex px-5 py-2 rounded-full bg-ft-purple text-white text-sm font-medium hover:opacity-90 transition-opacity"
+              >
+                Browse tools
+              </a>
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={isMobileMenuOpen}
+              >
+                <Plus
+                  className={`w-6 h-6 transition-transform duration-300 ${isMobileMenuOpen ? 'rotate-45' : ''}`}
+                  strokeWidth={1.5}
+                />
+              </button>
             </div>
           </div>
-  
-          {/* Mobile Menu */}
+
+          {/* Menu (opened by the + button) */}
           <AnimatePresence>
             {isMobileMenuOpen && (
-              <motion.div 
-                initial={{ opacity: 0, y: -20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="lg:hidden absolute top-full left-0 w-full glass border-t border-gray-200 dark:border-white/10 px-6 py-8 flex flex-col gap-6 shadow-2xl"
-              >
-                <nav className="flex flex-col gap-4 text-xl font-bold">
-                  <a href="/" onClick={() => setIsMobileMenuOpen(false)}>All Tools</a>
-                  <a href="/#upcoming" onClick={() => setIsMobileMenuOpen(false)}>Product Roadmap</a>
-                  <a href="/blogs" onClick={() => setIsMobileMenuOpen(false)}>Blogs</a>
-                  <a href="/tech-news" onClick={() => setIsMobileMenuOpen(false)}>Tech News</a>
-                  <a href="/about" onClick={() => setIsMobileMenuOpen(false)}>About Us</a>
-                  <a href="/contact" onClick={() => setIsMobileMenuOpen(false)}>Contact Support</a>
-                </nav>
-                <div className="pt-6 border-t border-gray-200 dark:border-white/10">
-                  <div className="flex items-center gap-4 text-gray-500">
-                     <Twitter className="w-5 h-5" aria-label="Twitter" />
-                     <Github className="w-5 h-5" onClick={()=> window.open('https://www.github.com/ttejas123')} aria-label="GitHub Profile" />
+              <>
+                <motion.div
+                  initial={{ opacity: 0, y: -12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.2 }}
+                  className="absolute top-full right-4 sm:right-6 mt-2 w-[calc(100%-2rem)] sm:w-80 rounded-[18px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 shadow-2xl p-3"
+                >
+                  <nav className="flex flex-col">
+                    {[
+                      { label: 'All tools', href: '/#browse' },
+                      { label: 'Roadmap', href: '/#upcoming' },
+                      { label: 'Blogs', href: '/blogs' },
+                      { label: 'Tech news', href: '/tech-news' },
+                      { label: 'About', href: '/about' },
+                      { label: 'Contact', href: '/contact' },
+                    ].map((item) => (
+                      <a
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setIsMobileMenuOpen(false)}
+                        className="px-3 py-2.5 rounded-xl text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white hover:bg-ft-mist dark:hover:bg-white/5 transition-colors"
+                      >
+                        {item.label}
+                      </a>
+                    ))}
+                  </nav>
+                  <div className="mt-2 pt-3 px-3 pb-1 border-t border-gray-100 dark:border-white/10 flex items-center justify-between">
+                    <div className="flex items-center gap-3 text-gray-500">
+                      <a href="#" aria-label="Twitter" className="hover:text-gray-900 dark:hover:text-white"><Twitter className="w-4 h-4" /></a>
+                      <a href="https://www.github.com/ttejas123" aria-label="GitHub" className="hover:text-gray-900 dark:hover:text-white"><Github className="w-4 h-4" /></a>
+                    </div>
+                    <button
+                      onClick={toggleTheme}
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ft-mist dark:bg-white/5 text-xs text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+                      aria-label="Toggle theme"
+                    >
+                      {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    </button>
                   </div>
-                </div>
-              </motion.div>
+                </motion.div>
+              </>
             )}
           </AnimatePresence>
         </header>
@@ -435,14 +418,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
         <div className="container mx-auto px-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
             <div className="col-span-1 md:col-span-2">
-              <a href="/" className="flex items-center gap-2.5 mb-6">
-                <div className="relative flex items-center justify-center w-8 h-8 text-white">
-                   <img src="/favicon.webp" alt="Logo" className="w-8 h-8" />
-                </div>
-                <span className="text-xl font-bold tracking-tight dark:text-white">
-                  Free<span className="text-gradient">Tool</span>
-                </span>
-              </a>
+              <Logo className="items-start mb-6" />
               <p className="text-gray-500 dark:text-gray-400 max-w-sm mb-8 leading-relaxed">
                 The most comprehensive directory of high-performance developer tools. Built for speed, privacy, and productivity.
               </p>
