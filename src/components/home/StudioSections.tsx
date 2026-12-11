@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { ArrowUpRight, Plus } from 'lucide-react';
-import { toolRegistry, type RegistryTool } from '@/tools/toolRegistry';
+import { toolRegistry } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { useInView } from '@/hooks/useInView';
 import { SERVICES } from '@/data/services';
@@ -397,52 +397,5 @@ export const StudioStatement = ({ categories, onPick }: { categories: string[]; 
         ))}
       </div>
     </Reveal>
-  </section>
-);
-
-/* ─── Popular tools (the "Popular Work." grid) ───────────────────────────── */
-
-export const PopularTools = ({ tools }: { tools: RegistryTool[] }) => (
-  <section className="container mx-auto px-6 mb-28 md:mb-36">
-    <Reveal>
-      <SectionTitle className="mb-8">
-        Popular
-        <br />
-        Tools.
-      </SectionTitle>
-    </Reveal>
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-8">
-      {tools.map((tool, i) => {
-        return (
-          <a key={tool.id} href={`/${tool.path}/`} onClick={() => recordToolView(tool.id)} className="group block">
-            <div
-              className={`relative aspect-[4/3] rounded-[6px] overflow-hidden flex items-center justify-center ${
-                i % 4 === 1 ? 'bg-ft-ink' : PASTELS[i % PASTELS.length]
-              }`}
-            >
-              {/* dotted texture */}
-              <div
-                className="absolute inset-0 opacity-[0.12]"
-                style={{ backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)', backgroundSize: '18px 18px', color: i % 4 === 1 ? '#fff' : '#141414' }}
-                aria-hidden="true"
-              />
-              <PixelatedIcon
-                icon={tool.icon}
-                className={`relative w-1/5 h-1/5 transition-transform duration-700 ease-out group-hover:scale-110 ${
-                  i % 4 === 1 ? 'text-white' : 'text-ft-ink'
-                }`}
-              />
-              <span className={`absolute bottom-4 left-4 right-4 text-sm max-w-xs ${i % 4 === 1 ? 'text-white/70' : 'text-ft-ink/70'} opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300`}>
-                {tool.description}
-              </span>
-            </div>
-            <div className="flex items-center justify-between mt-2 text-[10px] uppercase tracking-[0.08em] text-gray-900 dark:text-gray-200">
-              <span>{tool.name}</span>
-              <span className="text-gray-500">_{tool.category}</span>
-            </div>
-          </a>
-        );
-      })}
-    </div>
   </section>
 );

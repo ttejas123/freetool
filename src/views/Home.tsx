@@ -21,12 +21,12 @@ import {
   ToolsBento,
   ServicesRow,
   StudioStatement,
-  PopularTools,
   SectionTitle,
   Eyebrow,
   ArrowDot,
   Reveal,
 } from '../components/home/StudioSections';
+import { PopularTools } from '../components/home/PopularTools';
 import { ToolArt } from '../components/home/ToolArt';
 import { HeroCollage } from '../components/home/HeroCollage';
 import { getSearchResults } from '../utils/search';
@@ -306,12 +306,12 @@ export const Home = () => {
       <section className="pt-16 md:pt-24 mb-24 md:mb-32">
         <div className="container mx-auto px-6 text-center">
           <h1 className="sr-only">FreeTool: free tools that just work, right in your browser</h1>
-          <div
+          {/* <div
             aria-hidden="true"
             className="font-light text-gray-900 dark:text-white leading-none tracking-[0.32em] pl-[0.32em] text-[clamp(2.6rem,9vw,8.5rem)] anim-fade-up anim-delay-0"
           >
             FREETOOL
-          </div>
+          </div> */}
           <p className="mt-6 text-lg md:text-xl text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1">
             that just work, right in your browser
           </p>
@@ -320,13 +320,13 @@ export const Home = () => {
               onClick={scrollToListing}
               className="px-6 py-3 rounded-full bg-ft-ink dark:bg-white text-white dark:text-ft-ink text-[15px] font-medium hover:opacity-90 transition-opacity"
             >
-              Browse free tools
+              Browse tool
             </button>
             <a
               href="/contact"
               className="px-6 py-3 rounded-full bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white text-[15px] hover:bg-gray-200 dark:hover:bg-white/15 transition-colors"
             >
-              Hire the studio
+              Explore Services
             </a>
           </div>
         </div>

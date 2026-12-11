@@ -1,7 +1,7 @@
 /**
  * Renders the pixel service icons in src/data/service-icons.json to 512×512 PNGs.
  *
- *   node scripts/render-service-icons.cjs [outDir] [--sheet sheet.png]
+ *   node scripts/render-service-icons.cjs [outDir] [--sheet sheet.png] [--set service|tool]
  *
  * Each icon sits on a strict 16×16 grid (24px per pixel, so 384px of art) centred on a
  * flat #FF5A36 square with 64px padding. Pixels are #151515, no anti-aliasing.
@@ -10,7 +10,10 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const ICONS = require('../src/data/service-icons.json');
+// --set tool renders src/data/tool-icons.json instead of the service set.
+const setAt = process.argv.indexOf('--set');
+const SET = setAt >= 0 ? process.argv.splice(setAt, 2)[1] : 'service';
+const ICONS = require(`../src/data/${SET}-icons.json`);
 const SIZE = 512;
 const GRID = 16;
 const CELL = 24;
