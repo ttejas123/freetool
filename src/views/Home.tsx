@@ -72,7 +72,7 @@ const ToolCard = React.memo(
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2 flex-wrap">
-            <Eyebrow className={`text-[11px] ${dark ? 'text-white/80' : 'text-ft-ink/80'}`}>{tool.category}</Eyebrow>
+            {/* <Eyebrow className={`text-[11px] ${dark ? 'text-white/80' : 'text-ft-ink/80'}`}>{tool.category}</Eyebrow>
             {globalRank <= 3 && (
               <span
                 className={`inline-flex items-center gap-1 text-[9px] font-medium uppercase tracking-wider px-1.5 py-0.5 rounded ${
@@ -81,7 +81,7 @@ const ToolCard = React.memo(
               >
                 <Flame className="w-2.5 h-2.5" /> Trending
               </span>
-            )}
+            )} */}
           </div>
           <div className="flex items-center gap-1">
             {/* Secondary actions: revealed on hover (always visible when pinned) */}
@@ -122,8 +122,8 @@ const ToolCard = React.memo(
           <ToolArt tool={tool} />
         </div>
 
-        <h3 className="text-2xl md:text-[26px] font-medium tracking-[-0.03em] leading-tight">{tool.name}</h3>
-        <p className={`text-[15px] mt-1 line-clamp-1 ${dark ? 'text-white/75' : 'text-ft-ink/70'}`}>{tool.description}</p>
+        <h3 className="text-2xl md:text-[26px] font-medium tracking-[-0.03em] leading-tight flex justify-center">{tool.name}</h3>
+        {/* <p className={`text-[15px] mt-1 line-clamp-1 ${dark ? 'text-white/75' : 'text-ft-ink/70'}`}>{tool.description}</p> */}
       </a>
     );
   }
@@ -303,7 +303,7 @@ export const Home = () => {
   return (
     <div className="flex-1 w-full bg-white dark:bg-[#050505] transition-colors duration-200 overflow-x-clip">
       {/* Hero */}
-      <section className="pt-16 md:pt-24 mb-24 md:mb-32">
+      <section className="pt-16 md:pt-24 mb-24 md:mb-22">
         <div className="container mx-auto px-6 text-center">
           <h1 className="sr-only">FreeTool: free tools that just work, right in your browser</h1>
           {/* <div
@@ -335,9 +335,9 @@ export const Home = () => {
           <HeroCollage popular={rankedTools.slice(0, 4)} />
         </div>
 
-        <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-12">
+        {/* <p className="text-center text-sm text-gray-500 dark:text-gray-400 mt-12">
           Used daily by developers, designers, marketers and students
-        </p>
+        </p> */}
       </section>
 
       {/* Pinned & recent */}
@@ -466,7 +466,7 @@ export const Home = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-h-[400px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 min-h-[400px]">
           {filteredTools.length > 0 ? (
             filteredTools.map((tool, index) => (
               <SlideInRight key={tool.id} delayMs={(index % 4) * 80}>

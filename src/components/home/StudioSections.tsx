@@ -180,8 +180,8 @@ const BentoCard = ({ toolId, label, title, blurb, className, dark = false, child
         <ArrowDot inverted={dark} />
       </div>
       <div className="flex-1 flex items-center justify-center py-6">{children}</div>
-      <h3 className="text-xl md:text-[22px] font-medium tracking-[-0.02em]">{title}</h3>
-      <p className={`text-[13px] mt-0.5 ${dark ? 'text-white/70' : 'text-ft-ink/70'}`}>{blurb}</p>
+      <h3 className="text-xl md:text-[22px] font-medium tracking-[-0.02em] flex justify-center">{title}</h3>
+      {/* <p className={`text-[13px] mt-0.5 ${dark ? 'text-white/70' : 'text-ft-ink/70'}`}>{blurb}</p> */}
     </a>
   );
 };

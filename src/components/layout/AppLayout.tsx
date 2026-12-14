@@ -323,7 +323,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             </div>
 
             {/* Center: logo */}
-            <Logo />
+            <Logo iconOnly />
 
             {/* Right: contact, browse, menu */}
             <div className="flex items-center justify-end gap-2 sm:gap-3">

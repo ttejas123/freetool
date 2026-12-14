@@ -48,8 +48,8 @@ const PopularTile = ({ tool, rank }: { tool: RegistryTool; rank: number }) => {
       onClick={() => recordToolView(tool.id)}
       className={`${tile} group ${tone.bg} ${tone.text} p-4 flex flex-col anim-fade-up anim-delay-${2 + rank}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-[10px] font-medium uppercase tracking-[0.08em] opacity-80">#{rank} Popular</span>
+      <div className="flex justify-end w-full gap-2">
+        {/* <span className="text-[10px] font-medium uppercase tracking-[0.08em] opacity-80">#{rank} Popular</span> */}
         <ArrowUpRight className="w-4 h-4 opacity-70 transition-transform duration-300 group-hover:rotate-45" />
       </div>
       <div className="flex-1 min-h-0 flex items-center justify-center" aria-hidden="true">
@@ -110,7 +110,7 @@ const ServicesSlider = () => {
               <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em]">We build</span>
               <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
             </div>
-            <div className="flex-1 flex flex-col items-center justify-center gap-2 text-center text-[#8a2610]">
+            <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center text-[#8a2610]">
               <div className={`transition-all duration-700 ${EASE} ${move}`}>
                 <ServiceGlyph
                   id={s.glyph}
@@ -128,7 +128,7 @@ const ServicesSlider = () => {
       })}
 
       {/* dash indicators */}
-      <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center gap-1">
+      {/* <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center gap-1">
         {SERVICES.map((s, i) => (
           <button
             key={s.id}
@@ -144,7 +144,7 @@ const ServicesSlider = () => {
             />
           </button>
         ))}
-      </div>
+      </div> */}
     </div>
   );
 };
