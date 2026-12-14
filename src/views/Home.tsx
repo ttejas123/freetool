@@ -306,12 +306,12 @@ export const Home = () => {
       <section className="pt-16 md:pt-24 mb-24 md:mb-22">
         <div className="container mx-auto px-6 text-center">
           <h1 className="sr-only">FreeTool: free tools that just work, right in your browser</h1>
-          {/* <div
+          <div
             aria-hidden="true"
             className="font-light text-gray-900 dark:text-white leading-none tracking-[0.32em] pl-[0.32em] text-[clamp(2.6rem,9vw,8.5rem)] anim-fade-up anim-delay-0"
           >
             FREETOOL
-          </div> */}
+          </div>
           <p className="mt-6 text-lg md:text-xl text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1">
             that just work, right in your browser
           </p>

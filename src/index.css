@@ -57,6 +57,12 @@
   }
 }
 
+/* Popular Tools: scan line sweeping over the palette photo */
+@keyframes ftScan {
+  0%, 100% { top: 4%; }
+  50% { top: 94%; }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
