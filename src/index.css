@@ -137,6 +137,37 @@
   }
 }
 
+/* Home "Services." rows: drift sideways forever, pause while hovered (StudioSections.tsx). */
+@keyframes svcMarquee { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 6px)); } }
+.svc-track { animation: svcMarquee 45s linear infinite; }
+.svc-track-reverse { animation-direction: reverse; animation-duration: 52s; }
+.svc-marquee:hover .svc-track,
+.svc-marquee:focus-within .svc-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .svc-track { animation: none; }
+  .svc-marquee { overflow-x: auto; }
+}
+
+/* Popular Tools: soft pulse ring on the "Try it live" button (PopularTools.tsx). */
+@keyframes tryRing { 0% { transform: scale(1); opacity: 0.6; } 100% { transform: scale(1.18, 1.45); opacity: 0; } }
+.try-cta-ring { animation: tryRing 2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .try-cta-ring { animation: none; opacity: 0; }
+}
+
+/* Roadmap (UpcomingTools.tsx): diagonal stripes drift along the progress fill while a tool is being built. */
+@keyframes roadmapStripes { to { background-position: 24px 0; } }
+.roadmap-fill {
+  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.18) 0 6px, transparent 6px 12px);
+  background-size: 24px 100%;
+  animation: roadmapStripes 1s linear infinite;
+}
+.dark .roadmap-fill { background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 12px); }
+/* the tool's icon hops along its track on hover; steps() keeps it pixel-like */
+@keyframes roadmapHop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-6deg); } }
+.group:hover .roadmap-rider { animation: roadmapHop 0.6s steps(2, jump-none) infinite; }
+@media (prefers-reduced-motion: reduce) { .roadmap-fill, .group:hover .roadmap-rider { animation: none; } }
+
 /* Popular Tools: scan line sweeping over the palette photo */
 @keyframes ftScan {
   0%, 100% { top: 4%; }

@@ -209,7 +209,7 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
         <a href="/json-formatter/" className={pill}>
           <Plus className="w-3 h-3" /> JSON Formatter
         </a>
-        <a href="/#browse" className={pill}>
+        <a href="/tools" className={pill}>
           +{toolRegistry.length} free tools
         </a>
       </div>

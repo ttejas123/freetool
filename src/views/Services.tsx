@@ -50,8 +50,7 @@ export const Services = () => (
             </div>
 
             <div className="flex flex-col py-2 md:py-4 md:pr-4">
-              <Eyebrow className="text-gray-500 dark:text-gray-400">{String(i + 1).padStart(2, '0')}</Eyebrow>
-              <h2 className="mt-2 text-3xl md:text-4xl font-medium tracking-[-0.04em] leading-tight text-gray-900 dark:text-white">
+              <h2 className="text-3xl md:text-4xl font-medium tracking-[-0.04em] leading-tight text-gray-900 dark:text-white">
                 {s.title}
               </h2>
               <p className="mt-2 text-gray-600 dark:text-gray-400">{s.blurb}</p>

@@ -50,8 +50,8 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     e?.preventDefault();
     const term = navSearch.trim();
     const url = term
-      ? `/?search=${encodeURIComponent(term)}#browse`
-      : `/#browse`;
+      ? `/tools?search=${encodeURIComponent(term)}`
+      : `/tools`;
 
     setShowSearchDropdown(false);
     setNavSearch('');
@@ -206,7 +206,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             {/* Left: search pill */}
             <div className="flex items-center justify-start">
               <a
-                href="/#browse"
+                href="/tools"
                 className="md:hidden w-9 h-9 rounded-full bg-ft-purple text-white flex items-center justify-center"
                 aria-label="Search tools"
               >
@@ -341,7 +341,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 Contact
               </a>
               <a
-                href="/#browse"
+                href="/tools"
                 className="hidden sm:inline-flex px-5 py-2 rounded-full bg-ft-purple text-white text-sm font-medium hover:opacity-90 transition-opacity"
               >
                 Browse tools
@@ -373,7 +373,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 >
                   <nav className="flex flex-col">
                     {[
-                      { label: 'All tools', href: '/#browse' },
+                      { label: 'All tools', href: '/tools' },
                       { label: 'Services', href: '/services' },
                       { label: 'Roadmap', href: '/#upcoming' },
                       { label: 'Blogs', href: '/blogs' },
@@ -444,8 +444,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
               <h3 className="font-bold text-gray-900 dark:text-white mb-6 uppercase text-xs tracking-widest">Platform</h3>
               <ul className="flex flex-col gap-4 text-sm text-gray-500 dark:text-gray-400">
                 <li><a href="/" className="hover:text-brand-500 transition-colors">Browse Tools</a></li>
-                <li><a href="/?tab=featured" className="hover:text-brand-500 transition-colors">Featured</a></li>
-                <li><a href="/?tab=top" className="hover:text-brand-500 transition-colors">Trending</a></li>
+                                <li><a href="/tools" className="hover:text-brand-500 transition-colors">All Tools</a></li>
                 <li><a href="/services" className="hover:text-brand-500 transition-colors">Services</a></li>
                 <li><a href="/about" className="hover:text-brand-500 transition-colors">About Us</a></li>
                 <li><a href="/contact" className="hover:text-brand-500 transition-colors">Submit Tool</a></li>

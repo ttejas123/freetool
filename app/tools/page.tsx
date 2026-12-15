@@ -1,18 +1,12 @@
-'use client';
+import type { Metadata } from 'next';
+import { ToolsDirectory } from '@/views/ToolsDirectory';
 
-import { useEffect } from 'react';
+export const metadata: Metadata = {
+  title: 'All Tools | FreeTool',
+  description: 'Every FreeTool utility in one place: free, private tools for developers, designers and writers that run right in your browser.',
+  alternates: { canonical: 'https://www.freetool.shop/tools/' },
+};
 
-/** /tools → the full tool listing on the home page. */
 export default function ToolsPage() {
-  useEffect(() => {
-    window.location.replace('/#browse');
-  }, []);
-
-  return (
-    <div className="flex-1 flex items-center justify-center py-32">
-      <a href="/#browse" className="text-sm text-gray-500 underline underline-offset-4">
-        Browse all tools
-      </a>
-    </div>
-  );
+  return <ToolsDirectory />;
 }
