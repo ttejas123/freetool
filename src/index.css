@@ -163,6 +163,14 @@
   animation: roadmapStripes 1s linear infinite;
 }
 .dark .roadmap-fill { background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 12px); }
+/* Why FreeTool: the other site's upload crawls and never finishes */
+@keyframes whyUpload { 0% { width: 8%; } 70% { width: 38%; } 100% { width: 41%; } }
+.why-upload { animation: whyUpload 3.5s ease-out forwards; }
+/* ...while FreeTool's file shrinks on the spot */
+@keyframes whyShrink { from { width: 100%; } to { width: 27%; } }
+.why-shrink { animation: whyShrink 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
+@media (prefers-reduced-motion: reduce) { .why-upload, .why-shrink { animation: none; } }
+
 /* the tool's icon hops along its track on hover; steps() keeps it pixel-like */
 @keyframes roadmapHop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-6deg); } }
 .group:hover .roadmap-rider { animation: roadmapHop 0.6s steps(2, jump-none) infinite; }

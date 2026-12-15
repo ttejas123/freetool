@@ -18,12 +18,12 @@ import {
   ToolsBento,
   ServicesRow,
   StudioStatement,
-  SectionTitle,
   Eyebrow,
   Reveal,
 } from '../components/home/StudioSections';
 import { PopularTools } from '../components/home/PopularTools';
 import { AllTools } from '../components/home/AllTools';
+import { WhyFreeTool } from '../components/home/WhyFreeTool';
 import { HeroCollage } from '../components/home/HeroCollage';
 import { HeroTitle, HeroWordmark } from '../components/home/HeroWordmark';
 
@@ -258,47 +258,8 @@ export const Home = () => {
       {/* Upcoming Tools Section */}
       <UpcomingTools />
 
-      {/* Why FreeTool (SEO copy) */}
-      <section className="container mx-auto px-6 mb-28 border-t border-gray-100 dark:border-white/5 pt-24">
-        <div className="max-w-3xl mb-14">
-          <Eyebrow className="text-gray-500">The FreeTool advantage</Eyebrow>
-          <SectionTitle className="mt-4 mb-5">Why we built FreeTool.</SectionTitle>
-          <p className="text-lg text-gray-600 dark:text-gray-400">
-            Navigating dozens of disjointed, ad-riddled websites to find a reliable JSON formatter or an image compressor wastes valuable developer
-            time. FreeTool fixes this entirely.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {[
-            {
-              title: '100% free, zero ads, zero logins',
-              bg: 'bg-ft-lavender',
-              text: 'Unlike other online developer utilities, FreeTool functions completely free without paywalls or annoying subscriptions. Our mission is to democratize high-quality, professional-grade developer tools that simply work. We completely removed the friction of creating user accounts. You can just open a tool and use it.',
-            },
-            {
-              title: 'Unmatched speed & performance',
-              bg: 'bg-ft-lime',
-              text: "Our entire platform utilizes pure client-side processing using cutting-edge WebAssembly and Web Workers. Because the majority of our tools don't even talk to an external backend server, processing is instantaneous. No upload limits, no waiting for server queues, just instant results generated right from your own CPU cache.",
-            },
-            {
-              title: 'Uncompromising data privacy',
-              bg: 'bg-ft-pink',
-              text: "Security incidents shouldn't be the cost of formatting a JSON payload. FreeTool prioritizes zero-knowledge privacy. Because executions are client-side, your confidential API tokens, secret keys, or sensitive customer data never actually leave your machine's browser memory. When you use tools like our Password Generator or JSON formatter, you are completely protected.",
-            },
-            {
-              title: 'Comprehensive utility suite',
-              bg: 'bg-ft-sky',
-              text: `With ${toolRegistry.length} integrated utilities spanning String Manipulation, Image Compression, PDF Merging, and CSS/SVG Art Generation, FreeTool is the only bookmark you need. Our integrated dashboard syncs perfectly with your workflow, allowing fast switching between tools without losing context.`,
-            },
-          ].map((item) => (
-            <div key={item.title} className={`rounded-[18px] p-6 md:p-8 text-ft-ink ${item.bg}`}>
-              <h3 className="text-xl md:text-2xl font-medium tracking-[-0.03em] mb-3">{item.title}</h3>
-              <p className="text-[15px] leading-relaxed text-ft-ink/75">{item.text}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* Why FreeTool */}
+      <WhyFreeTool />
 
     </div>
   );
