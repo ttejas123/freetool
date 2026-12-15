@@ -17,15 +17,39 @@ export const LogoText = ({ className = '' }: { className?: string }) => (
   </svg>
 );
 
-export const Logo = ({ className = '', iconOnly = false }: { className?: string; iconOnly?: boolean }) => (
+export const Logo = ({ className = '' }: { className?: string }) => (
   <a href="/" className={`flex flex-col items-center gap-1.5 text-gray-900 dark:text-white ${className}`} aria-label="FreeTool home">
-    {iconOnly ? (
-      <LogoIcon className="w-24 md:w-28 h-auto" />
-    ) : (
-      <>
-        <LogoIcon className="w-16 h-auto" />
-        <LogoText className="w-[84px] h-auto" />
-      </>
-    )}
+    <LogoIcon className="w-16 h-auto" />
+    <LogoText className="w-[84px] h-auto" />
+  </a>
+);
+
+/** Ids the home hero uses to fly its big "FREETOOL" into the header logo. */
+export const HEADER_LOGO_ID = 'header-logo';
+export const HEADER_LOGO_TEXT_ID = 'header-logo-text';
+
+/**
+ * Header logo that goes from "bird only" (--logo-merge: 0) to the full logo (1):
+ * the bird shrinks 112px → 80px while the wordmark slot opens and fades in under it.
+ * The home hero drives --logo-merge on scroll; other pages start (and stay) at 1.
+ */
+export const HeaderLogo = ({ merged }: { merged: boolean }) => (
+  <a
+    id={HEADER_LOGO_ID}
+    href="/"
+    aria-label="FreeTool home"
+    className="flex flex-col items-center text-gray-900 dark:text-white"
+    style={{ '--logo-merge': merged ? 1 : 0 } as React.CSSProperties}
+  >
+    {/* plain inline CSS: calc() needs spaces around + and -, which Tailwind class names can't carry */}
+    <span className="block" style={{ width: 'calc(80px + 32px * (1 - var(--logo-merge)))' }}>
+      <LogoIcon className="w-full h-auto" />
+    </span>
+    {/* the wordmark slot opens with the merge and clips its contents, so nothing peeks out below the header */}
+    <span className="block overflow-hidden" style={{ height: 'calc(15px * var(--logo-merge))' }}>
+      <span id={HEADER_LOGO_TEXT_ID} className="block pt-1" style={{ opacity: 'calc((var(--logo-merge) - 0.7) / 0.3)' }}>
+        <LogoText className="block w-[84px] h-auto" />
+      </span>
+    </span>
   </a>
 );

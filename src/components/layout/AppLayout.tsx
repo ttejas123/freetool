@@ -24,7 +24,7 @@ import { getCachedMetrics } from '@/lib/toolStats';
 import { BackgroundEffects } from '../ui/BackgroundEffects';
 import { CommandPalette } from '../ui/CommandPalette';
 import { RichToolDescription } from '../ui/RichToolDescription';
-import { Logo } from '../ui/Logo';
+import { HeaderLogo, Logo } from '../ui/Logo';
 
 const getCategoryColor = (category: string) => {
   const cat = category.toLowerCase();
@@ -101,12 +101,13 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       const y = window.scrollY;
       const delta = y - lastY;
       if (Math.abs(delta) < 6) return; // ignore tiny jitter
-      setIsHeaderHidden(delta > 0 && y > 120);
+      // on the home page, stay put until the hero wordmark has merged into the logo
+      setIsHeaderHidden(delta > 0 && y > (pathname === '/' ? window.innerHeight * 0.45 + 200 : 120));
       lastY = y;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+  }, [pathname]);
   const headerHidden = isHeaderHidden && !isMobileMenuOpen && !showSearchDropdown;
 
   // Close the + menu when clicking anywhere outside the header.
@@ -323,7 +324,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             </div>
 
             {/* Center: logo */}
-            <Logo iconOnly />
+            <HeaderLogo merged={pathname !== '/'} />
 
             {/* Right: contact, browse, menu */}
             <div className="flex items-center justify-end gap-2 sm:gap-3">

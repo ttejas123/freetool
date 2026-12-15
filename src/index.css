@@ -57,6 +57,16 @@
   }
 }
 
+/* Header logo: 0 = bird only, 1 = full logo. Registered so it can be transitioned. */
+@property --logo-merge {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+#header-logo {
+  transition: --logo-merge 600ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
 /* Popular Tools: scan line sweeping over the palette photo */
 @keyframes ftScan {
   0%, 100% { top: 4%; }
