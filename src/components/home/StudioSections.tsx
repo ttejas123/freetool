@@ -6,6 +6,7 @@ import { toolRegistry } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { useInView } from '@/hooks/useInView';
 import { SERVICES } from '@/data/services';
+import { ServiceArt } from './ServiceArt';
 
 /* ─── Shared bits ─────────────────────────────────────────────────────────── */
 
@@ -361,14 +362,12 @@ export const ServicesRow = () => (
           <a
             key={s.id}
             href={`/services#${s.id}`}
-            className={`group relative aspect-[4/3] md:aspect-[16/10] rounded-[18px] p-5 md:p-6 flex flex-col text-ft-ink overflow-hidden ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
+            className={`group relative min-h-[220px] sm:min-h-[260px] md:min-h-[300px] rounded-[18px] p-4 md:p-6 flex flex-col text-ft-ink overflow-hidden transition-transform duration-300 hover:-translate-y-1 ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
           >
-            <div className="flex-1 flex items-center justify-center">
-              <s.icon
-                strokeWidth={1.25}
-                aria-hidden="true"
-                className="w-12 h-12 md:w-16 md:h-16 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-translate-y-1"
-              />
+            <div className="flex-1 flex items-center justify-center py-4">
+              <div className="scale-[0.62] sm:scale-90 lg:scale-100">
+                <ServiceArt id={s.id} />
+              </div>
             </div>
             <div className="flex items-end justify-between gap-3">
               <h3 className="text-base md:text-xl font-medium tracking-[-0.03em] leading-tight">{s.title}</h3>

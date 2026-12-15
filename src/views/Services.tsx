@@ -2,6 +2,7 @@
 
 import { Check } from 'lucide-react';
 import { SERVICES } from '@/data/services';
+import { ServiceArt } from '@/components/home/ServiceArt';
 import { ArrowDot, Eyebrow, PASTELS, Reveal } from '@/components/home/StudioSections';
 
 /** All studio services on one page. Each section has the service id as its anchor (/services#web). */
@@ -41,9 +42,11 @@ export const Services = () => (
             className="scroll-mt-28 grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-6 md:gap-10 rounded-[24px] border border-gray-200 dark:border-white/10 p-4 md:p-5"
           >
             <div
-              className={`rounded-[18px] min-h-[200px] md:min-h-[300px] flex items-center justify-center text-ft-ink ${PASTELS[i % PASTELS.length]}`}
+              className={`group rounded-[18px] min-h-[240px] md:min-h-[340px] flex items-center justify-center text-ft-ink overflow-hidden ${PASTELS[i % PASTELS.length]}`}
             >
-              <s.icon strokeWidth={1} aria-hidden="true" className="w-20 h-20 md:w-28 md:h-28" />
+              <div className="scale-100 md:scale-125 lg:scale-[1.4]">
+                <ServiceArt id={s.id} />
+              </div>
             </div>
 
             <div className="flex flex-col py-2 md:py-4 md:pr-4">
