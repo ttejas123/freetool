@@ -24,7 +24,7 @@ import { getCachedMetrics } from '@/lib/toolStats';
 import { BackgroundEffects } from '../ui/BackgroundEffects';
 import { CommandPalette } from '../ui/CommandPalette';
 import { RichToolDescription } from '../ui/RichToolDescription';
-import { HeaderLogo, Logo } from '../ui/Logo';
+import { HEADER_LOGO_ID, HeaderLogo, Logo } from '../ui/Logo';
 
 const getCategoryColor = (category: string) => {
   const cat = category.toLowerCase();
@@ -102,7 +102,13 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       const delta = y - lastY;
       if (Math.abs(delta) < 6) return; // ignore tiny jitter
       // on the home page, stay put until the hero wordmark has merged into the logo
-      setIsHeaderHidden(delta > 0 && y > (pathname === '/' ? window.innerHeight * 0.45 + 200 : 120));
+      // and a little after, so the merge animation isn't cut off by the header sliding away
+      let hideAfter = 120;
+      if (pathname === '/') {
+        const logo = document.getElementById(HEADER_LOGO_ID);
+        hideAfter = logo?.dataset.merged === '1' ? Number(logo.dataset.mergedAt ?? 0) + 160 : Infinity;
+      }
+      setIsHeaderHidden(delta > 0 && y > hideAfter);
       lastY = y;
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -368,6 +374,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   <nav className="flex flex-col">
                     {[
                       { label: 'All tools', href: '/#browse' },
+                      { label: 'Services', href: '/services' },
                       { label: 'Roadmap', href: '/#upcoming' },
                       { label: 'Blogs', href: '/blogs' },
                       { label: 'Tech news', href: '/tech-news' },
@@ -439,6 +446,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 <li><a href="/" className="hover:text-brand-500 transition-colors">Browse Tools</a></li>
                 <li><a href="/?tab=featured" className="hover:text-brand-500 transition-colors">Featured</a></li>
                 <li><a href="/?tab=top" className="hover:text-brand-500 transition-colors">Trending</a></li>
+                <li><a href="/services" className="hover:text-brand-500 transition-colors">Services</a></li>
                 <li><a href="/about" className="hover:text-brand-500 transition-colors">About Us</a></li>
                 <li><a href="/contact" className="hover:text-brand-500 transition-colors">Submit Tool</a></li>
               </ul>

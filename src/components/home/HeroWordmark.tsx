@@ -6,7 +6,7 @@ import { HEADER_LOGO_ID } from '../ui/Logo';
 /*
  * The hero's big "FREETOOL" title and tagline (passed as children). They stay put; once
  * both have scrolled up past the header, the header's bird turns into the complete logo
- * (--logo-merge 0 → 1, animated by CSS). Scrolling back up turns it back into the bird.
+ * (data-merged 0 → 1, animated by CSS). Scrolling back up turns it back into the bird.
  */
 export const HeroWordmark = ({ children }: { children: React.ReactNode }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -21,14 +21,19 @@ export const HeroWordmark = ({ children }: { children: React.ReactNode }) => {
       ([entry]) => {
         // "passed" = the title + tagline are entirely above the header's bottom edge
         const passed = !entry.isIntersecting && entry.boundingClientRect.top < 0;
-        logo.style.setProperty('--logo-merge', passed ? '1' : '0');
+        const next = passed ? '1' : '0';
+        if (logo.dataset.merged === next) return;
+        logo.dataset.merged = next;
+        // the header waits a little past this point before it hides, so the merge is seen
+        if (passed) logo.dataset.mergedAt = String(window.scrollY);
       },
       { rootMargin: `-${header?.offsetHeight ?? 64}px 0px 0px 0px` }
     );
     io.observe(el);
     return () => {
       io.disconnect();
-      logo.style.setProperty('--logo-merge', '1');
+      logo.dataset.merged = '1';
+      delete logo.dataset.mergedAt;
     };
   }, []);
 

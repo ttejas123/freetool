@@ -321,7 +321,7 @@ export const Home = () => {
               Browse tool
             </button>
             <a
-              href="/contact"
+              href="/services"
               className="px-6 py-3 rounded-full bg-gray-100 dark:bg-white/10 text-gray-900 dark:text-white text-[15px] hover:bg-gray-200 dark:hover:bg-white/15 transition-colors"
             >
               Explore Services

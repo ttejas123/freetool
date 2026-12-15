@@ -1,12 +1,11 @@
 'use client';
 
 import React from 'react';
-import { ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { toolRegistry } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { useInView } from '@/hooks/useInView';
 import { SERVICES } from '@/data/services';
-import { ServiceGlyph } from './ServiceGlyph';
 
 /* ─── Shared bits ─────────────────────────────────────────────────────────── */
 
@@ -342,6 +341,7 @@ export const ToolsBento = ({ onBrowseAll }: { onBrowseAll: () => void }) => {
 
 const SERVICE_BGS = ['bg-ft-lavender', 'bg-ft-lime', 'bg-ft-pink', 'bg-ft-sky', 'bg-ft-yellow'];
 
+/** One tile per service: icon + heading only. Details live on /services, each tile jumps to its section. */
 export const ServicesRow = () => (
   <section id="services" className="mb-28 md:mb-36 scroll-mt-24">
     <div className="container mx-auto px-6">
@@ -349,27 +349,34 @@ export const ServicesRow = () => (
         <div className="flex items-end justify-between gap-4 mb-8">
           <SectionTitle>Services.</SectionTitle>
           <a
-            href="/contact"
+            href="/services"
             className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors"
           >
-            Request a tool <Plus className="w-3.5 h-3.5 transition-transform group-hover:rotate-90" />
+            All services <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" />
           </a>
         </div>
       </Reveal>
-    </div>
-    <div className="container mx-auto px-6">
-      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-6 hide-scrollbar -mx-6 px-6 pb-2">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {SERVICES.map((s, i) => (
           <a
             key={s.id}
-            href={`/contact?service=${encodeURIComponent(s.title)}`}
-            className={`group snap-start shrink-0 w-[78%] sm:w-[46%] lg:w-[calc(28%-6px)] min-h-[320px] md:min-h-[360px] rounded-[18px] p-6 flex flex-col text-ft-ink ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
+            href={`/services#${s.id}`}
+            className={`group relative aspect-[4/3] md:aspect-[16/10] rounded-[18px] p-5 md:p-6 flex flex-col text-ft-ink overflow-hidden ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
           >
             <div className="flex-1 flex items-center justify-center">
-              <ServiceGlyph id={s.glyph} className="w-14 h-14 md:w-16 md:h-16 transition-transform duration-500 group-hover:scale-110" />
+              <s.icon
+                strokeWidth={1.25}
+                aria-hidden="true"
+                className="w-12 h-12 md:w-16 md:h-16 transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-translate-y-1"
+              />
             </div>
-            <Eyebrow className="mb-2">{s.title}</Eyebrow>
-            <p className="text-sm leading-snug max-w-[300px]">{s.items.join(', ')}.</p>
+            <div className="flex items-end justify-between gap-3">
+              <h3 className="text-base md:text-xl font-medium tracking-[-0.03em] leading-tight">{s.title}</h3>
+              {/* arrow: always shown on touch screens, slides in on hover where there is one */}
+              <span className="transition-all duration-300 ease-out [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0">
+                <ArrowDot />
+              </span>
+            </div>
           </a>
         ))}
       </div>

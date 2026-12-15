@@ -29,27 +29,22 @@ export const HEADER_LOGO_ID = 'header-logo';
 export const HEADER_LOGO_TEXT_ID = 'header-logo-text';
 
 /**
- * Header logo that goes from "bird only" (--logo-merge: 0) to the full logo (1):
- * the bird shrinks 112px → 80px while the wordmark slot opens and fades in under it.
- * The home hero drives --logo-merge on scroll; other pages start (and stay) at 1.
+ * Header logo that goes from "bird only" (data-merged="0") to the full logo ("1").
+ * The box never changes size; the bird scales 112px → 80px and the wordmark fades up under it,
+ * using only transform + opacity (see .header-logo in index.css) so the change stays smooth.
+ * The home hero toggles data-merged on scroll; other pages start (and stay) merged.
  */
 export const HeaderLogo = ({ merged }: { merged: boolean }) => (
   <a
     id={HEADER_LOGO_ID}
     href="/"
     aria-label="FreeTool home"
-    className="flex flex-col items-center text-gray-900 dark:text-white"
-    style={{ '--logo-merge': merged ? 1 : 0 } as React.CSSProperties}
+    data-merged={merged ? '1' : '0'}
+    className="header-logo text-gray-900 dark:text-white"
   >
-    {/* plain inline CSS: calc() needs spaces around + and -, which Tailwind class names can't carry */}
-    <span className="block" style={{ width: 'calc(80px + 32px * (1 - var(--logo-merge)))' }}>
-      <LogoIcon className="w-full h-auto" />
-    </span>
-    {/* the wordmark slot opens with the merge and clips its contents, so nothing peeks out below the header */}
-    <span className="block overflow-hidden" style={{ height: 'calc(15px * var(--logo-merge))' }}>
-      <span id={HEADER_LOGO_TEXT_ID} className="block pt-1" style={{ opacity: 'calc((var(--logo-merge) - 0.7) / 0.3)' }}>
-        <LogoText className="block w-[84px] h-auto" />
-      </span>
+    <LogoIcon className="header-logo-bird" />
+    <span id={HEADER_LOGO_TEXT_ID} className="header-logo-text">
+      <LogoText className="block w-full h-auto" />
     </span>
   </a>
 );
