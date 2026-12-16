@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Mail, MessageCircle, Phone, MapPin, Send, Twitter, Github, Linkedin, CheckCircle2, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
@@ -15,6 +15,17 @@ export const Contact = () => {
     message: '',
     services: [] as string[]
   });
+
+  // Arriving from a service link (e.g. /contact?service=E-commerce): pre-fill the inquiry.
+  useEffect(() => {
+    const service = new URLSearchParams(window.location.search).get('service');
+    if (!service) return;
+    setFormData((f) => ({
+      ...f,
+      message: f.message || `Hi! I'm interested in your ${service} services.`,
+      services: f.services.includes('Business Inquiry') ? f.services : [...f.services, 'Business Inquiry'],
+    }));
+  }, []);
 
   const servicesList = [
     'Feature Request',

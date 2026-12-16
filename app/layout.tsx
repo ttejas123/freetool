@@ -2,6 +2,14 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Suspense } from 'react';
+import { Figtree } from 'next/font/google';
+
+const figtree = Figtree({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700', '800', '900'],
+  variable: '--font-figtree',
+  display: 'swap',
+});
 
 export const viewport: Viewport = {
   themeColor: '#863bff',
@@ -38,7 +46,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={figtree.variable}>
       <head>
         {/* Icons */}
         <link rel="icon" type="image/webp" href="/favicon.webp" sizes="48x48" />
