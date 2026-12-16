@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import { ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { toolRegistry } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { useInView } from '@/hooks/useInView';
 import { SERVICES } from '@/data/services';
-import { ServiceGlyph } from './ServiceGlyph';
+import { ServiceArt } from './ServiceArt';
 
 /* ─── Shared bits ─────────────────────────────────────────────────────────── */
 
@@ -265,12 +265,13 @@ export const PipelineArt = () => (
   </div>
 );
 
-export const ToolsBento = ({ onBrowseAll }: { onBrowseAll: () => void }) => {
+export const ToolsBento = () => {
   const featuredCount = 6;
   return (
-    <section className="container mx-auto px-6 mb-28 md:mb-36">
+    // same full width as the hero collage, so the two line up edge to edge
+    <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-28 md:mb-36">
       <Reveal>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 px-1 md:px-2">
           <SectionTitle>
             Tools that live
             <br />
@@ -314,7 +315,11 @@ export const ToolsBento = ({ onBrowseAll }: { onBrowseAll: () => void }) => {
         </BentoCard>
 
         {/* Everything else */}
-        <div className="sm:col-span-2 flex flex-col justify-between rounded-[18px] p-5 md:p-6 min-h-[260px] border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0A0A]">
+        {/* the whole card opens the full tools page */}
+        <a
+          href="/tools"
+          className="group sm:col-span-2 flex flex-col justify-between rounded-[18px] p-5 md:p-6 min-h-[260px] border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0A0A] transition-[transform,border-color] duration-300 hover:-translate-y-1 hover:border-gray-900 dark:hover:border-white/40"
+        >
           <Eyebrow className="text-gray-700 dark:text-gray-300">Everything else</Eyebrow>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
             <div>
@@ -325,14 +330,11 @@ export const ToolsBento = ({ onBrowseAll }: { onBrowseAll: () => void }) => {
                 Hashes, timestamps, slugs, OCR, speech-to-text and more.
               </p>
             </div>
-            <button
-              onClick={onBrowseAll}
-              className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ft-ink dark:bg-white text-white dark:text-ft-ink text-xs font-medium hover:opacity-90 transition-opacity"
-            >
-              Browse all tools <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
+            <span className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ft-ink dark:bg-white text-white dark:text-ft-ink text-xs font-medium group-hover:opacity-90 transition-opacity">
+              Browse all tools <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-45" />
+            </span>
           </div>
-        </div>
+        </a>
       </div>
     </section>
   );
@@ -342,40 +344,67 @@ export const ToolsBento = ({ onBrowseAll }: { onBrowseAll: () => void }) => {
 
 const SERVICE_BGS = ['bg-ft-lavender', 'bg-ft-lime', 'bg-ft-pink', 'bg-ft-sky', 'bg-ft-yellow'];
 
-export const ServicesRow = () => (
-  <section id="services" className="mb-28 md:mb-36 scroll-mt-24">
-    <div className="container mx-auto px-6">
-      <Reveal>
-        <div className="flex items-end justify-between gap-4 mb-8">
-          <SectionTitle>Services.</SectionTitle>
-          <a
-            href="/contact"
-            className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors"
-          >
-            Request a tool <Plus className="w-3.5 h-3.5 transition-transform group-hover:rotate-90" />
-          </a>
-        </div>
-      </Reveal>
+const ServiceCard = ({ s, i, hidden = false }: { s: (typeof SERVICES)[number]; i: number; hidden?: boolean }) => (
+  <a
+    href={`/services#${s.id}`}
+    tabIndex={hidden ? -1 : undefined}
+    aria-hidden={hidden || undefined}
+    className={`group relative shrink-0 w-[260px] h-[220px] md:w-[360px] md:h-[280px] rounded-[18px] p-4 md:p-6 flex flex-col text-ft-ink overflow-hidden transition-transform duration-300 hover:-translate-y-1 ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
+  >
+    <div className="flex justify-end">
+      <ArrowDot />
     </div>
-    <div className="container mx-auto px-6">
-      <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-6 hide-scrollbar -mx-6 px-6 pb-2">
-        {SERVICES.map((s, i) => (
-          <a
-            key={s.id}
-            href={`/contact?service=${encodeURIComponent(s.title)}`}
-            className={`group snap-start shrink-0 w-[78%] sm:w-[46%] lg:w-[calc(28%-6px)] min-h-[320px] md:min-h-[360px] rounded-[18px] p-6 flex flex-col text-ft-ink ${SERVICE_BGS[i % SERVICE_BGS.length]}`}
-          >
-            <div className="flex-1 flex items-center justify-center">
-              <ServiceGlyph id={s.glyph} className="w-14 h-14 md:w-16 md:h-16 transition-transform duration-500 group-hover:scale-110" />
-            </div>
-            <Eyebrow className="mb-2">{s.title}</Eyebrow>
-            <p className="text-sm leading-snug max-w-[300px]">{s.items.join(', ')}.</p>
-          </a>
-        ))}
+    <div className="flex-1 flex items-center justify-center">
+      <div className="scale-[0.75] md:scale-100">
+        <ServiceArt id={s.id} />
       </div>
     </div>
-  </section>
+    <h3 className="text-lg md:text-xl font-medium tracking-[-0.03em] leading-tight">{s.title}</h3>
+  </a>
 );
+
+/** One row that drifts sideways forever (content doubled so the loop is seamless); pauses on hover. */
+const ServiceMarquee = ({ items, reverse = false }: { items: Array<[(typeof SERVICES)[number], number]>; reverse?: boolean }) => (
+  <div className="svc-marquee overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+    <div className={`svc-track flex w-max gap-3 py-2 ${reverse ? 'svc-track-reverse' : ''}`}>
+      {[false, true].map((copy) =>
+        items.map(([s, i]) => <ServiceCard key={`${s.id}-${copy}`} s={s} i={i} hidden={copy} />)
+      )}
+    </div>
+  </div>
+);
+
+/** Services as two drifting rows of illustrated cards. Details live on /services, each card jumps to its section. */
+export const ServicesRow = () => {
+  const indexed = SERVICES.map((s, i) => [s, i] as [(typeof SERVICES)[number], number]);
+  const half = Math.ceil(indexed.length / 2);
+  return (
+    <section id="services" className="mb-28 md:mb-36 scroll-mt-24">
+      <div className="container mx-auto px-6">
+        <Reveal>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <SectionTitle>Services.</SectionTitle>
+              <p className="mt-3 max-w-md text-gray-600 dark:text-gray-400">
+                Websites, stores, apps and the tools behind them, built by the FreeTool studio.
+              </p>
+            </div>
+            <a
+              href="/services"
+              className="group self-start md:self-auto inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors"
+            >
+              All services <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" />
+            </a>
+          </div>
+        </Reveal>
+      </div>
+      <div className="flex flex-col gap-1">
+        <ServiceMarquee items={indexed.slice(0, half)} />
+        <ServiceMarquee items={indexed.slice(half)} reverse />
+      </div>
+    </section>
+  );
+};
 
 /* ─── Studio statement ───────────────────────────────────────────────────── */
 

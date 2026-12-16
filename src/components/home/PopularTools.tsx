@@ -1,176 +1,225 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { ArrowUpRight, MousePointerClick, X } from 'lucide-react';
-import type { RegistryTool } from '@/tools/toolRegistry';
-import { recordToolView } from '@/lib/toolStats';
-import { PASTELS, Reveal, SectionTitle } from './StudioSections';
-import { QUICK_TOOLS } from './QuickTools';
-import { LiveArt } from './LiveArt';
+import { useState } from "react";
+import { ArrowUpRight, X } from "lucide-react";
+import type { RegistryTool } from "@/tools/toolRegistry";
+import { recordToolView } from "@/lib/toolStats";
+import { PASTELS, PixelatedIcon, Reveal, SectionTitle } from "./StudioSections";
+import { QUICK_TOOLS } from "./QuickTools";
+import { LiveArt } from "./LiveArt";
 
 /*
- * "Popular Tools." — a bento of large cards (wide/narrow, alternating per row).
- * At rest a card shows rank, category, the tool's pixel icon, name and one-line pitch.
- * Hover, focus or tap "Try it here" and the card turns into a working mini version
- * of the tool; "Open full tool" still goes to the full page.
+ * "Popular Tools." as a playground in the studio style.
+ * Left: the most-opened tools, each with its pixel icon on a dark tile (like the hero's icon wall).
+ * Right: a big bento tile for the selected tool: its looping scene, label, title and arrow.
+ * "Try it here" swaps the scene for the working mini tool, framed as a window card.
  */
 
-const SPANS = ['md:col-span-7', 'md:col-span-5', 'md:col-span-5', 'md:col-span-7'];
-
-const PopularCard = ({ tool, index }: { tool: RegistryTool; index: number }) => {
-  const Quick = QUICK_TOOLS[tool.id];
-  const dark = index % 4 === 1;
-  const href = `/${tool.path}/`;
-  const [armed, setArmed] = useState(false); // widget mounted (on first hover/focus/tap)
-  const [pinned, setPinned] = useState(false); // opened by tap; stays open until closed
-
-  const ink = dark ? 'text-white' : 'text-ft-ink';
-  // fade the at-rest face only once the widget is mounted, so the card is never blank
-  const rest = pinned
-    ? 'opacity-0'
-    : Quick && armed
-      ? 'transition-opacity duration-300 group-hover/card:opacity-0 group-focus-within/card:opacity-0'
-      : '';
-  const blurb = tool.description.replace(/<[^>]+>/g, '');
-  const show = pinned
-    ? 'opacity-100'
-    : 'opacity-0 translate-y-2 pointer-events-none group-hover/card:opacity-100 group-hover/card:translate-y-0 group-hover/card:pointer-events-auto group-focus-within/card:opacity-100 group-focus-within/card:translate-y-0 group-focus-within/card:pointer-events-auto';
-
-  return (
-    <div className={`group/card ${SPANS[index % SPANS.length]}`}>
-      <div
-        className={`relative h-[440px] md:h-[480px] rounded-[10px] overflow-hidden ${dark ? 'bg-ft-ink' : PASTELS[index % PASTELS.length]} ${ink}`}
-        onPointerEnter={() => setArmed(true)}
-        // also on move: catches a pointer that was already over the card before the page hydrated
-        onPointerMove={armed ? undefined : () => setArmed(true)}
-        onFocus={() => setArmed(true)}
-      >
-        {/* dotted texture */}
-        <div
-          className="absolute inset-0 opacity-[0.12]"
-          style={{ backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)', backgroundSize: '18px 18px' }}
-          aria-hidden="true"
-        />
-
-        {/* at rest: the whole card opens the full tool */}
-        <a href={href} onClick={() => recordToolView(tool.id)} aria-label={`Open ${tool.name}`} className={`group absolute inset-0 flex flex-col p-5 md:p-7 ${rest}`}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {/* <span className="font-mono text-sm tabular-nums opacity-60">{String(index + 1).padStart(2, '0')}</span>
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.08em] ${dark ? 'bg-white/10' : 'bg-white/60'}`}>
-                {tool.category}
-              </span> */}
-            </div>
-            <span
-              className={`w-10 h-10 grid place-items-center rounded-full transition-transform duration-300 group-hover/card:rotate-45 bg-[#5327BA] text-white`}
-              aria-hidden="true"
-            >
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-          </div>
-
-          {/* looping scene of the tool at work */}
-          <div className="flex-1 grid place-items-center pointer-events-none">
-            <LiveArt tool={tool} dark={dark} />
-          </div>
-
-          <div className="pr-0 md:pr-36">
-            <h3 className="text-2xl md:text-[32px] font-medium tracking-[-0.03em] leading-[1.05]">{tool.name}</h3>
-            {/* <p className="mt-2 text-sm leading-snug opacity-70 line-clamp-2 max-w-md">{blurb}</p> */}
-          </div>
-        </a>
-
-        {Quick && !pinned && (
-          <button
-            type="button"
-            onClick={() => {
-              setArmed(true);
-              setPinned(true);
-            }}
-            className={`absolute bottom-5 right-5 md:bottom-7 md:right-7 hidden md:inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium bg-[#5327BA] text-white shadow-lg shadow-[#5327BA]/30 ${rest}`}
-          >
-            <MousePointerClick className="w-3.5 h-3.5" /> Hover to try
-          </button>
-        )}
-        {Quick && !pinned && (
-          <button
-            type="button"
-            onClick={() => {
-              setArmed(true);
-              setPinned(true);
-            }}
-            className={`md:hidden absolute top-16 right-5 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium bg-[#5327BA] text-white`}
-          >
-            <MousePointerClick className="w-3.5 h-3.5" /> Try it here
-          </button>
-        )}
-
-        {/* in use: the mini tool */}
-        {Quick && armed && (
-          <div className={`absolute inset-0 p-3 md:p-5 flex flex-col gap-3 transition-all duration-300 ease-out ${show}`}>
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs tabular-nums opacity-60">{String(index + 1).padStart(2, '0')}</span>
-              <span className="text-sm font-medium truncate">{tool.name}</span>
-              <span className="ml-auto flex items-center gap-1.5 shrink-0">
-                {pinned && (
-                  <button
-                    type="button"
-                    onClick={() => setPinned(false)}
-                    aria-label="Close"
-                    className={`w-8 h-8 grid place-items-center rounded-full ${dark ? 'bg-white/10 hover:bg-white/20' : 'bg-white/60 hover:bg-white'} transition-colors`}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-                <a
-                  href={href}
-                  onClick={() => recordToolView(tool.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full pl-3 pr-1 py-1 text-xs font-medium transition-colors bg-[#5327BA] text-white hover:bg-[#46209d]`}
-                >
-                  Open full tool
-                  <span className="w-6 h-6 grid place-items-center rounded-full bg-white text-[#5327BA]">
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </span>
-                </a>
-              </span>
-            </div>
-            <div className="flex-1 min-h-0 overflow-auto rounded-[12px] bg-white p-3 md:p-4 text-ft-ink shadow-[0_20px_50px_-20px_rgba(0,0,0,0.35)]">
-              <Quick />
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+/** First sentence of the tool's description, plain text, kept short. */
+const pitch = (html: string) => {
+  const text = html.replace(/<[^>]+>/g, "").trim();
+  const first = text.split(/(?<=\.)\s/)[0] ?? text;
+  return first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first;
 };
 
-export const PopularTools = ({ tools }: { tools: RegistryTool[] }) => (
-  <section className="container mx-auto px-6 mb-28 md:mb-36">
-    <Reveal className="mb-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-      <SectionTitle>
-        Popular
-        <br />
-        Tools.
-      </SectionTitle>
-      <div className="flex flex-col md:items-end gap-4 max-w-sm">
-        <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400 md:text-right">
-          The tools people open most. Hover a card to try it right here — no sign-up, nothing leaves your browser.
-        </p>
-        <a
-          href="/#browse"
-          className="group inline-flex items-center gap-2 rounded-full border border-gray-200 dark:border-white/15 pl-4 pr-1 py-1 text-sm text-gray-900 dark:text-white hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
-        >
-          All tools
-          <span className="w-7 h-7 grid place-items-center rounded-full bg-[#5327BA] text-white transition-transform duration-300 group-hover:rotate-45">
-            <ArrowUpRight className="w-3.5 h-3.5" />
+/** Same look as the header's "Browse tools" button; the pulse ring is in index.css. */
+const CTA =
+  "relative shrink-0 inline-flex items-center rounded-full bg-ft-purple text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity";
+
+const ICON_INKS = [
+  "text-ft-orange",
+  "text-ft-violet",
+  "text-white",
+  "text-ft-lime",
+];
+
+const ToolTab = ({
+  tool,
+  index,
+  active,
+  onSelect,
+}: {
+  tool: RegistryTool;
+  index: number;
+  active: boolean;
+  onSelect: () => void;
+}) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={active}
+    aria-controls="popular-panel"
+    onClick={onSelect}
+    onMouseEnter={onSelect}
+    onFocus={onSelect}
+    className={`group shrink-0 md:shrink w-[270px] md:w-auto text-left rounded-[18px] p-4 md:p-5 flex md:flex-1 items-center gap-4 transition-colors duration-300 ${
+      active
+        ? `${PASTELS[index % PASTELS.length]} text-ft-ink`
+        : "bg-gray-50 dark:bg-white/[0.04] text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/[0.07]"
+    }`}
+  >
+    <span
+      className={`w-14 h-14 shrink-0 rounded-[12px] bg-[#232323] grid place-items-center transition-transform duration-300 ${
+        active ? "-rotate-6 scale-105" : "group-hover:-rotate-3"
+      } ${ICON_INKS[index % ICON_INKS.length]}`}
+      aria-hidden="true"
+    >
+      <PixelatedIcon icon={tool.icon} className="w-8 h-8" />
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block text-lg md:text-xl font-medium tracking-[-0.03em] leading-tight truncate md:whitespace-normal">
+        {tool.name}
+      </span>
+      {/* the pitch opens under the active tool (desktop) */}
+      <span
+        className={`hidden md:grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+          active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+      >
+        <span className="overflow-hidden">
+          <span className="pt-1.5 text-[13px] leading-snug opacity-70 line-clamp-2">
+            {pitch(tool.description)}
           </span>
-        </a>
-      </div>
-    </Reveal>
-    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-      {tools.map((tool, i) => (
-        <PopularCard key={tool.id} tool={tool} index={i} />
-      ))}
-    </div>
-  </section>
+        </span>
+      </span>
+    </span>
+  </button>
 );
+
+export const PopularTools = ({ tools }: { tools: RegistryTool[] }) => {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [trying, setTrying] = useState(false);
+  const active = tools.find((t) => t.id === activeId) ?? tools[0];
+  if (!active) return null;
+  const activeIndex = tools.indexOf(active);
+  const Quick = QUICK_TOOLS[active.id];
+  const href = `/${active.path}/`;
+  const select = (id: string) => {
+    if (id === active.id) return;
+    setActiveId(id);
+    setTrying(false);
+  };
+
+  return (
+    // same full width as the hero collage and "Tools that live in your browser."
+    <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-28 md:mb-36">
+      <Reveal className="mb-8 px-1 md:px-2 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+        <SectionTitle>
+          Popular
+          <br />
+          Tools.
+        </SectionTitle>
+        <div className="flex flex-col md:items-end gap-4 max-w-sm">
+          <p className="text-xs text-gray-500 dark:text-gray-400 md:text-right">
+            The tools people open most. Try one right here, nothing leaves your
+            browser.
+          </p>
+          <a
+            href="/tools"
+            className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
+          >
+            All tools{" "}
+            <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" />
+          </a>
+        </div>
+      </Reveal>
+
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] gap-3">
+        {/* tool list: a column on desktop, a swipeable row on mobile */}
+        <div
+          role="tablist"
+          aria-label="Popular tools"
+          className="flex md:flex-col gap-3 overflow-x-auto md:overflow-visible hide-scrollbar -mx-3 px-3 md:mx-0 md:px-0"
+        >
+          {tools.map((tool, i) => (
+            <ToolTab
+              key={tool.id}
+              tool={tool}
+              index={i}
+              active={tool.id === active.id}
+              onSelect={() => select(tool.id)}
+            />
+          ))}
+        </div>
+
+        {/* the selected tool as a big bento tile */}
+        <div
+          id="popular-panel"
+          role="tabpanel"
+          className={`group relative h-[480px] md:h-[580px] rounded-[18px] overflow-hidden p-5 md:p-7 flex flex-col text-ft-ink transition-colors duration-500 ${
+            PASTELS[activeIndex % PASTELS.length]
+          }`}
+        >
+          {/* button on the left, tool name on the right */}
+          <div className="relative z-10 flex flex-row-reverse items-start justify-between gap-4">
+            <h3 className="text-2xl md:text-[34px] font-medium tracking-[-0.03em] leading-[1.05] min-w-0 text-right">
+              {active.name}
+            </h3>
+            {/* one button, one spot: "Try it live" first, then "Open full tool" */}
+            {Quick && !trying && (
+              <button
+                type="button"
+                onClick={() => setTrying(true)}
+                className={CTA}
+              >
+                <span
+                  className="try-cta-ring absolute inset-0 rounded-full border-2 border-ft-purple"
+                  aria-hidden="true"
+                />
+                Try it live
+              </button>
+            )}
+            {/* while trying (or with no mini version) the same spot becomes the way into the full tool */}
+            {(trying || !Quick) && (
+              <a
+                href={href}
+                onClick={() => recordToolView(active.id)}
+                className={CTA}
+              >
+                Open full tool
+              </a>
+            )}
+          </div>
+
+          {/* scene, or the working tool in a window card; keyed so each switch fades in */}
+          <div
+            key={`${active.id}-${trying}`}
+            className="relative flex-1 min-h-0 flex items-center justify-center py-4 anim-fade-up"
+          >
+            {trying && Quick ? (
+              <div className="w-full max-w-[720px] h-full max-h-[400px] flex flex-col bg-white rounded-lg shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
+                  <span className="flex gap-1.5" aria-hidden="true">
+                    <span className="w-2 h-2 rounded-full bg-ft-pink" />
+                    <span className="w-2 h-2 rounded-full bg-ft-yellow" />
+                    <span className="w-2 h-2 rounded-full bg-ft-lime" />
+                  </span>
+                  <span className="text-[9px] tracking-wider uppercase text-gray-500">
+                    {active.id}.tool
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setTrying(false)}
+                      aria-label="Close preview"
+                      className="w-5 h-5 grid place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-ft-ink transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                </div>
+                <div className="flex-1 min-h-0 overflow-auto p-3 md:p-4">
+                  <Quick />
+                </div>
+              </div>
+            ) : (
+              <div className="scale-110 md:scale-[1.35] transition-transform duration-500 group-hover:scale-[1.15] md:group-hover:scale-[1.4]">
+                <LiveArt tool={active} />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

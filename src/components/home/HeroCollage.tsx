@@ -23,7 +23,6 @@ import { recordToolView } from '@/lib/toolStats';
 import { PixelatedIcon } from './StudioSections';
 import { ToolArt } from './ToolArt';
 import { ToolScene } from './ToolScene';
-import { ServiceGlyph } from './ServiceGlyph';
 
 /*
  * Hero collage: a 5-column bento of illustrated tiles under the FREETOOL wordmark.
@@ -100,7 +99,7 @@ const ServicesSlider = () => {
         return (
           <a
             key={s.id}
-            href={`/contact?service=${encodeURIComponent(s.title)}`}
+            href={`/services#${s.id}`}
             tabIndex={state === 'now' ? 0 : -1}
             aria-hidden={state !== 'now'}
             aria-label={`We build: ${s.title}. ${s.blurb}`}
@@ -112,8 +111,9 @@ const ServicesSlider = () => {
             </div>
             <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center text-[#8a2610]">
               <div className={`transition-all duration-700 ${EASE} ${move}`}>
-                <ServiceGlyph
-                  id={s.glyph}
+                <s.icon
+                  strokeWidth={1.25}
+                  aria-hidden="true"
                   className="w-14 h-14 xl:w-16 xl:h-16 transition-transform duration-500 group-hover:scale-110"
                 />
               </div>
@@ -209,7 +209,7 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
         <a href="/json-formatter/" className={pill}>
           <Plus className="w-3 h-3" /> JSON Formatter
         </a>
-        <a href="/#browse" className={pill}>
+        <a href="/tools" className={pill}>
           +{toolRegistry.length} free tools
         </a>
       </div>
