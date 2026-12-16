@@ -10,7 +10,13 @@
       "PowerShell($node = \\(Get-Command node\\).Source; & $node node_modules/eslint/bin/eslint.js src/components/home/HeroCollage.tsx src/components/home/StudioSections.tsx 2>$null | Select-String -Pattern \"error|warning|problem\"; \"lint done\")",
       "PowerShell(\"{0:N0} MB free on C:\" -f \\(\\(Get-PSDrive C\\).Free/1MB\\); Get-ChildItem \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\" | Select-Object Name, Mode)",
       "PowerShell(& \\(Get-Command node\\).Source node_modules/next/dist/bin/next dev -p 3123)",
-      "PowerShell(for \\($i=0; $i -lt 60; $i++\\) { try { $r = Invoke-WebRequest http://localhost:3123/ -UseBasicParsing -TimeoutSec 120; \"status $\\($r.StatusCode\\)\"; break } catch { Start-Sleep -Seconds 3 } })"
+      "PowerShell(for \\($i=0; $i -lt 60; $i++\\) { try { $r = Invoke-WebRequest http://localhost:3123/ -UseBasicParsing -TimeoutSec 120; \"status $\\($r.StatusCode\\)\"; break } catch { Start-Sleep -Seconds 3 } })",
+      "PowerShell(& \\(Get-Command node\\).Source \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\collage-shot.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\collage\")",
+      "PowerShell(& \\(Get-Command node\\).Source node_modules/typescript/bin/tsc --noEmit -p tsconfig.json; \"tsc $LASTEXITCODE\")",
+      "PowerShell(& \\(Get-Command node\\).Source \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\tools-console.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\collage\" | Select-String 'CONSOLE error|EXCEPTION' -Context 0,3)",
+      "PowerShell(& \\(Get-Command node\\).Source \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\bird-check.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\collage\")",
+      "PowerShell(& \\(Get-Command node\\).Source node_modules/eslint/bin/eslint.js src/components/layout/SiteFooter.tsx 2>$null | Select-String 'error|warning|✖'; \"eslint $LASTEXITCODE\")",
+      "PowerShell(& \\(Get-Command node\\).Source \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\sort-check.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad\\\\collage\")"
     ]
   }
 }

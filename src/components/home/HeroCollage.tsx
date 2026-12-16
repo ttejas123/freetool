@@ -1,62 +1,51 @@
 'use client';
 
-import {
-  Plus,
-  ArrowUpRight,
-  Table,
-  Lock,
-  Palette,
-  Pipette,
-  CaseSensitive,
-  Hash,
-  Workflow,
-  Braces,
-  KeyRound,
-  QrCode,
-  Image as ImageIcon,
-  Link2,
-} from 'lucide-react';
-import { SERVICES } from '@/data/services';
-import { useEffect, useState } from 'react';
+import { Plus, ArrowUpRight } from 'lucide-react';
 import { toolRegistry, type RegistryTool } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
-import { PixelatedIcon } from './StudioSections';
+import { useEffect, useState } from 'react';
+import { SERVICES } from '@/data/services';
+import { HeroScene } from './HeroScene';
+import { ServiceArt } from './ServiceArt';
 import { ToolArt } from './ToolArt';
-import { ToolScene } from './ToolScene';
 
 /*
- * Hero collage: a 5-column bento of illustrated tiles under the FREETOOL wordmark.
- * All artwork is inline SVG/CSS so it stays sharp and costs no image requests.
+ * Hero collage: a 5-column bento under the FREETOOL wordmark. One idea per tile, flat
+ * colour blocks (ink, orange, violet, stone), and a single illustrated centrepiece.
+ * Ambient motion: the sun in the centrepiece and the services slider; the rest reacts to hover.
  */
 
 const tile = 'relative rounded-[18px] overflow-hidden';
 
-/* Tones for the four popular-tool tiles, in grid order (matches the mock: stone, violet / violet, orange). */
+/* Tones for the four popular-tool tiles, in source order (c3r1, c4r1, c1r2, c3r2). */
 const POPULAR_TONES = [
-  { bg: 'bg-ft-stone', text: 'text-ft-ink', icon: 'text-ft-orange' },
-  { bg: 'bg-ft-violet', text: 'text-ft-ink', icon: 'text-white' },
-  { bg: 'bg-ft-violet', text: 'text-ft-ink', icon: 'text-white' },
-  { bg: 'bg-ft-orange', text: 'text-white', icon: 'text-white' },
+  { bg: 'bg-ft-stone', text: 'text-ft-ink' },
+  { bg: 'bg-ft-violet', text: 'text-ft-ink' },
+  { bg: 'bg-ft-orange', text: 'text-white' },
+  { bg: 'bg-ft-violet', text: 'text-ft-ink' },
 ];
 
-const PopularTile = ({ tool, rank }: { tool: RegistryTool; rank: number }) => {
-  const tone = POPULAR_TONES[(rank - 1) % POPULAR_TONES.length];
+/**
+ * A popular tool: the tool's illustrated art, centred. No visible name (it's in aria-label).
+ */
+const PopularTile = ({ tool, rank, bg }: { tool: RegistryTool; rank: number; bg?: string }) => {
+  const tone = bg ? { bg, text: 'text-ft-ink' } : POPULAR_TONES[(rank - 1) % POPULAR_TONES.length];
   return (
     <a
       href={`/${tool.path}/`}
       onClick={() => recordToolView(tool.id)}
-      className={`${tile} group ${tone.bg} ${tone.text} p-4 flex flex-col anim-fade-up anim-delay-${2 + rank}`}
+      aria-label={tool.name}
+      className={`${tile} group ${tone.bg} ${tone.text} flex items-center justify-center anim-fade-up anim-delay-${2 + rank}`}
     >
-      <div className="flex justify-end w-full gap-2">
-        {/* <span className="text-[10px] font-medium uppercase tracking-[0.08em] opacity-80">#{rank} Popular</span> */}
-        <ArrowUpRight className="w-4 h-4 opacity-70 transition-transform duration-300 group-hover:rotate-45" />
-      </div>
-      <div className="flex-1 min-h-0 flex items-center justify-center" aria-hidden="true">
-        <div className="w-[150%] shrink-0 flex items-center justify-center scale-[0.66] xl:scale-[0.72] origin-center">
+      <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+        <div className="w-[150%] shrink-0 flex items-center justify-center scale-[0.56] xl:scale-[0.62] origin-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[0.6] xl:group-hover:scale-[0.66]">
           <ToolArt tool={tool} />
         </div>
       </div>
-      <div className="text-[15px] font-medium tracking-[-0.02em] leading-tight truncate">{tool.name}</div>
+      <ArrowUpRight
+        aria-hidden="true"
+        className="absolute top-4 right-4 w-4 h-4 opacity-60 transition-transform duration-300 group-hover:rotate-45 group-hover:opacity-100"
+      />
     </a>
   );
 };
@@ -67,11 +56,11 @@ const SLIDE_MS = 3200;
 const EASE = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
 
 /**
- * One service at a time: "WE BUILD" label, a big pixel icon and the title, both in a
- * deep orange tone, with dash indicators at the bottom. Auto-advances; pauses on
- * hover/focus and stays still under prefers-reduced-motion.
+ * Every service in turn: "WE BUILD" label, the service's illustration (ServiceArt) and its
+ * title. Auto-advances; hovering pauses it and plays the illustration's "working" animation
+ * (each slide is a `group`). Stays still under prefers-reduced-motion.
  */
-const ServicesSlider = () => {
+const ServicesTile = ({ bg = 'bg-ft-orange' }: { bg?: string }) => {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
 
@@ -83,7 +72,7 @@ const ServicesSlider = () => {
 
   return (
     <div
-      className={`${tile} bg-ft-orange anim-fade-up anim-delay-2`}
+      className={`${tile} ${bg} anim-fade-up anim-delay-3`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -103,94 +92,53 @@ const ServicesSlider = () => {
             tabIndex={state === 'now' ? 0 : -1}
             aria-hidden={state !== 'now'}
             aria-label={`We build: ${s.title}. ${s.blurb}`}
-            className={`group absolute inset-0 px-4 pt-4 pb-7 flex flex-col ${state === 'now' ? 'z-[1]' : 'pointer-events-none'}`}
+            className={`group absolute inset-0 px-4 pt-4 flex flex-col text-ft-ink ${state === 'now' ? 'z-1' : 'pointer-events-none'}`}
           >
-            <div className="flex items-start justify-between gap-2 text-ft-ink">
+            <div className="relative z-1 flex items-start justify-between gap-2">
               <span className="font-mono text-[11px] font-medium uppercase tracking-[0.14em]">We build</span>
-              <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
+              <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" aria-hidden="true" />
             </div>
-            <div className="flex-1 flex flex-col items-center justify-center gap-6 text-center text-[#8a2610]">
-              <div className={`transition-all duration-700 ${EASE} ${move}`}>
-                <s.icon
-                  strokeWidth={1.25}
-                  aria-hidden="true"
-                  className="w-14 h-14 xl:w-16 xl:h-16 transition-transform duration-500 group-hover:scale-110"
-                />
-              </div>
-              <div
-                className={`text-[19px] xl:text-[22px] font-semibold tracking-[-0.03em] leading-tight transition-all duration-700 delay-75 ${EASE} ${move}`}
-              >
-                {s.title}
+            {/* illustration sits on the tile's bottom edge, overhanging a little so it reads as flush */}
+            <div className={`flex-1 min-h-0 flex items-end justify-center transition-all duration-700 ${EASE} ${move}`}>
+              <div className="translate-y-5 scale-[0.9] xl:scale-105 origin-bottom">
+                <ServiceArt id={s.id} />
               </div>
             </div>
           </a>
         );
       })}
-
-      {/* dash indicators */}
-      {/* <div className="absolute inset-x-0 bottom-3 z-10 flex justify-center gap-1">
-        {SERVICES.map((s, i) => (
-          <button
-            key={s.id}
-            onClick={() => setIndex(i)}
-            aria-label={`Show ${s.title}`}
-            aria-current={i === index}
-            className="py-1.5"
-          >
-            <span
-              className={`block h-[3px] w-3 transition-colors duration-300 ${
-                i === index ? 'bg-ft-ink' : 'bg-[#8a2610]/40 hover:bg-[#8a2610]/70'
-              }`}
-            />
-          </button>
-        ))}
-      </div> */}
     </div>
   );
 };
 
-/* ─── Icon wall (5th column) ─────────────────────────────────────────────── */
-
-const WALL_ICONS = [Table, Lock, Palette, Pipette, CaseSensitive, Hash, Workflow, Braces, KeyRound, QrCode, ImageIcon, Link2];
-const WALL_COLORS = ['text-ft-orange', 'text-ft-violet', 'text-white'];
-
-/** One wall column: all 12 icons (offset per column), rendered twice so a -50% shift loops seamlessly. */
-const WallColumn = ({ offset, up }: { offset: number; up: boolean }) => {
-  const icons = WALL_ICONS.map((_, i) => (i + offset) % WALL_ICONS.length);
-  return (
-    <div className={`flex flex-col ${up ? 'anim-wall-up' : 'anim-wall-down'}`}>
-      {[...icons, ...icons].map((idx, i) => {
-        const Icon = WALL_ICONS[idx];
-        return (
-          // pb instead of gap keeps the doubled list exactly 2× one copy, so the loop has no jump
-          <div key={i} className="pb-2">
-            <div className={`w-[58px] h-[58px] rounded-[12px] bg-[#232323] flex items-center justify-center ${WALL_COLORS[idx % WALL_COLORS.length]}`}>
-              <PixelatedIcon icon={Icon} className="w-8 h-8" />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-const IconWall = () => (
+/** Statement tile → all tools: one line of copy and a row of overlapping rings. */
+const StatementTile = () => (
   <a
     href="/tools"
     aria-label={`Browse all ${toolRegistry.length}+ free tools`}
-    className={`${tile} bg-ft-ink col-span-2 row-span-2 lg:col-span-1 anim-fade-up anim-delay-5`}
+    className={`${tile} group bg-ft-ink text-white hover:[--ring-spread:6px] col-span-2 row-span-2 lg:col-span-1 p-5 flex flex-col anim-fade-up anim-delay-5`}
   >
-    <div className="absolute inset-x-0 top-0 bottom-[88px] flex justify-center gap-2 overflow-hidden pt-2" aria-hidden="true">
-      {[0, 1, 2, 3].map((c) => (
-        <WallColumn key={c} offset={c * 3} up={c % 2 === 0} />
+    <p className="text-[19px] xl:text-[21px] font-medium leading-[1.2] tracking-[-0.03em]">
+      {toolRegistry.length}+ free tools that run right in your browser.
+    </p>
+    <span className="mt-3 inline-flex items-center gap-1 text-[13px] text-gray-400 group-hover:text-white transition-colors">
+      Browse all <ArrowUpRight className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" aria-hidden="true" />
+    </span>
+    <svg viewBox="0 0 300 92" aria-hidden="true" className="absolute left-0 bottom-8 w-[118%] max-w-none h-auto overflow-visible">
+      {[0, 1, 2, 3].map((i) => (
+        <circle
+          key={i}
+          cx={46 + i * 70}
+          cy="46"
+          r="40"
+          fill="none"
+          stroke="#ff5a36"
+          strokeWidth="6"
+          className="transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ transform: `translateX(calc(var(--ring-spread, 0px) * ${i}))` }}
+        />
       ))}
-      <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-ft-ink to-transparent pointer-events-none" />
-      <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-ft-ink to-transparent pointer-events-none" />
-    </div>
-    <div className="absolute inset-x-0 bottom-0 h-[88px] bg-ft-ink border-t border-[#2A2A2A] px-5 flex items-center gap-3">
-      <span className="text-[54px] font-extrabold leading-none text-ft-orange tracking-[-0.04em]">40+</span>
-      <span className="font-mono text-[12px] tracking-[0.12em] text-gray-400">FREE TOOLS</span>
-    </div>
+    </svg>
   </a>
 );
 
@@ -214,23 +162,19 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
         </a>
       </div>
 
-      {/* Feature scene: a tool turning IN into OUT, cycling through tools */}
-      <ToolScene
-        className={`${tile} col-span-2 md:col-span-2 lg:col-span-1 row-span-2 order-first lg:order-none anim-fade-up anim-delay-2`}
-      />
+      {/* Centrepiece illustration */}
+      <HeroScene className={`${tile} col-span-2 lg:col-span-1 row-span-2 order-first lg:order-none anim-fade-up anim-delay-2`} />
 
+      {/* Row 1: services in the grey card (column 3), popular #2 (column 4) */}
+      <ServicesTile bg="bg-ft-stone" />
+      <PopularTile tool={popular[1]} rank={2} />
 
-      {/* Most popular tools (columns 3–4) */}
-      {popular.slice(0, 2).map((t, i) => <PopularTile key={t.id} tool={t} rank={i + 1} />)}
+      {/* Tall statement tile → all tools (column 5) */}
+      <StatementTile />
 
-      {/* Icon wall → all tools */}
-      <IconWall />
-
-      {/* Services: auto-sliding, one service per slide */}
-      <ServicesSlider />
-
-
+      {/* Row 2: popular #3 (column 1), #4 (column 3), #1 in the orange card (column 4) */}
       {popular.slice(2, 4).map((t, i) => <PopularTile key={t.id} tool={t} rank={i + 3} />)}
+      <PopularTile tool={popular[0]} rank={1} bg="bg-ft-orange" />
     </div>
   );
 };

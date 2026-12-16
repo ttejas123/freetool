@@ -21,10 +21,10 @@ import { ToastContainer } from '../ui/Toast';
 import { trackPageView } from '@/lib/analytics';
 import { CookieConsent } from '../ui/CookieConsent';
 import { getCachedMetrics } from '@/lib/toolStats';
-import { BackgroundEffects } from '../ui/BackgroundEffects';
 import { CommandPalette } from '../ui/CommandPalette';
 import { RichToolDescription } from '../ui/RichToolDescription';
-import { HEADER_LOGO_ID, HeaderLogo, Logo } from '../ui/Logo';
+import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
+import { SiteFooter } from './SiteFooter';
 
 const getCategoryColor = (category: string) => {
   const cat = category.toLowerCase();
@@ -193,7 +193,6 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className={`min-h-screen flex flex-col transition-colors duration-300 bg-transparent overflow-x-clip ${isFullScreen ? 'h-screen overflow-hidden' : ''}`}>
-      <BackgroundEffects />
       {/* Premium Navbar */}
       {!isFullScreen && (
         <header
@@ -420,61 +419,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
         </ErrorBoundary>
       </main>
 
-      {/* Premium Footer */}
-      {!isFullScreen && (
-        <footer className="bg-gray-50 dark:bg-[#0A0A0A] border-t border-gray-200 dark:border-white/5 pt-20 pb-12">
-        <div className="container mx-auto px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
-            <div className="col-span-1 md:col-span-2">
-              <Logo className="items-start mb-6" />
-              <p className="text-gray-500 dark:text-gray-400 max-w-sm mb-8 leading-relaxed">
-                The most comprehensive directory of high-performance developer tools. Built for speed, privacy, and productivity.
-              </p>
-              <div className="flex items-center gap-4">
-                <a href="#" className="w-10 h-10 flex items-center justify-center rounded-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-500 hover:text-brand-500 transition-all" aria-label="Twitter">
-                  <Twitter className="w-4 h-4" />
-                </a>
-                <a href="https://www.github.com/ttejas123" className="w-10 h-10 flex items-center justify-center rounded-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/10 text-gray-500 hover:text-brand-500 transition-all" aria-label="GitHub">
-                  <Github className="w-4 h-4" />
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <h3 className="font-bold text-gray-900 dark:text-white mb-6 uppercase text-xs tracking-widest">Platform</h3>
-              <ul className="flex flex-col gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <li><a href="/" className="hover:text-brand-500 transition-colors">Browse Tools</a></li>
-                                <li><a href="/tools" className="hover:text-brand-500 transition-colors">All Tools</a></li>
-                <li><a href="/services" className="hover:text-brand-500 transition-colors">Services</a></li>
-                <li><a href="/about" className="hover:text-brand-500 transition-colors">About Us</a></li>
-                <li><a href="/contact" className="hover:text-brand-500 transition-colors">Submit Tool</a></li>
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="font-bold text-gray-900 dark:text-white mb-6 uppercase text-xs tracking-widest">Legal</h3>
-              <ul className="flex flex-col gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <li><a href="/privacy-policy" className="hover:text-brand-500 transition-colors">Privacy Policy</a></li>
-                <li><a href="/terms" className="hover:text-brand-500 transition-colors">Terms of Service</a></li>
-                <li><a href="/privacy-policy#cookies" className="hover:text-brand-500 transition-colors">Cookie Policy</a></li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="pt-8 border-t border-gray-200 dark:border-white/5 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="text-gray-500 dark:text-gray-400 text-sm">
-              &copy; {new Date().getFullYear()} FreeTool. All rights reserved.
-            </div>
-            <div className="flex items-center gap-6 text-sm text-gray-500 dark:text-gray-400">
-              <span className="flex items-center gap-1.5 ring-1 ring-green-500/20 bg-green-500/10 text-green-600 dark:text-green-500 px-2.5 py-1 rounded-full text-xs font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
-                Systems Operational
-              </span>
-            </div>
-          </div>
-        </div>
-      </footer>
-      )}
+      {!isFullScreen && <SiteFooter />}
       <CommandPalette />
       <ToastContainer />
       <CookieConsent />

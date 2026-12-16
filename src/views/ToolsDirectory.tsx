@@ -16,7 +16,7 @@ import {
 import { toast } from '@/store/toastStore';
 import { trackPageView } from '@/lib/analytics';
 import { getSearchResults } from '@/utils/search';
-import { ArrowDot, Reveal, SectionTitle } from '@/components/home/StudioSections';
+import { ArrowDot } from '@/components/home/StudioSections';
 import { ToolArt } from '@/components/home/ToolArt';
 
 /*
@@ -162,71 +162,94 @@ export const ToolsDirectory = () => {
     let list = term ? getSearchResults(term, toolRegistry).map((r) => r.tool) : toolRegistry;
     if (category !== 'All') list = list.filter((t) => t.category === category);
     if (term) return list; // keep search relevance order
-    const views = (t: RegistryTool) => Number(metrics[t.id]?.views) || 0;
-    const upvotes = (t: RegistryTool) => Number(metrics[t.id]?.upvotes) || 0;
-    if (sortBy === 'popular') return [...list].sort((a, b) => views(b) + upvotes(b) * 5 - (views(a) + upvotes(a) * 5));
-    if (sortBy === 'upvotes') return [...list].sort((a, b) => upvotes(b) - upvotes(a));
-    return list; // registry order = newest
+    // same numbers the cards show: live stats when loaded, otherwise the per-tool fallback
+    const stat = (t: RegistryTool) => metrics[t.id] ?? getToolMetricsSync(t.id);
+    const views = (t: RegistryTool) => Number(stat(t).views) || 0;
+    const upvotes = (t: RegistryTool) => Number(stat(t).upvotes) || 0;
+    // tools are appended to the registry as they ship, so a higher index = newer
+    const age = new Map(toolRegistry.map((t, i) => [t.id, i]));
+    const newer = (a: RegistryTool, b: RegistryTool) => (age.get(b.id) ?? 0) - (age.get(a.id) ?? 0);
+    if (sortBy === 'popular')
+      return [...list].sort((a, b) => views(b) + upvotes(b) * 5 - (views(a) + upvotes(a) * 5) || newer(a, b));
+    if (sortBy === 'upvotes') return [...list].sort((a, b) => upvotes(b) - upvotes(a) || views(b) - views(a) || newer(a, b));
+    return [...list].sort(newer); // newest first
   }, [searchTerm, category, sortBy, metrics]);
 
   return (
     <div className="pt-28 md:pt-36 pb-28">
       <section className="mx-auto max-w-[1920px] px-3 md:px-4">
-        <Reveal className="mb-8 px-1 md:px-2 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <SectionTitle className="!text-5xl md:!text-7xl">
-            All
+        {/* Hero: big two-line title, tagline bottom-right */}
+        <div className="mb-10 md:mb-12 px-1 md:px-2 flex flex-col md:flex-row md:items-end justify-between gap-4 anim-fade-up">
+          <h1 className="text-6xl md:text-[88px] font-medium tracking-[-0.05em] leading-[0.95] text-gray-900 dark:text-white">
+            Every tool.
             <br />
-            tools.
-          </SectionTitle>
-          <p className="text-xs text-gray-500 dark:text-gray-400">{toolRegistry.length} tools, all free, all in your browser.</p>
-        </Reveal>
+            All free.
+          </h1>
+          <p className="text-base md:text-lg text-gray-500 dark:text-gray-400 md:pb-2">No logins, no uploads, no ads in your way.</p>
+        </div>
+
+        {/* Big search pill */}
+        <form
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            document.getElementById('tools-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          className="relative mb-6 md:mb-8"
+        >
+          <input
+            type="search"
+            placeholder={`Search ${toolRegistry.length}+ tools — JSON, PDF, QR, colours…`}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            aria-label="Search tools"
+            className="w-full h-12 md:h-14 pl-5 md:pl-6 pr-14 md:pr-16 bg-ft-mist dark:bg-white/5 border border-transparent dark:border-white/10 rounded-full text-[15px] md:text-base text-ft-ink dark:text-white placeholder:text-ft-purple/90 dark:placeholder:text-ft-violet focus:outline-none focus:ring-2 focus:ring-ft-purple/25 transition-shadow [&::-webkit-search-cancel-button]:hidden"
+          />
+          <button
+            type="submit"
+            aria-label="Search"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 rounded-full bg-ft-purple text-white flex items-center justify-center transition-transform hover:scale-105"
+          >
+            <Search className="w-4 h-4 md:w-[18px] md:h-[18px]" />
+          </button>
+        </form>
 
         {/* Category chips */}
-        <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1 mb-2 px-1 md:px-2">
-          {[{ name: 'All', count: toolRegistry.length }, ...categories].map((cat) => {
+        <div className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 mb-2 px-1 md:px-0">
+          {[{ name: 'All' }, ...categories].map((cat) => {
             const active = category === cat.name;
             return (
               <button
                 key={cat.name}
                 type="button"
                 onClick={() => setCategory(cat.name)}
-                className={`shrink-0 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[15px] font-medium transition-colors ${
+                aria-pressed={active}
+                className={`shrink-0 px-5 py-2.5 rounded-full text-[14px] md:text-[15px] font-medium transition-colors ${
                   active
                     ? 'bg-ft-ink text-white dark:bg-white dark:text-ft-ink'
                     : 'bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
                 }`}
               >
                 {cat.name === 'All' ? 'All tools' : cat.name}
-                <span className={`text-[10px] tabular-nums ${active ? 'opacity-60' : 'text-gray-400'}`}>{cat.count}</span>
               </button>
             );
           })}
         </div>
 
         {/* Sticky bar: stays under the header while scrolling through the cards */}
-        <div className="sticky top-[var(--header-offset,64px)] transition-[top] duration-300 z-30 -mx-3 md:-mx-4 px-4 md:px-6 py-4 mb-6 bg-white/90 dark:bg-[#050505]/90 backdrop-blur-xl border-b border-gray-100 dark:border-white/5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div
+          id="tools-results"
+          className="sticky top-[var(--header-offset,64px)] scroll-mt-[var(--header-offset,64px)] transition-[top] duration-300 z-30 -mx-3 md:-mx-4 px-4 md:px-6 py-4 mb-6 bg-white/90 dark:bg-[#050505]/90 backdrop-blur-xl border-b border-gray-100 dark:border-white/5 flex items-center justify-between gap-4"
+        >
           <div>
             <h2 className="text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white">
-              {category === 'All' ? 'Everything' : category}
+              {searchTerm.trim() ? `Results for “${searchTerm.trim()}”` : category === 'All' ? 'Everything' : category}
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
               {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
             </p>
           </div>
-          <div className="flex items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-1 md:w-80">
-              <input
-                type="text"
-                placeholder="Search tools, tags, use cases..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                aria-label="Search tools"
-                className="w-full pl-5 pr-12 py-3 bg-ft-mist dark:bg-white/5 border border-transparent dark:border-white/10 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-ft-purple/20 transition-all dark:text-white"
-              />
-              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-ft-purple text-white flex items-center justify-center pointer-events-none">
-                <Search className="w-4 h-4" />
-              </span>
-            </div>
+          <div className="flex items-center gap-2">
             <div className="relative">
               <label htmlFor="tools-sort" className="sr-only">
                 Sort tools by
