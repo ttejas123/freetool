@@ -307,7 +307,7 @@ export default function ColorPalette() {
   // --- Render ---
 
   return (
-    <div className="w-full mx-auto space-y-12 pb-20 animate-in fade-in duration-500">
+    <div className="w-full space-y-12 animate-in fade-in duration-500">
       <AnimatePresence>
         {magnifier.show && (
             <motion.div 
@@ -323,7 +323,7 @@ export default function ColorPalette() {
                 >
                     <div className="bg-white/90 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm text-gray-900">{magnifier.color}</div>
                 </div>
-                <div className="w-1 h-8 bg-blue-500/50 rounded-full" />
+                <div className="w-1 h-8 bg-brand-500/50 rounded-full" />
             </motion.div>
         )}
       </AnimatePresence>
@@ -334,17 +334,12 @@ export default function ColorPalette() {
 
       {/* Hero / Header */}
       <section className="text-center space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider border border-blue-100 dark:border-blue-800">
-          <Palette className="w-3 h-3" /> Tool Version 2.0
-        </div>
-        <h1 className="text-5xl font-black text-gray-900 dark:text-white tracking-tight">Smart Color <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Palette</span></h1>
-        <p className="text-xl text-gray-500 w-full mx-auto">Generate stunning design systems using keywords, colors, or images. Instant UI previews and accessibility testing.</p>
         
         <div className="max-w-xl mx-auto relative mt-8">
             <input 
                 type="text"
                 placeholder='Try "Modern Startup", "Nature", or "#7c3aed"'
-                className="w-full h-14 pl-12 pr-32 rounded-2xl border-2 border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 focus:border-blue-500 outline-none transition-all shadow-xl dark:text-white"
+                className="w-full h-14 pl-12 pr-32 rounded-2xl border-2 border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 focus:border-brand-500 outline-none transition-all shadow-xl dark:text-white"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && generateFromKeyword(keyword)}
@@ -352,7 +347,7 @@ export default function ColorPalette() {
             <Hash className="absolute left-4 top-4 text-gray-400 w-6 h-6" />
             <button 
                 onClick={() => generateFromKeyword(keyword)}
-                className="absolute right-2 top-2 h-10 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-lg active:scale-95"
+                className="absolute right-2 top-2 h-10 px-6 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold transition-all shadow-lg active:scale-95"
             >
                 Generate
             </button>
@@ -363,7 +358,7 @@ export default function ColorPalette() {
       <div className="w-full p-8 rounded-3xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl space-y-6">
           <div className="flex justify-between items-center">
               <h3 className="text-xl font-bold flex items-center gap-2 dark:text-white">
-                  <ImageIcon className="w-5 h-5 text-blue-500" /> Image Color Picker
+                  <ImageIcon className="w-5 h-5 text-brand-500" /> Image Color Picker
               </h3>
               {selectedImages.length > 0 && (
                   <button 
@@ -381,9 +376,9 @@ export default function ColorPalette() {
           {selectedImages.length === 0 ? (
               <div 
                   onClick={() => fileInputRef.current?.click()}
-                  className="h-48 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-900/10 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all group"
+                  className="h-48 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-brand-500 hover:bg-brand-50/30 dark:hover:bg-brand-900/10 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all group"
               >
-                  <ImageIcon className="w-10 h-10 text-gray-400 group-hover:text-blue-500 transition-colors" />
+                  <ImageIcon className="w-10 h-10 text-gray-400 group-hover:text-brand-500 transition-colors" />
                   <span className="text-xs font-medium text-gray-400">Click or Paste Image to Pick Colors</span>
                   <input 
                       type="file" 
@@ -423,7 +418,7 @@ export default function ColorPalette() {
                           
                           <button 
                               onClick={() => fileInputRef.current?.click()}
-                              className="ml-2 p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-blue-500"
+                              className="ml-2 p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-brand-500"
                               title="Add more images"
                           >
                               <ImageIcon className="w-4 h-4" />
@@ -504,7 +499,7 @@ export default function ColorPalette() {
                                   <button 
                                       key={role}
                                       onClick={() => handleColorChange(role, pickedColor)}
-                                      className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-[10px] font-bold uppercase hover:bg-blue-600 hover:text-white transition-all dark:text-white"
+                                      className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-[10px] font-bold uppercase hover:bg-brand-600 hover:text-white transition-all dark:text-white"
                                   >
                                       Use as {role}
                                   </button>
@@ -547,7 +542,7 @@ export default function ColorPalette() {
             <div className="p-8 rounded-3xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl space-y-8">
                 <div className="flex justify-between items-center">
                     <h3 className="text-xl font-bold flex items-center gap-2 dark:text-white">
-                        <Settings className="w-5 h-5 text-blue-500" /> Palette Editor
+                        <Settings className="w-5 h-5 text-brand-500" /> Palette Editor
                     </h3>
                     <Button onClick={shufflePalette} variant="secondary" size="sm" className="gap-2 rounded-xl">
                         <RefreshCw className="w-4 h-4" /> Shuffle
@@ -609,19 +604,19 @@ export default function ColorPalette() {
             <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-fit">
                 <button 
                   onClick={() => setActivePreview('website')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'website' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
+                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'website' ? 'bg-white dark:bg-gray-700 shadow-sm text-brand-600' : 'text-gray-500'}`}
                 >
                     <Monitor className="w-4 h-4" /> Website
                 </button>
                 <button 
                   onClick={() => setActivePreview('dashboard')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'dashboard' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
+                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'dashboard' ? 'bg-white dark:bg-gray-700 shadow-sm text-brand-600' : 'text-gray-500'}`}
                 >
                     <Layout className="w-4 h-4" /> Dashboard
                 </button>
                 <button 
                   onClick={() => setActivePreview('mobile')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'mobile' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
+                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'mobile' ? 'bg-white dark:bg-gray-700 shadow-sm text-brand-600' : 'text-gray-500'}`}
                 >
                     <Smartphone className="w-4 h-4" /> Mobile
                 </button>
@@ -635,7 +630,7 @@ export default function ColorPalette() {
             </div>
 
             {/* Accessibility / Stats Card */}
-            <div className="p-8 rounded-3xl bg-blue-600 text-white shadow-xl shadow-blue-500/20 overflow-hidden relative">
+            <div className="p-8 rounded-3xl bg-brand-600 text-white shadow-xl shadow-brand-500/20 overflow-hidden relative">
                 <div className="absolute top-0 right-0 p-8 opacity-10">
                     <AlertCircle className="w-48 h-48" />
                 </div>
@@ -646,7 +641,7 @@ export default function ColorPalette() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <div>
-                            <p className="text-blue-100 text-sm mb-4">Heading Contrast (Primary on Background)</p>
+                            <p className="text-brand-100 text-sm mb-4">Heading Contrast (Primary on Background)</p>
                             <div className="text-3xl font-bold mb-2" style={{ color: colors.find(c => c.role === 'primary')?.hex }}>FreeTool Pro Regular</div>
                             <div className="text-sm opacity-80">This heading uses your brand primary color. It should be easily readable against the chosen background.</div>
                         </div>

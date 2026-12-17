@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Download, RefreshCw, Type } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
@@ -249,21 +249,12 @@ export default function TextBackground() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="Text Background Generator — Premium Repeating Text Patterns"
         description="Create stunning tilted repeating text backgrounds for websites. Control font, tilt, colors, highlight mode, and export as PNG or SVG."
       />
 
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-cyan-100 dark:bg-cyan-900/30 rounded-2xl flex items-center justify-center mx-auto transform -rotate-1">
-          <Type className="w-8 h-8 text-cyan-600 dark:text-cyan-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Text Background Generator</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Fill a canvas with tilted repeating text — choose fonts, colors, shapes, and export production-ready backgrounds.
-        </p>
-      </div>
 
       <div className="flex flex-col lg:flex-row gap-5 items-start">
 

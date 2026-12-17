@@ -414,7 +414,7 @@ export default function ImageFilter() {
   };
 
   return (
-    <div className="w-full mx-auto animate-in fade-in duration-500 min-h-[80vh] flex flex-col items-center py-12">
+    <div className="w-full animate-in fade-in duration-500 min-h-[80vh] flex flex-col items-center">
       <SEOHelmet
         title="Pro Canvas Editor — Multi-Layer Image Filtering & Design"
         description="Professional layer-based image editor with WebGPU filters, stickers, text, and undo/redo history."
@@ -426,13 +426,6 @@ export default function ImageFilter() {
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }}
             className="w-full max-w-4xl flex flex-col items-center space-y-12"
           >
-            <div className="text-center space-y-4">
-              <div className="w-20 h-20 bg-pink-100 dark:bg-pink-900/30 rounded-3xl flex items-center justify-center mx-auto transform rotate-6">
-                <Wand2 className="w-10 h-10 text-pink-600" />
-              </div>
-              <h1 className="text-5xl font-extrabold tracking-tight">Pro Design <span className="text-pink-600">Canvas</span></h1>
-              <p className="text-gray-500 max-w-lg mx-auto text-lg">Upload images, add text, and apply WebGPU filters in a professional layer-based workspace.</p>
-            </div>
 
             <Card 
               className="p-20 dark:bg-gray-800/50 w-full cursor-pointer border-2 border-dashed border-pink-200 dark:border-pink-900/30 hover:bg-pink-50/30 dark:hover:bg-pink-900/10 transition-all group"

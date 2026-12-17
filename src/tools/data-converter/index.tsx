@@ -31,9 +31,9 @@ import { toast } from '../../store/toastStore';
 
 const FORMATS: { id: SupportedFormat; label: string; icon: any; color: string; bg: string; border: string }[] = [
   { id: 'json', label: 'JSON', icon: FileJson, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20' },
-  { id: 'csv', label: 'CSV', icon: Table, color: 'text-blue-500', bg: 'bg-blue-500/10', border: 'border-blue-500/20' },
+  { id: 'csv', label: 'CSV', icon: Table, color: 'text-brand-500', bg: 'bg-brand-500/10', border: 'border-brand-500/20' },
   { id: 'excel', label: 'Excel', icon: Database, color: 'text-green-500', bg: 'bg-green-500/10', border: 'border-green-500/20' },
-  { id: 'parquet', label: 'Parquet', icon: FileCode, color: 'text-purple-500', bg: 'bg-purple-500/10', border: 'border-purple-500/20' },
+  { id: 'parquet', label: 'Parquet', icon: FileCode, color: 'text-brand-500', bg: 'bg-brand-500/10', border: 'border-brand-500/20' },
 ];
 
 const DELIMITERS = [
@@ -245,7 +245,7 @@ export default function DataConverter() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in duration-700">
+    <div className="w-full space-y-8 animate-in fade-in duration-700">
       <SEOHelmet 
         title="FreeTool Data Converter Pro - JSON, CSV, Excel, Parquet" 
         description="Fast, secure, enterprise-grade data conversion between JSON, CSV, Excel, and Parquet. Client-side processing for ultimate privacy." 
@@ -253,19 +253,6 @@ export default function DataConverter() {
 
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-0">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 md:p-3 bg-brand-600 rounded-2xl shadow-lg shadow-brand-600/20">
-              <RefreshCcw className="w-5 h-5 md:w-6 md:h-6 text-white" />
-            </div>
-            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-              Data Converter <span className="text-brand-600">Pro</span>
-            </h1>
-          </div>
-          <p className="text-gray-500 dark:text-gray-400 text-sm md:text-lg ml-1">
-            Transform heavy datasets with pixel-perfect precision.
-          </p>
-        </div>
         
         <div className="flex flex-wrap items-center gap-3">
            <Button variant="secondary" onClick={loadSample} className="flex-1 md:flex-none gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 h-10 md:h-11">
@@ -353,9 +340,9 @@ export default function DataConverter() {
                     initial={{ opacity: 0, y: -10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
-                    className="p-4 bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl border border-blue-100/50 dark:border-blue-900/20 space-y-3"
+                    className="p-4 bg-brand-50/50 dark:bg-brand-900/10 rounded-2xl border border-brand-100/50 dark:border-brand-900/20 space-y-3"
                   >
-                     <label className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-widest flex items-center gap-2">
+                     <label className="text-xs font-bold text-brand-600 dark:text-brand-400 uppercase tracking-widest flex items-center gap-2">
                        <Table className="w-3 h-3" />
                        CSV Separation Delimiter
                      </label>
@@ -366,8 +353,8 @@ export default function DataConverter() {
                            onClick={() => setDelimiter(d.value)}
                            className={`flex-1 min-w-[80px] py-2 rounded-lg text-xs font-bold border transition-all ${
                              delimiter === d.value 
-                               ? 'bg-blue-600 border-blue-600 text-white shadow-md' 
-                               : 'bg-white dark:bg-gray-800 border-blue-200 dark:border-blue-900/30 text-blue-400'
+                               ? 'bg-brand-600 border-brand-600 text-white shadow-md' 
+                               : 'bg-white dark:bg-gray-800 border-brand-200 dark:border-brand-900/30 text-brand-400'
                            }`}
                          >
                            {d.label.split(' ')[0]}

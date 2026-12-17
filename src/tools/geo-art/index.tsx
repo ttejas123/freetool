@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Download, RefreshCw, Undo2, Shapes } from 'lucide-react';
+import { Download, RefreshCw, Undo2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
@@ -270,21 +270,12 @@ export default function GeoArt() {
 
   // ── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="Geo Art Generator — Abstract Geometric Grid Art"
         description="Create stunning abstract geometric art by randomly placing shapes in a grid. Choose 2×2 to 5×5, pick shapes, colors, and export as SVG or PNG."
       />
 
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-lime-100 dark:bg-lime-900/30 rounded-2xl flex items-center justify-center mx-auto transform rotate-2">
-          <Shapes className="w-8 h-8 text-lime-700 dark:text-lime-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Geo Art Generator</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Randomly fill a grid with geometric shapes — circles, arcs, diagonals — and export as production-ready SVG.
-        </p>
-      </div>
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* ── Left panel ─────────────────────────────────────────────────── */}

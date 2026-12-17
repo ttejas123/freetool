@@ -76,7 +76,7 @@ export default function Base64Encoder() {
     const { header, payload, expiry } = analysis.jwtInfo;
     return (
       <div className="jwt-section space-y-6">
-        <div className="flex items-center gap-2 text-purple-600 dark:text-purple-400">
+        <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400">
           <Key className="w-5 h-5" />
           <h3 className="text-lg font-semibold">JWT Details</h3>
         </div>
@@ -133,7 +133,7 @@ export default function Base64Encoder() {
       <div className="image-preview text-center">
         <div className="flex items-center justify-between mb-4">
           <span className="text-sm font-medium flex items-center gap-2">
-            <ImageIcon className="w-4 h-4 text-blue-500" />
+            <ImageIcon className="w-4 h-4 text-brand-500" />
             Image Preview
           </span>
           {isBroken && (
@@ -153,29 +153,17 @@ export default function Base64Encoder() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <SEOHelmet 
         title="Smart Base64 Converter & JWT Decoder" 
         description="Auto-detecting Base64 encoder/decoder with JWT analysis and image previews." 
       />
       
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-              FreeTool Converter
-            </h1>
-            {analysis && (
-              <span className={`badge ${getBadgeColor(analysis.type)} uppercase tracking-wider`}>
-                {analysis.type}
-              </span>
-            )}
-          </div>
-          <p className="mt-2 text-lg text-gray-500 dark:text-gray-400">
-            Paste text, JWT, or upload files for instant analysis.
-          </p>
-        </div>
         <div className="flex items-center gap-3">
+            {analysis && (
+              <span className={`badge ${getBadgeColor(analysis.type)} uppercase tracking-wider`}>{analysis.type}</span>
+            )}
             {analysis && (
                 <div className="text-right mr-4 hidden sm:block">
                     <p className="text-xs text-gray-400 uppercase font-semibold">Data Size</p>

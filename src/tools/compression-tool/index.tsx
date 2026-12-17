@@ -101,17 +101,13 @@ export default function CompressionTool() {
   }, [mode, inputSize, outputSize]);
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet 
         title={`Text & JSON ${mode === 'compress' ? 'Compressor' : 'Decompressor'} Online`}
         description="Compress or decompress text and JSON payloads instantly in your browser." 
       />
       
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Compression Tool</h1>
-          <p className="mt-1 text-gray-500">Gzip-compress text/JSON safely in your browser.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={toggleMode} variant="secondary" className="gap-2">
             <ArrowLeftRight className="w-4 h-4" />

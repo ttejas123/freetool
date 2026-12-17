@@ -103,25 +103,12 @@ export default function TextToSlug() {
   ];
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in duration-700 pb-20">
+    <div className="w-full space-y-8 animate-in fade-in duration-700">
       <SEOHelmet 
         title="Text to Slug Converter V3 | SEO Friendly URL Generator" 
         description="Convert any string or list of titles into SEO-friendly URL slugs. Features bulk mode, custom separators, and diacritic normalization." 
       />
 
-      {/* Hero Section */}
-      <div className="text-center space-y-4">
-        <div className="inline-flex items-center justify-center p-2 bg-blue-50 dark:bg-blue-900/20 rounded-2xl mb-2">
-          <LinkIcon className="w-6 h-6 text-blue-600 dark:text-blue-400 mr-2" />
-          <span className="text-sm font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Premium Tool V3</span>
-        </div>
-        <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-          Text to <span className="text-blue-600 dark:text-blue-400">Slug</span> Converter
-        </h1>
-        <p className="text-lg text-gray-600 dark:text-gray-400 w-full mx-auto">
-          Transform messy titles into clean, URL-friendly slugs instantly. Perfect for SEO, bloggers, and developers.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Sidebar Options - Takes 4 cols on large screens */}
@@ -135,10 +122,10 @@ export default function TextToSlug() {
             </CardHeader>
             <CardContent className="p-6 space-y-6">
               {/* Bulk Mode Toggle */}
-              <div className="flex items-center justify-between p-3 bg-blue-50/50 dark:bg-blue-900/10 rounded-xl border border-blue-100/50 dark:border-blue-900/20">
+              <div className="flex items-center justify-between p-3 bg-brand-50/50 dark:bg-brand-900/10 rounded-xl border border-brand-100/50 dark:border-brand-900/20">
                 <div className="flex items-center space-x-3">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-800 rounded-lg">
-                    <Layers className="w-4 h-4 text-blue-600 dark:text-blue-200" />
+                  <div className="p-2 bg-brand-100 dark:bg-brand-800 rounded-lg">
+                    <Layers className="w-4 h-4 text-brand-600 dark:text-brand-200" />
                   </div>
                   <div>
                     <span className="block font-semibold text-sm">Bulk Mode</span>
@@ -165,8 +152,8 @@ export default function TextToSlug() {
                       className={cn(
                         "px-3 py-2 text-sm rounded-lg border transition-all text-left",
                         options.separator === s.value
-                          ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-200 dark:shadow-none"
-                          : "border-gray-200 dark:border-gray-800 hover:border-blue-400 dark:hover:border-blue-600"
+                          ? "bg-brand-600 border-brand-600 text-white shadow-md shadow-brand-200 dark:shadow-none"
+                          : "border-gray-200 dark:border-gray-800 hover:border-brand-400 dark:hover:border-brand-600"
                       )}
                     >
                       {s.label}
@@ -182,7 +169,7 @@ export default function TextToSlug() {
                     <Type className="w-4 h-4 text-gray-400" />
                     Max Length
                   </label>
-                  <span className="text-xs font-mono text-blue-600 bg-blue-50 dark:bg-blue-900/30 px-2 py-0.5 rounded">
+                  <span className="text-xs font-mono text-brand-600 bg-brand-50 dark:bg-brand-900/30 px-2 py-0.5 rounded">
                     {options.maxLength} chars
                   </span>
                 </div>
@@ -193,7 +180,7 @@ export default function TextToSlug() {
                   step="5"
                   value={options.maxLength}
                   onChange={(e) => setOptions(prev => ({ ...prev, maxLength: parseInt(e.target.value) }))}
-                  className="w-full h-2 bg-gray-200 dark:bg-gray-800 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                  className="w-full h-2 bg-gray-200 dark:bg-gray-800 rounded-lg appearance-none cursor-pointer accent-brand-600"
                 />
                 <p className="text-[10px] text-gray-500 italic">Set to 0 for unlimited length. SEO recommended: 60.</p>
               </div>
@@ -252,11 +239,11 @@ export default function TextToSlug() {
             </Card>
 
             {/* Output Card */}
-            <Card className="flex flex-col border-none shadow-xl ring-1 ring-blue-100 dark:ring-blue-900/30 bg-white dark:bg-gray-950">
+            <Card className="flex flex-col border-none shadow-xl ring-1 ring-brand-100 dark:ring-brand-900/30 bg-white dark:bg-gray-950">
               <CardHeader className="flex flex-row items-center justify-between py-4 border-b border-gray-100 dark:border-gray-800">
-                <CardTitle className="text-base uppercase tracking-wider text-blue-600 dark:text-blue-400">Generated Slug</CardTitle>
+                <CardTitle className="text-base uppercase tracking-wider text-brand-600 dark:text-brand-400">Generated Slug</CardTitle>
                 <div className="flex items-center space-x-2">
-                   <span className="text-[10px] font-medium bg-blue-50 dark:bg-blue-900/40 px-2 py-1 rounded-full text-blue-600 dark:text-blue-400 uppercase">
+                   <span className="text-[10px] font-medium bg-brand-50 dark:bg-brand-900/40 px-2 py-1 rounded-full text-brand-600 dark:text-brand-400 uppercase">
                     {stats.outputLength} Chars
                   </span>
                   <CopyButton value={output} />
@@ -298,7 +285,7 @@ export default function TextToSlug() {
               { title: "Short is better", desc: "Search engines prefer URLs that are focused and easy to read." }
             ].map((item, i) => (
               <li key={i} className="flex items-start gap-4">
-                <div className="mt-1 w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 text-[10px] font-bold">
+                <div className="mt-1 w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-brand-600 text-[10px] font-bold">
                   {i + 1}
                 </div>
                 <div>

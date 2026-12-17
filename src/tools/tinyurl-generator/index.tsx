@@ -240,23 +240,12 @@ export default function TinyUrlGenerator() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16 relative">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
       <SEOHelmet
         title="TinyURL Generator & URL Expander"
         description="Shorten long URLs instantly or expand short links to see the original destination, with cURL commands. Fully browser-side."
       />
 
-      <div className="text-center space-y-4">
-        <div className="w-16 h-16 bg-brand-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-6 transform rotate-3">
-          <Link2 className="w-8 h-8 text-brand-600 dark:text-brand-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">
-          TinyURL Generator
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-lg">
-          Shorten long URLs or expand short ones — with cURL command equivalent.
-        </p>
-      </div>
 
       {/* Tabs */}
       <div className="flex bg-gray-100 dark:bg-gray-800 rounded-2xl p-1.5 gap-1">

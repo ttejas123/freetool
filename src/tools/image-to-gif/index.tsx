@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useFilePaste } from '@/hooks/useFilePaste';
-import { ImagePlay, Upload, Download, Trash2, Settings, Loader2 } from 'lucide-react';
+import { Upload, Download, Trash2, Settings, Loader2 } from 'lucide-react';
 // @ts-ignore
 import GIF from 'gif.js';
 import { Card } from '@/components/ui/Card';
@@ -121,23 +121,12 @@ export default function ImageToGif() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet 
         title="Images to GIF Converter | Free Online Animator"
         description="Convert multiple images into an animated GIF. Fast, free, and completely client-side. No data leaves your browser."
       />
 
-      <div className="text-center space-y-4">
-        <div className="w-16 h-16 bg-brand-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-6 transform rotate-3">
-          <ImagePlay className="w-8 h-8 text-brand-600 dark:text-brand-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">
-          Images to GIF
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-lg">
-          Upload your sequence of images to securely generate an animated GIF right in your browser.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="col-span-1 md:col-span-2 space-y-6">

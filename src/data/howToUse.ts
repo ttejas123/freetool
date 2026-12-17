@@ -1,0 +1,221 @@
+/*
+ * "How to use" steps for every tool page, in plain English.
+ * Each step names a small scene (see HowToUse.tsx) and the words to show in it,
+ * so the pictures read as this tool's own steps.
+ */
+
+export type StepScene = 'type' | 'paste' | 'upload' | 'pick' | 'run' | 'result' | 'copy' | 'download' | 'share';
+
+export interface HowToStep {
+  title: string;
+  scene: StepScene;
+  /** Text shown inside the scene: a file name, button label, sample input or result. */
+  label?: string;
+  /** Choices shown in a 'pick' scene; the first one is shown selected. */
+  options?: string[];
+}
+
+type Steps = [HowToStep, HowToStep, HowToStep];
+
+export const HOW_TO_USE: Record<string, Steps> = {
+  'color-palette': [
+    { title: 'Type a word or a colour', scene: 'type', label: 'Ocean' },
+    { title: 'Press Generate', scene: 'run', label: 'Generate' },
+    { title: 'Copy the colours you like', scene: 'copy', label: '#5B2BE0' },
+  ],
+  'pipeline-builder': [
+    { title: 'Add the tools you need', scene: 'pick', options: ['JSON', 'Base64', 'Hash', 'Slug'] },
+    { title: 'Connect them and run', scene: 'run', label: 'Run' },
+    { title: 'Get the final result', scene: 'result', label: 'All steps done' },
+  ],
+  'json-formatter': [
+    { title: 'Paste your JSON', scene: 'paste', label: '{"name":"Ada"}' },
+    { title: 'Press Format', scene: 'run', label: 'Format' },
+    { title: 'Copy or download it', scene: 'copy', label: '{ "name": "Ada" }' },
+  ],
+  'password-generator': [
+    { title: 'Choose length and characters', scene: 'pick', options: ['A–Z', 'a–z', '0–9', '!@#'] },
+    { title: 'Make a password', scene: 'run', label: 'Generate' },
+    { title: 'Copy it', scene: 'copy', label: 'Te9c8cR8EiVU' },
+  ],
+  'text-to-slug': [
+    { title: 'Type your title', scene: 'type', label: 'My First Blog Post' },
+    { title: 'Pick a separator', scene: 'pick', options: ['dash -', 'under _', 'dot .', 'none'] },
+    { title: 'Copy the slug', scene: 'copy', label: 'my-first-blog-post' },
+  ],
+  'base64-encoder': [
+    { title: 'Paste text, Base64 or a JWT', scene: 'paste', label: 'eyJhbGciOiJIUzI1…' },
+    { title: 'We detect the type for you', scene: 'result', label: 'JWT found' },
+    { title: 'Copy the decoded result', scene: 'copy', label: '{ "sub": "123" }' },
+  ],
+  'qr-generator': [
+    { title: 'Enter a link or text', scene: 'paste', label: 'https://example.com' },
+    { title: 'Style it your way', scene: 'pick', options: ['Colour', 'Logo', 'Dots', 'Frame'] },
+    { title: 'Download your QR code', scene: 'download', label: 'qr-code.png' },
+  ],
+  'timestamp-converter': [
+    { title: 'Paste a timestamp', scene: 'paste', label: '1734300000' },
+    { title: 'See the real date', scene: 'result', label: '15 Dec 2024, 22:00' },
+    { title: 'Copy any format', scene: 'copy', label: '2024-12-15T22:00Z' },
+  ],
+  'unit-converter': [
+    { title: 'Pick what to convert', scene: 'pick', options: ['Length', 'Weight', 'Temp', 'Speed'] },
+    { title: 'Enter a number', scene: 'type', label: '12 km' },
+    { title: 'Read the answer', scene: 'result', label: '7.46 miles' },
+  ],
+  'bmi-calculator': [
+    { title: 'Enter your weight and height', scene: 'type', label: '70 kg · 175 cm' },
+    { title: 'Press Calculate', scene: 'run', label: 'Calculate' },
+    { title: 'See your BMI', scene: 'result', label: 'BMI 22.9 · Healthy' },
+  ],
+  'random-data': [
+    { title: 'Choose your fields', scene: 'pick', options: ['Name', 'Email', 'City', 'Date'] },
+    { title: 'Generate the rows', scene: 'run', label: 'Generate' },
+    { title: 'Download as JSON, CSV or SQL', scene: 'download', label: 'data.csv' },
+  ],
+  'hash-generator': [
+    { title: 'Type text or add a file', scene: 'type', label: 'hello' },
+    { title: 'Pick a hash type', scene: 'pick', options: ['SHA-256', 'MD5', 'SHA-1', 'HMAC'] },
+    { title: 'Copy the hash', scene: 'copy', label: '2cf24dba5fb0a30e…' },
+  ],
+  'text-case-converter': [
+    { title: 'Paste your text', scene: 'paste', label: 'hello world' },
+    { title: 'Pick a case', scene: 'pick', options: ['Title', 'UPPER', 'lower', 'camel'] },
+    { title: 'Copy it', scene: 'copy', label: 'Hello World' },
+  ],
+  'word-counter': [
+    { title: 'Type or paste your text', scene: 'type', label: 'Once upon a time…' },
+    { title: 'Watch the counts update', scene: 'result', label: '248 words' },
+    { title: 'Check the reading time', scene: 'result', label: 'About 1 min read' },
+  ],
+  'tinyurl-generator': [
+    { title: 'Paste a long link', scene: 'paste', label: 'https://example.com/a/very/long…' },
+    { title: 'Press Shorten', scene: 'run', label: 'Shorten' },
+    { title: 'Copy the short link', scene: 'copy', label: 'tinyurl.com/ab12cd' },
+  ],
+  'image-to-gif': [
+    { title: 'Add your images', scene: 'upload', label: 'frame-1.png' },
+    { title: 'Set speed and size', scene: 'pick', options: ['Fast', 'Slow', 'Loop', 'Small'] },
+    { title: 'Download the GIF', scene: 'download', label: 'animation.gif' },
+  ],
+  'merge-pdf': [
+    { title: 'Add your PDF files', scene: 'upload', label: 'report.pdf' },
+    { title: 'Put them in order', scene: 'pick', options: ['report.pdf', 'notes.pdf', 'cover.pdf', 'end.pdf'] },
+    { title: 'Download one PDF', scene: 'download', label: 'merged.pdf' },
+  ],
+  'word-to-pdf': [
+    { title: 'Add a Word file', scene: 'upload', label: 'letter.docx' },
+    { title: 'Press Convert', scene: 'run', label: 'Convert' },
+    { title: 'Download the PDF', scene: 'download', label: 'letter.pdf' },
+  ],
+  'diff-checker': [
+    { title: 'Paste the first text', scene: 'paste', label: 'Hello world' },
+    { title: 'Paste the second text', scene: 'paste', label: 'Hello there' },
+    { title: 'See what changed', scene: 'result', label: '1 word changed' },
+  ],
+  'compression-tool': [
+    { title: 'Paste text or JSON', scene: 'paste', label: '{"items":[…]}' },
+    { title: 'Press Compress', scene: 'run', label: 'Compress' },
+    { title: 'Copy the smaller result', scene: 'copy', label: '68% smaller' },
+  ],
+  'data-visualizer': [
+    { title: 'Add a CSV or JSON file', scene: 'upload', label: 'sales.csv' },
+    { title: 'Pick a view', scene: 'pick', options: ['Bar', 'Table', 'Line', 'Pie'] },
+    { title: 'Explore your data', scene: 'result', label: 'Chart ready' },
+  ],
+  'svg-tracer': [
+    { title: 'Add an image', scene: 'upload', label: 'logo.png' },
+    { title: 'Choose the detail', scene: 'pick', options: ['Medium', 'Low', 'High', 'Colour'] },
+    { title: 'Download the SVG', scene: 'download', label: 'logo.svg' },
+  ],
+  'image-filter': [
+    { title: 'Add an image', scene: 'upload', label: 'photo.jpg' },
+    { title: 'Pick a filter', scene: 'pick', options: ['Halftone', 'Dither', 'Neon', 'Pixel'] },
+    { title: 'Download it', scene: 'download', label: 'photo-filtered.png' },
+  ],
+  'pixel-art': [
+    { title: 'Add a photo', scene: 'upload', label: 'photo.jpg' },
+    { title: 'Pick a retro palette', scene: 'pick', options: ['Game Boy', 'NES', 'C64', 'Mono'] },
+    { title: 'Download your pixel art', scene: 'download', label: 'photo-pixel.png' },
+  ],
+  'pattern-generator': [
+    { title: 'Pick a pattern', scene: 'pick', options: ['Hexagon', 'Grid', 'Waves', 'Dots'] },
+    { title: 'Set colours and size', scene: 'pick', options: ['Colour', 'Size', 'Gap', 'Angle'] },
+    { title: 'Download PNG or SVG', scene: 'download', label: 'pattern.svg' },
+  ],
+  'text-particle': [
+    { title: 'Type your text', scene: 'type', label: 'Hello' },
+    { title: 'Pick a style', scene: 'pick', options: ['Rainbow', 'Fire', 'Gradient', 'Mono'] },
+    { title: 'Watch it come alive', scene: 'result', label: 'Playing' },
+  ],
+  'geo-art': [
+    { title: 'Pick a grid size', scene: 'pick', options: ['3×3', '2×2', '4×4', '5×5'] },
+    { title: 'Shuffle the shapes', scene: 'run', label: 'Shuffle' },
+    { title: 'Download PNG or SVG', scene: 'download', label: 'geo-art.svg' },
+  ],
+  'text-background': [
+    { title: 'Type your words', scene: 'type', label: 'FREETOOL' },
+    { title: 'Pick font and colours', scene: 'pick', options: ['Font', 'Colour', 'Tilt', 'Size'] },
+    { title: 'Download the background', scene: 'download', label: 'background.png' },
+  ],
+  'live-particles': [
+    { title: 'Pick a flow', scene: 'pick', options: ['Swirl', 'Wave', 'Burst', 'Rain'] },
+    { title: 'Move your mouse to play', scene: 'result', label: 'Live' },
+    { title: 'Save a picture or video', scene: 'download', label: 'particles.png' },
+  ],
+  'remove-background': [
+    { title: 'Add a photo', scene: 'upload', label: 'photo.jpg' },
+    { title: 'Press Remove', scene: 'run', label: 'Remove background' },
+    { title: 'Download the cut-out', scene: 'download', label: 'photo-cutout.png' },
+  ],
+  'file-share': [
+    { title: 'Add a file', scene: 'upload', label: 'video.mp4' },
+    { title: 'Get a link to share', scene: 'share', label: 'freetool.shop/f/ab12' },
+    { title: 'It deletes itself in 2 days', scene: 'result', label: 'Expires in 2 days' },
+  ],
+  'image-compressor': [
+    { title: 'Add an image', scene: 'upload', label: 'photo.jpg' },
+    { title: 'Pick a target size', scene: 'pick', options: ['500 KB', '100 KB', '1 MB', 'Web'] },
+    { title: 'Download the smaller file', scene: 'download', label: 'photo-small.jpg' },
+  ],
+  'parquet-converter': [
+    { title: 'Add a data file', scene: 'upload', label: 'data.parquet' },
+    { title: 'Pick the output', scene: 'pick', options: ['CSV', 'JSON', 'Excel', 'Parquet'] },
+    { title: 'Download it', scene: 'download', label: 'data.csv' },
+  ],
+  'js-compiler': [
+    { title: 'Write your code', scene: 'type', label: "console.log('hi')" },
+    { title: 'Press Run', scene: 'run', label: 'Run' },
+    { title: 'See the output', scene: 'result', label: 'hi' },
+  ],
+  'sql-playground': [
+    { title: 'Write a query', scene: 'type', label: 'SELECT * FROM users' },
+    { title: 'Press Run', scene: 'run', label: 'Run' },
+    { title: 'See the rows', scene: 'result', label: '3 rows' },
+  ],
+  'curl-converter': [
+    { title: 'Paste a cURL command', scene: 'paste', label: 'curl https://api.example…' },
+    { title: 'Pick a language', scene: 'pick', options: ['Python', 'JS', 'Go', 'PHP'] },
+    { title: 'Copy the code', scene: 'copy', label: 'requests.get(url)' },
+  ],
+  'notes-app': [
+    { title: 'Start writing', scene: 'type', label: 'Meeting notes' },
+    { title: 'Add blocks', scene: 'pick', options: ['Heading', 'List', 'To-do', 'Quote'] },
+    { title: 'It saves by itself', scene: 'result', label: 'Saved' },
+  ],
+  'ocr-tool': [
+    { title: 'Add an image with text', scene: 'upload', label: 'receipt.jpg' },
+    { title: 'Press Scan', scene: 'run', label: 'Scan' },
+    { title: 'Copy the text', scene: 'copy', label: 'Total: ₹450' },
+  ],
+  'speech-to-text': [
+    { title: 'Add audio or video', scene: 'upload', label: 'meeting.mp3' },
+    { title: 'Pick a language', scene: 'pick', options: ['Auto', 'English', 'Hindi', 'Spanish'] },
+    { title: 'Copy the text', scene: 'copy', label: 'Welcome everyone…' },
+  ],
+  'mp4-to-hls': [
+    { title: 'Add an MP4 video', scene: 'upload', label: 'video.mp4' },
+    { title: 'Press Convert', scene: 'run', label: 'Convert' },
+    { title: 'Download the stream', scene: 'download', label: 'playlist.m3u8' },
+  ],
+};

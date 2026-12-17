@@ -14,15 +14,16 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center rounded-lg font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:opacity-50 disabled:pointer-events-none",
+          // studio style: pill shape, site purple for the main action, quiet greys for the rest
+          "inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ft-purple/40 disabled:opacity-50 disabled:pointer-events-none",
           {
-            'bg-brand-600 text-white hover:bg-brand-700': variant === 'primary',
-            'bg-gray-100 text-gray-900 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700': variant === 'secondary',
-            'hover:bg-gray-100 text-gray-600 hover:text-gray-900 dark:hover:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-100': variant === 'ghost',
+            'bg-ft-purple text-white hover:bg-brand-700': variant === 'primary',
+            'bg-ft-mist text-gray-900 hover:bg-ft-lilac dark:bg-white/10 dark:text-white dark:hover:bg-white/15': variant === 'secondary',
+            'text-gray-600 hover:bg-ft-mist hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white': variant === 'ghost',
             'bg-red-500 text-white hover:bg-red-600': variant === 'danger',
-            'border-2 border-brand-500/20 bg-transparent hover:bg-brand-500/10 text-brand-500': variant === 'outline',
-            'px-3 py-1.5 text-sm': size === 'sm',
-            'px-4 py-2 text-sm': size === 'md',
+            'border border-gray-200 bg-transparent text-gray-900 hover:border-gray-900 dark:border-white/15 dark:text-white dark:hover:border-white': variant === 'outline',
+            'px-3.5 py-1.5 text-sm': size === 'sm',
+            'px-5 py-2 text-sm': size === 'md',
             'px-6 py-3 text-base': size === 'lg',
           },
           className

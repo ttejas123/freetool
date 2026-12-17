@@ -2,13 +2,18 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-900: #1e3a8a;
+  /* brand = the site's purple (ft-purple is 600), so every tool's accent matches the buttons */
+  --color-brand-50: #f4f0fe;
+  --color-brand-100: #e9e1fc;
+  --color-brand-200: #d4c4f9;
+  --color-brand-300: #b59bf4;
+  --color-brand-400: #8f6bec;
+  --color-brand-500: #6d42e6;
+  --color-brand-600: #5b2be0;
+  --color-brand-700: #4a20bf;
+  --color-brand-800: #3c1b99;
+  --color-brand-900: #2f1777;
+  --color-brand-950: #1c0d49;
   
   --color-accent-purple: #a855f7;
   --color-accent-pink: #ec4899;
@@ -178,6 +183,17 @@
   animation: roadmapStripes 1s linear infinite;
 }
 .dark .roadmap-fill { background-image: repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.18) 0 6px, transparent 6px 12px); }
+/* Word to PDF preview: plain document styles (the site's reset strips headings/spacing) */
+.w2p-page h1 { font-size: 2em; font-weight: 700; margin: 0 0 0.6em; }
+.w2p-page h2 { font-size: 1.5em; font-weight: 700; margin: 1em 0 0.5em; }
+.w2p-page h3 { font-size: 1.2em; font-weight: 700; margin: 1em 0 0.4em; }
+.w2p-page p { margin: 0 0 0.8em; line-height: 1.5; }
+.w2p-page ul { list-style: disc; padding-left: 1.5em; margin: 0 0 0.8em; }
+.w2p-page ol { list-style: decimal; padding-left: 1.5em; margin: 0 0 0.8em; }
+.w2p-page table { border-collapse: collapse; margin: 0 0 0.8em; }
+.w2p-page td, .w2p-page th { border: 1px solid #ccc; padding: 4px 8px; }
+.w2p-page img { max-width: 100%; }
+
 /* Why FreeTool: the other site's upload crawls and never finishes */
 @keyframes whyUpload { 0% { width: 8%; } 70% { width: 38%; } 100% { width: 41%; } }
 .why-upload { animation: whyUpload 3.5s ease-out forwards; }
@@ -404,39 +420,36 @@
   }
 
   /* ─── Tool Description Styling ─────────────────────────────────────── */
+  /* guide text on tool pages: calm reading type in the studio style */
   .tool-description h3 {
-    @apply text-2xl md:text-3xl font-black tracking-tight text-gray-900 dark:text-white mt-16 mb-8 flex items-center gap-3;
-  }
-  .tool-description h3::before {
-    content: "";
-    @apply w-1.5 h-8 bg-brand-500 rounded-full;
+    @apply text-xl md:text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white mt-12 mb-4;
   }
   .tool-description p {
-    @apply text-lg text-gray-600 dark:text-gray-400 mb-8 leading-relaxed;
+    @apply text-base md:text-lg text-gray-600 dark:text-gray-400 mb-5 leading-relaxed;
   }
   .tool-description strong {
-    @apply font-bold text-gray-900 dark:text-brand-500;
+    @apply font-semibold text-gray-900 dark:text-white;
   }
   .tool-description ul, .tool-description ol {
-    @apply my-10 space-y-6 pl-2;
+    @apply my-6 space-y-3;
   }
   .tool-description li {
-    @apply text-gray-600 dark:text-gray-400 relative pl-8 text-lg leading-relaxed;
+    @apply text-gray-600 dark:text-gray-400 relative pl-6 text-base md:text-lg leading-relaxed;
   }
   .tool-description ul li::before {
-    content: "→";
-    @apply absolute left-0 text-brand-500 font-black;
+    content: "";
+    @apply absolute left-1 top-[0.7em] w-1.5 h-1.5 rounded-full bg-gray-900 dark:bg-white;
   }
   .tool-description ol {
     counter-reset: step-counter;
   }
   .tool-description ol li::before {
     counter-increment: step-counter;
-    content: counter(step-counter);
-    @apply absolute left-0 w-6 h-6 rounded-md bg-brand-500/10 text-brand-500 flex items-center justify-center text-xs font-black;
+    content: counter(step-counter) ".";
+    @apply absolute left-0 text-gray-400 font-medium tabular-nums;
   }
   .tool-description blockquote {
-    @apply border-l-4 border-brand-500 bg-brand-500/5 p-8 rounded-r-2xl my-12 italic text-xl text-gray-700 dark:text-gray-300;
+    @apply border-l-2 border-gray-900 dark:border-white pl-5 my-8 text-lg text-gray-700 dark:text-gray-300;
   }
 }
 

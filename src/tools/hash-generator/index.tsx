@@ -144,20 +144,12 @@ export default function HashGenerator() {
   ];
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet 
         title="Hash Generator Pro - V2" 
         description="Professional cryptographic hash generator. Support for MD5, SHA-1, SHA-256, HMAC, File Hashing, and Hash Comparison." 
       />
       
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-indigo-600 dark:from-brand-400 dark:to-indigo-400">
-            Hash Generator <span className="text-sm font-medium px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300 ml-2">V2.0</span>
-          </h1>
-          <p className="mt-1 text-gray-500">Secure, instant, and professional cryptographic tools.</p>
-        </div>
-      </div>
 
       {/* Tabs Navigation */}
       <div className="flex p-1 space-x-1 bg-gray-100 dark:bg-slate-800 rounded-xl max-w-fit overflow-x-auto no-scrollbar">

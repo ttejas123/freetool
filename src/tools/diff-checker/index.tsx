@@ -53,7 +53,7 @@ export default function DiffChecker() {
   const acceptRightToLeft = () => setLeftInput(rightInput);
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet
         title="Diff Checker — Line, Word & Character Compare"
         description="Compare text or JSON with side-by-side or inline diff. Switch between line, word, and character granularity with intra-line highlighting."
@@ -61,10 +61,6 @@ export default function DiffChecker() {
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Diff Checker</h1>
-          <p className="mt-1 text-gray-500 dark:text-gray-400">Compare text with line, word, or character granularity.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant={isJsonMode ? 'secondary' : 'ghost'} onClick={() => setIsJsonMode(!isJsonMode)}
             className={isJsonMode ? 'bg-brand-100 dark:bg-brand-900/30' : ''}>

@@ -18,18 +18,12 @@ export default function WordCounter() {
   ];
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet 
         title="Word & Character Counter" 
         description="Free Word & Character Counter Online - Instantly count words, characters, sentences, and paragraphs." 
       />
       
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Word & Character Counter</h1>
-          <p className="mt-1 text-gray-500">Instantly analyze your text structure and length.</p>
-        </div>
-      </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat, idx) => (

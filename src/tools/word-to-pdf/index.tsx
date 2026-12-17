@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useFilePaste } from '@/hooks/useFilePaste';
 import { FileDown, Upload, FileText, Loader2, CheckCircle2 } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
+import { Workspace, StepPanel } from '@/components/tools/Workspace';
+import { cn } from '@/lib/utils';
 
 export default function WordToPdf() {
   const [file, setFile] = useState<File | null>(null);
@@ -116,106 +116,194 @@ export default function WordToPdf() {
     }
   };
 
+  const [dragging, setDragging] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+
+  // Show the document on a paper-sized page as soon as a file is added
+  useEffect(() => {
+    if (!file) return;
+    let cancelled = false;
+    (async () => {
+      setPreviewing(true);
+      try {
+        const mammoth = await import('mammoth');
+        const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+        if (!cancelled) setPreviewHtml(result.value);
+      } catch {
+        if (!cancelled) setPreviewHtml(null);
+      } finally {
+        if (!cancelled) setPreviewing(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [file]);
+
+  // The preview is laid out at the PDF's real width (800px) and scaled down to fit its panel
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.4);
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / 800));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const removeFile = () => {
+    setFile(null);
+    setPreviewHtml(null);
+    setSuccess(false);
+    setError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    const dropped = e.dataTransfer.files?.[0];
+    if (dropped) validateAndSetFile(dropped);
+  };
+
+  const stepAdd = (
+    <StepPanel step={1} title="Add your Word file">
+      <input
+        type="file"
+        accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        className="hidden"
+        ref={fileInputRef}
+        onChange={handleFileChange}
+      />
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={file ? `Selected file ${file.name}. Choose another file` : 'Choose a Word file'}
+        onClick={() => fileInputRef.current?.click()}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && fileInputRef.current?.click()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={cn(
+          'flex-1 flex flex-col items-center justify-center rounded-[14px] border px-6 py-12 md:py-16 text-center cursor-pointer transition-colors',
+          dragging
+            ? 'border-dashed border-ft-purple bg-brand-50 dark:bg-brand-950/30'
+            : file
+              ? 'border-gray-200 dark:border-white/10 bg-white dark:bg-white/5 hover:border-gray-900 dark:hover:border-white'
+              : 'border-dashed border-gray-300 dark:border-white/15 bg-ft-mist dark:bg-white/5 hover:border-gray-900 dark:hover:border-white',
+        )}
+      >
+        {file && !dragging ? (
+          <>
+            <span className="mx-auto mb-5 w-20 h-20 rounded-[20px] bg-[#232323] grid place-items-center text-ft-violet">
+              <FileText className="w-9 h-9" />
+            </span>
+            <p className="max-w-full truncate text-base md:text-lg font-medium tracking-[-0.02em] text-gray-900 dark:text-white">
+              {file.name}
+            </p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{formatFileSize(file.size)}</p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+              <span className="rounded-full border border-gray-300 dark:border-white/20 px-4 py-2 text-sm font-medium text-gray-900 dark:text-white">
+                Choose another file
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  removeFile();
+                }}
+                className="rounded-full px-4 py-2 text-sm text-gray-500 hover:text-red-600 transition-colors"
+              >
+                Remove
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="mx-auto mb-4 w-12 h-12 rounded-full bg-white dark:bg-white/10 grid place-items-center">
+              <Upload className="w-5 h-5 text-gray-700 dark:text-gray-300" />
+            </span>
+            <p className="text-base md:text-lg font-medium tracking-[-0.02em] text-gray-900 dark:text-white">
+              {dragging ? 'Drop it here' : 'Choose a file, drop it here or paste it'}
+            </p>
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">.docx or .doc</p>
+          </>
+        )}
+      </div>
+
+      {error && <p className="mt-4 rounded-xl bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </StepPanel>
+  );
+
+  const stepResult = (
+    <StepPanel icon={FileDown} title="Your PDF">
+      {/* paper preview */}
+      <div className="rounded-[14px] bg-ft-mist dark:bg-white/5 p-4 md:p-6">
+        <div ref={pageRef} className="relative mx-auto w-full max-w-[340px] aspect-[1/1.414] rounded-md bg-white shadow-[0_12px_30px_-12px_rgba(20,20,20,0.25)] overflow-hidden">
+          {previewHtml ? (
+            <div
+              className="w2p-page absolute left-0 top-0 origin-top-left text-black"
+              style={{ width: 800, transform: `scale(${scale})`, padding: 40, fontFamily: 'Arial, sans-serif', fontSize: '12pt' }}
+              dangerouslySetInnerHTML={{ __html: previewHtml }}
+            />
+          ) : (
+            <div className="absolute inset-0 p-[9%] flex flex-col gap-[3%]" aria-hidden="true">
+              <span className="h-[3%] w-1/2 rounded-full bg-gray-200" />
+              {[90, 80, 86, 60, 84, 72].map((w) => (
+                <span key={w} className="h-[1.6%] rounded-full bg-gray-100" style={{ width: `${w}%` }} />
+              ))}
+              <span className="mt-auto text-center text-xs text-gray-400">
+                {previewing ? 'Reading your file…' : 'Your PDF will appear here'}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={convertToPdf}
+        disabled={!file || isConverting}
+        className="mt-5 w-full inline-flex items-center justify-center gap-2 rounded-full bg-ft-purple text-white px-6 py-3.5 text-base font-medium hover:bg-brand-700 transition-colors disabled:opacity-40 disabled:pointer-events-none"
+      >
+        {isConverting ? (
+          <>
+            <Loader2 className="w-4 h-4 animate-spin" /> Converting…
+          </>
+        ) : success ? (
+          <>
+            <FileDown className="w-4 h-4" /> Download again
+          </>
+        ) : (
+          <>
+            <FileDown className="w-4 h-4" /> Convert to PDF
+          </>
+        )}
+      </button>
+
+      {success ? (
+        <p className="mt-3 inline-flex w-full items-center justify-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+          <CheckCircle2 className="w-4 h-4 text-emerald-500" /> Done. Your PDF is downloaded.
+        </p>
+      ) : (
+        <p className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
+          Made in your browser, your file never leaves it. Very complex layouts may look a little different.
+        </p>
+      )}
+    </StepPanel>
+  );
+
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
-      <SEOHelmet 
+    <div className="w-full animate-in fade-in duration-500">
+      <SEOHelmet
         title="Word to PDF Converter Online Free | .doc to PDF Instantly"
         description="Convert Microsoft Word (.doc or .docx) files to PDF securely in your browser without uploading to any server."
       />
-
-      <div className="text-center space-y-4">
-        <div className="w-16 h-16 bg-brand-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-6 transform rotate-3">
-          <FileDown className="w-8 h-8 text-brand-600 dark:text-brand-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">
-          Word to PDF Converter
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-lg">
-          Upload your Word document and securely download it as a basic PDF. Completely client-side processing.
-        </p>
-      </div>
-
-      <Card className="p-6 md:p-8 border-brand-100 dark:border-gray-700 bg-white dark:bg-gray-800/50 shadow-xl shadow-brand-500/5">
-        <div 
-          className="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-xl p-10 text-center hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer group"
-          onClick={() => fileInputRef.current?.click()}
-        >
-          <Upload className="w-12 h-12 text-gray-400 mx-auto mb-4 group-hover:text-brand-500 transition-colors" />
-          <p className="text-gray-700 dark:text-gray-300 font-medium mb-2 text-lg">
-            Click to upload your Document
-          </p>
-          <p className="text-sm text-gray-500">
-            Supports .docx and .doc formats (No complex formatting)
-          </p>
-          <input 
-            type="file" 
-            accept=".doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" 
-            className="hidden" 
-            ref={fileInputRef}
-            onChange={handleFileChange}
-          />
-        </div>
-
-        {error && (
-          <div className="mt-6 p-4 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 rounded-xl text-center border border-red-100 dark:border-red-900/30">
-            {error}
-          </div>
-        )}
-
-        {file && (
-          <div className="mt-8 space-y-6">
-            <div className="flex items-center gap-4 bg-gray-50 dark:bg-gray-800/80 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-              <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center flex-shrink-0">
-                <FileText className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-semibold text-gray-900 dark:text-white truncate">
-                  {file.name}
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {formatFileSize(file.size)}
-                </p>
-              </div>
-              <Button 
-                variant="secondary" 
-                size="sm"
-                onClick={() => { setFile(null); setSuccess(false); }}
-                className="text-red-500 hover:text-red-600 border-red-200"
-              >
-                Remove
-              </Button>
-            </div>
-
-            <Button 
-              onClick={convertToPdf} 
-              disabled={isConverting}
-              size="lg"
-              className="w-full py-6 text-lg bg-brand-600 hover:bg-brand-700 text-white shadow-md shadow-brand-500/20"
-            >
-              {isConverting ? (
-                <>
-                  <Loader2 className="w-6 h-6 mr-3 animate-spin" />
-                  Converting Document...
-                </>
-              ) : success ? (
-                <>
-                  <CheckCircle2 className="w-6 h-6 mr-3 text-green-300" />
-                  Successfully Converted & Downloaded
-                </>
-              ) : (
-                <>
-                  <FileDown className="w-6 h-6 mr-3" />
-                  Convert to PDF
-                </>
-              )}
-            </Button>
-            
-            <p className="text-xs text-center text-gray-500 dark:text-gray-400 mt-4">
-              Note: This basic tool extracts text and styles, but complex formatting, backgrounds, or tables might not render identically.
-            </p>
-          </div>
-        )}
-      </Card>
+      <Workspace steps={[stepAdd]} result={stepResult} />
     </div>
   );
 }

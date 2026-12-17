@@ -126,17 +126,13 @@ export default function DataVisualizer() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet 
         title="Free JSON & CSV Data Visualizer Online" 
         description="Visualize, filter, and chart JSON and CSV datasets directly in your browser without uploading." 
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Data Visualizer</h1>
-          <p className="mt-1 text-gray-500">Transform JSON/CSV into tables and charts.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.length > 0 && (
             <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 mr-4">

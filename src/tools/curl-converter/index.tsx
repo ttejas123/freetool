@@ -5,7 +5,6 @@ import { SEOHelmet } from '@/components/SEOHelmet';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { OutputConsole } from '@/components/ui/OutputConsole';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { 
   Terminal, 
   AlertCircle, 
@@ -102,22 +101,9 @@ export default function CurlConverter() {
         description="Instantly convert cURL commands into clean, production-ready code for Python, JavaScript, Go, PHP, Rust and other languages."
       />
 
-      <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16 px-4">
-        <Breadcrumbs />
+      <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-brand-500/20">
-               <Terminal className="w-3 h-3" />
-               <span>Professional Dev Tools</span>
-            </div>
-            <h1 className="text-4xl font-black text-gray-900 dark:text-white">
-              Convert <span className="text-brand-500">cURL</span> to Code
-            </h1>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">
-              Transform raw shell commands into readable snippets for your favorite languages.
-            </p>
-          </div>
 
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => handleExample('get')} className="text-[10px] uppercase font-bold text-gray-400 hover:text-brand-500">Example GET</Button>
@@ -211,10 +197,10 @@ export default function CurlConverter() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="p-8 bg-white dark:bg-gray-800/40 rounded-[2rem] space-y-4 border border-gray-100 dark:border-gray-800 shadow-sm relative overflow-hidden group">
                 <div className="absolute -top-4 -right-4 w-24 h-24 bg-brand-500/5 rounded-full blur-2xl group-hover:bg-brand-500/10 transition-colors" />
-                <div className="w-10 h-10 bg-blue-500/10 rounded-xl flex items-center justify-center text-blue-500 font-black text-xl">1</div>
+                <div className="w-10 h-10 bg-brand-500/10 rounded-xl flex items-center justify-center text-brand-500 font-black text-xl">1</div>
                 <h3 className="font-black text-gray-900 dark:text-white uppercase text-xs tracking-widest">Open DevTools</h3>
                 <p className="text-sm text-gray-500 leading-relaxed font-medium">
-                  Right-click anywhere on your page and select <span className="text-brand-500 font-bold">Inspect</span>, then go to the <span className="text-blue-500 font-bold">Network</span> tab.
+                  Right-click anywhere on your page and select <span className="text-brand-500 font-bold">Inspect</span>, then go to the <span className="text-brand-500 font-bold">Network</span> tab.
                 </p>
                 <Monitor className="absolute bottom-6 right-6 w-12 h-12 text-gray-200 dark:text-gray-800 group-hover:scale-110 transition-transform" />
               </div>

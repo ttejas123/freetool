@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Download, Play, Pause, RefreshCw, Sparkles } from 'lucide-react';
+import { Download, Play, Pause, RefreshCw } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
@@ -219,21 +219,12 @@ export default function TextParticle() {
   ];
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="Text Particle Effect — Animated Particle Text Generator"
         description="Create stunning animated particle text effects. Type any word and watch it explode into particles and reassemble. Export as PNG."
       />
 
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center mx-auto transform -rotate-2">
-          <Sparkles className="w-8 h-8 text-indigo-600 dark:text-indigo-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Text Particle Effect</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Watch any text explode into particles and reassemble — with rainbow, fire, and gradient modes.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Canvas */}
@@ -276,26 +267,26 @@ export default function TextParticle() {
                   value={text}
                   maxLength={12}
                   onChange={e => setText(e.target.value.toUpperCase())}
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold text-lg tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-bold text-lg tracking-widest text-center focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
               </div>
 
               {/* Font size */}
               <div>
                 <label className="text-xs font-medium text-gray-500 mb-1 block">Font size: {fontSize}px</label>
-                <input type="range" min="60" max="200" value={fontSize} onChange={e => setFontSize(+e.target.value)} className="w-full accent-indigo-500" />
+                <input type="range" min="60" max="200" value={fontSize} onChange={e => setFontSize(+e.target.value)} className="w-full accent-brand-500" />
               </div>
 
               {/* Particle size */}
               <div>
                 <label className="text-xs font-medium text-gray-500 mb-1 block">Particle size: {particleSize}px</label>
-                <input type="range" min="1" max="8" value={particleSize} onChange={e => setParticleSize(+e.target.value)} className="w-full accent-indigo-500" />
+                <input type="range" min="1" max="8" value={particleSize} onChange={e => setParticleSize(+e.target.value)} className="w-full accent-brand-500" />
               </div>
 
               {/* Speed */}
               <div>
                 <label className="text-xs font-medium text-gray-500 mb-1 block">Speed: {speed}%</label>
-                <input type="range" min="1" max="20" value={speed} onChange={e => setSpeed(+e.target.value)} className="w-full accent-indigo-500" />
+                <input type="range" min="1" max="20" value={speed} onChange={e => setSpeed(+e.target.value)} className="w-full accent-brand-500" />
               </div>
 
               {/* Color mode */}
@@ -304,7 +295,7 @@ export default function TextParticle() {
                 <div className="grid grid-cols-2 gap-1.5">
                   {COLOR_MODES.map(c => (
                     <button key={c.id} onClick={() => setColorMode(c.id)}
-                      className={`py-2 rounded-xl text-xs font-semibold transition-all ${colorMode === c.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
+                      className={`py-2 rounded-xl text-xs font-semibold transition-all ${colorMode === c.id ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
                       {c.label}
                     </button>
                   ))}
@@ -323,7 +314,7 @@ export default function TextParticle() {
                 <div className="grid grid-cols-4 gap-1.5">
                   {SHAPES.map(s => (
                     <button key={s.id} onClick={() => setShape(s.id)}
-                      className={`py-2 rounded-xl text-base transition-all ${shape === s.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
+                      className={`py-2 rounded-xl text-base transition-all ${shape === s.id ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}`}>
                       {s.icon}
                     </button>
                   ))}

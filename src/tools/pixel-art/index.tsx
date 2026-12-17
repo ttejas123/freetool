@@ -2,7 +2,7 @@
 
 import { useState, useRef, useCallback } from 'react';
 import { useFilePaste } from '@/hooks/useFilePaste';
-import { Upload, Download, Trash2, Grid3x3 } from 'lucide-react';
+import { Upload, Download, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
@@ -109,21 +109,12 @@ export default function PixelArt() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="Pixel Art Generator — Convert Photos to Pixel Art"
         description="Transform any photo into stunning pixel art with retro color palettes like Game Boy, NES, and C64. Free and browser-based."
       />
 
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-emerald-100 dark:bg-emerald-900/30 rounded-2xl flex items-center justify-center mx-auto">
-          <Grid3x3 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Pixel Art Generator</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Convert photos into retro pixel art with classic palettes like Game Boy, NES, and C64.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-4">

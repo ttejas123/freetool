@@ -106,20 +106,7 @@ export default function MP4ToHLSConverter() {
         description="Convert your MP4 videos into scalable HTTP Live Streaming (HLS) chunks with m3u8 playlists using powerful WebAssembly offline. Instantly preview with our embedded HLS player."
       />
       
-      <div className="w-full mx-auto space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16 px-4">
-        {/* Header */}
-        <div className="text-center space-y-4 max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full text-xs font-bold tracking-wider uppercase mb-2 border border-blue-200 dark:border-blue-800">
-            <Film className="w-3 h-3" />
-            <span>Browser-Based Transcoder</span>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-tight">
-            Advanced <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">HLS Converter</span> & Player
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 text-lg">
-            Chunk big MP4 files into robust HTTP Live Streams (.m3u8). Processes completely offline via WebAssembly, guaranteeing zero latency. Upload constrained securely to 100MB to preserve browser stability.
-          </p>
-        </div>
+      <div className="w-full space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           
@@ -156,13 +143,13 @@ export default function MP4ToHLSConverter() {
 
                 {!file ? (
                   <div
-                    className="w-full bg-gray-50 dark:bg-gray-900/50 rounded-2xl p-16 text-center cursor-pointer border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 transition-colors group"
+                    className="w-full bg-gray-50 dark:bg-gray-900/50 rounded-2xl p-16 text-center cursor-pointer border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-500 transition-colors group"
                     onClick={() => fileInputRef.current?.click()}
                     onDrop={handleDrop}
                     onDragOver={(e) => e.preventDefault()}
                   >
-                    <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform hover:scale-110 transition-transform duration-300">
-                      <Upload className="w-10 h-10 text-blue-600 dark:text-blue-500" />
+                    <div className="w-20 h-20 bg-brand-100 dark:bg-brand-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform hover:scale-110 transition-transform duration-300">
+                      <Upload className="w-10 h-10 text-brand-600 dark:text-brand-500" />
                     </div>
                     <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Upload MP4 Video</h3>
                     <p className="text-gray-500 dark:text-gray-400 max-w-xs mx-auto">
@@ -171,8 +158,8 @@ export default function MP4ToHLSConverter() {
                   </div>
                 ) : (
                   <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
-                    <div className="flex flex-col md:flex-row items-center gap-6 p-6 rounded-2xl bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30">
-                       <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 flex-shrink-0">
+                    <div className="flex flex-col md:flex-row items-center gap-6 p-6 rounded-2xl bg-brand-50 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/30">
+                       <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/20 flex-shrink-0">
                           <Film className="w-10 h-10" />
                        </div>
                        <div className="flex-1 w-full space-y-2 text-center md:text-left">
@@ -180,7 +167,7 @@ export default function MP4ToHLSConverter() {
                           <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-xs font-medium text-gray-500">
                              <span className="px-2 py-1 bg-white dark:bg-gray-800 rounded-md uppercase tracking-wider">{file.type || 'MP4'}</span>
                              <span>{(file.size / 1024 / 1024).toFixed(2)} MB</span>
-                             <span className="flex items-center text-blue-600 dark:text-blue-400"><PlayCircle className="w-3.5 h-3.5 mr-1" /> {Math.round(duration)} Seconds Duration</span>
+                             <span className="flex items-center text-brand-600 dark:text-brand-400"><PlayCircle className="w-3.5 h-3.5 mr-1" /> {Math.round(duration)} Seconds Duration</span>
                           </div>
                        </div>
                     </div>
@@ -188,16 +175,16 @@ export default function MP4ToHLSConverter() {
                     {isProcessing && (
                       <div className="p-8 rounded-2xl bg-gray-50 dark:bg-gray-900/30 border border-gray-100 dark:border-gray-800 text-center space-y-5">
                          <div className="relative inline-block">
-                           <div className="w-16 h-16 border-4 border-blue-200 dark:border-blue-900/30 border-t-blue-600 rounded-full animate-spin mx-auto" />
+                           <div className="w-16 h-16 border-4 border-brand-200 dark:border-brand-900/30 border-t-brand-600 rounded-full animate-spin mx-auto" />
                            <div className="absolute inset-0 flex items-center justify-center">
-                             <Settings2 className="w-6 h-6 text-blue-500 animate-pulse" />
+                             <Settings2 className="w-6 h-6 text-brand-500 animate-pulse" />
                            </div>
                          </div>
                          <div className="space-y-3 max-w-md mx-auto">
                            <h4 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider">{status || 'Initializing Engine...'}</h4>
                            <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden shadow-inner">
                              <div 
-                               className="h-full bg-gradient-to-r from-blue-500 to-purple-500 transition-all duration-300 ease-out relative"
+                               className="h-full bg-gradient-to-r from-brand-500 to-brand-500 transition-all duration-300 ease-out relative"
                                style={{ width: `${progress}%` }}
                              >
                                <div className="absolute inset-0 bg-white/20 animate-pulse" />
@@ -243,8 +230,8 @@ export default function MP4ToHLSConverter() {
             {/* HLS Player Implementation */}
             <div className="pt-8">
                <div className="flex items-center gap-3 mb-8 px-2">
-                  <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/30 flex items-center justify-center shadow-inner">
-                     <PlayCircle className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+                  <div className="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center shadow-inner">
+                     <PlayCircle className="w-5 h-5 text-brand-600 dark:text-brand-400" />
                   </div>
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Live Payload Testing</h2>
@@ -262,7 +249,7 @@ export default function MP4ToHLSConverter() {
           <div className="lg:col-span-4 space-y-6">
             <Card className="p-6 border-none shadow-xl bg-white dark:bg-gray-800 rounded-3xl">
               <div className="flex items-center gap-3 mb-8">
-                <Settings2 className="w-5 h-5 text-blue-500" />
+                <Settings2 className="w-5 h-5 text-brand-500" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase tracking-widest text-sm">Transcode Rules</h3>
               </div>
 
@@ -283,7 +270,7 @@ export default function MP4ToHLSConverter() {
                       value={resolution}
                       onChange={(e) => setResolution(e.target.value)}
                       disabled={isProcessing}
-                      className="w-full flex h-12 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2 text-sm text-gray-900 dark:text-white ring-offset-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="w-full flex h-12 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-2 text-sm text-gray-900 dark:text-white ring-offset-white font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <option value="original">Original Size (No Scaling)</option>
                       <option value="4k">4K Ultra HD (2160p)</option>
@@ -300,7 +287,7 @@ export default function MP4ToHLSConverter() {
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Chunks</label>
-                        <span className="text-sm font-black text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded">{chunks}</span>
+                        <span className="text-sm font-black text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/20 px-2 py-1 rounded">{chunks}</span>
                       </div>
                       <input
                         type="range"
@@ -309,7 +296,7 @@ export default function MP4ToHLSConverter() {
                         value={chunks}
                         onChange={(e) => setChunks(Number(e.target.value))}
                         disabled={isProcessing}
-                        className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg accent-blue-500 cursor-pointer appearance-none disabled:opacity-50"
+                        className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-lg accent-brand-500 cursor-pointer appearance-none disabled:opacity-50"
                       />
                       <div className="flex justify-between mt-2 px-1">
                         <span className="text-[9px] font-bold text-gray-400 uppercase">2 Chunks</span>
@@ -329,7 +316,7 @@ export default function MP4ToHLSConverter() {
                   <Button
                     onClick={processVideo}
                     disabled={isProcessing || !!outputBlob}
-                    className="w-full py-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm uppercase tracking-[2px] shadow-xl shadow-blue-500/20 transition-all duration-300 hover:scale-[1.02] disabled:hover:scale-100 disabled:opacity-50"
+                    className="w-full py-6 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-black text-sm uppercase tracking-[2px] shadow-xl shadow-brand-500/20 transition-all duration-300 hover:scale-[1.02] disabled:hover:scale-100 disabled:opacity-50"
                   >
                     {isProcessing ? (
                       <span className="flex items-center gap-2">
@@ -345,9 +332,9 @@ export default function MP4ToHLSConverter() {
               )}
             </Card>
 
-            <div className="p-6 bg-gradient-to-br from-blue-50 to-purple-50 dark:from-gray-900 dark:to-gray-900 border border-blue-100 dark:border-gray-800 rounded-3xl">
-              <h4 className="text-[11px] font-bold text-blue-800 dark:text-blue-400 uppercase tracking-widest mb-3">Notice on 4K Resolutions</h4>
-              <p className="text-xs font-medium text-blue-900/70 dark:text-gray-400 leading-relaxed">
+            <div className="p-6 bg-gradient-to-br from-brand-50 to-brand-50 dark:from-gray-900 dark:to-gray-900 border border-brand-100 dark:border-gray-800 rounded-3xl">
+              <h4 className="text-[11px] font-bold text-brand-800 dark:text-brand-400 uppercase tracking-widest mb-3">Notice on 4K Resolutions</h4>
+              <p className="text-xs font-medium text-brand-900/70 dark:text-gray-400 leading-relaxed">
                 Operating high-density transcode loops (like upgrading significantly to 4K resolutions locally) enforces immense mathematical pressure on your browser window. For long tracks, expect massive processor latency unless scaling parameters down. 
               </p>
             </div>

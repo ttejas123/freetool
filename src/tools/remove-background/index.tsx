@@ -206,20 +206,7 @@ export default function RemoveBackground() {
         title="AI Background Remover - Magic Eraser Tool"
         description="Extract subjects from images instantly with AI. Our Magic Eraser automatically removes backgrounds with professional precision. No manual effort required."
       />
-      <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16 px-4">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400 rounded-full text-xs font-bold tracking-wider uppercase mb-2">
-            <Sparkles className="w-3 h-3" />
-            <span>Version 2.0 Powered by AI</span>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Background <span className="text-orange-600">Remover</span>
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 w-full mx-auto text-lg">
-            Professional-grade subject extraction. Use AI for automatic "Magic Eraser" results or Manual mode for exact color removal.
-          </p>
-        </div>
+      <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Workspace */}
@@ -283,7 +270,7 @@ export default function RemoveBackground() {
                         <div className="flex items-center justify-between mb-4">
                           <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider">Source Image</h4>
                           {removalMode === 'manual' && (
-                             <div className="flex items-center gap-2 px-2 py-1 bg-blue-50 dark:bg-blue-900/20 rounded-md text-[10px] font-bold text-blue-600 uppercase tracking-tight">
+                             <div className="flex items-center gap-2 px-2 py-1 bg-brand-50 dark:bg-brand-900/20 rounded-md text-[10px] font-bold text-brand-600 uppercase tracking-tight">
                                 <span className="animate-pulse">●</span> Tool Active: Pick Color
                              </div>
                           )}
@@ -406,12 +393,12 @@ export default function RemoveBackground() {
                         onClick={() => setRemovalMode('manual')}
                         className={`p-3 rounded-xl border-2 transition-all text-left flex flex-col gap-1 ${
                           removalMode === 'manual'
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                            ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/20'
                             : 'border-gray-100 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
                         }`}
                       >
-                        <Eraser className={`w-4 h-4 ${removalMode === 'manual' ? 'text-blue-600' : 'text-gray-400'}`} />
-                        <span className={`text-xs font-bold ${removalMode === 'manual' ? 'text-blue-900 dark:text-blue-100' : 'text-gray-500'}`}>Manual</span>
+                        <Eraser className={`w-4 h-4 ${removalMode === 'manual' ? 'text-brand-600' : 'text-gray-400'}`} />
+                        <span className={`text-xs font-bold ${removalMode === 'manual' ? 'text-brand-900 dark:text-brand-100' : 'text-gray-500'}`}>Manual</span>
                         <span className="text-[9px] text-gray-400">Chroma Key</span>
                       </button>
                     </div>
@@ -423,7 +410,7 @@ export default function RemoveBackground() {
                       <div>
                         <div className="flex items-center justify-between mb-3">
                           <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Sensitivity</label>
-                          <span className="text-xs font-black text-blue-600 dark:text-blue-400">{threshold}</span>
+                          <span className="text-xs font-black text-brand-600 dark:text-brand-400">{threshold}</span>
                         </div>
                         <input
                           type="range"
@@ -431,7 +418,7 @@ export default function RemoveBackground() {
                           max="150"
                           value={threshold}
                           onChange={(e) => setThreshold(Number(e.target.value))}
-                          className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg accent-blue-500 cursor-pointer appearance-none"
+                          className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg accent-brand-500 cursor-pointer appearance-none"
                         />
                          <div className="flex justify-between mt-2">
                            <span className="text-[9px] font-bold text-gray-400 uppercase">Strict</span>
@@ -488,7 +475,7 @@ export default function RemoveBackground() {
                           ? 'opacity-80 pointer-events-none' 
                           : removalMode === 'auto'
                             ? 'bg-orange-600 hover:bg-orange-700 text-white hover:scale-[1.02]' 
-                            : 'bg-blue-600 hover:bg-blue-700 text-white hover:scale-[1.02]'
+                            : 'bg-brand-600 hover:bg-brand-700 text-white hover:scale-[1.02]'
                       }`}
                     >
                       {isProcessing ? (

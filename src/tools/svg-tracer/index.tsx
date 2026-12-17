@@ -126,28 +126,19 @@ export default function SvgTracer() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="SVG Tracer — Bitmap to Vector Converter"
         description="Convert PNG and JPG images to scalable SVG vector files instantly in your browser. No upload needed."
       />
 
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-violet-100 dark:bg-violet-900/30 rounded-2xl flex items-center justify-center mx-auto transform -rotate-3">
-          <ScanLine className="w-8 h-8 text-violet-600 dark:text-violet-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">SVG Tracer</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Convert bitmap images (PNG/JPG) into scalable SVG vector format entirely in your browser.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Upload & Preview */}
         <div className="lg:col-span-2 space-y-4">
           <Card className="p-6 dark:bg-gray-800/50">
             <div
-              className="border-2 border-dashed border-violet-300 dark:border-violet-700/50 rounded-xl p-8 text-center hover:bg-violet-50/50 dark:hover:bg-violet-900/10 transition-colors cursor-pointer"
+              className="border-2 border-dashed border-brand-300 dark:border-brand-700/50 rounded-xl p-8 text-center hover:bg-brand-50/50 dark:hover:bg-brand-900/10 transition-colors cursor-pointer"
               onClick={() => fileInputRef.current?.click()}
               onDrop={handleDrop}
               onDragOver={e => e.preventDefault()}
@@ -155,11 +146,11 @@ export default function SvgTracer() {
               {imageUrl ? (
                 <div className="space-y-3">
                   <img src={imageUrl} alt="Source" className="max-h-48 mx-auto rounded-lg object-contain" />
-                  <p className="text-sm text-violet-600 dark:text-violet-400 font-medium">Click to change image</p>
+                  <p className="text-sm text-brand-600 dark:text-brand-400 font-medium">Click to change image</p>
                 </div>
               ) : (
                 <>
-                  <Upload className="w-10 h-10 text-violet-400 mx-auto mb-3" />
+                  <Upload className="w-10 h-10 text-brand-400 mx-auto mb-3" />
                   <p className="font-semibold text-gray-700 dark:text-gray-300">Drop image here or click to upload</p>
                   <p className="text-sm text-gray-400 mt-1">PNG, JPG, WEBP supported</p>
                 </>
@@ -171,7 +162,7 @@ export default function SvgTracer() {
           {svgOutput && (
             <Card className="p-6 dark:bg-gray-800/50">
               <h3 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-                <ScanLine className="w-4 h-4 text-violet-500" /> SVG Preview
+                <ScanLine className="w-4 h-4 text-brand-500" /> SVG Preview
               </h3>
               <div className="bg-gray-50 dark:bg-gray-900 rounded-xl overflow-hidden flex items-center justify-center min-h-48" dangerouslySetInnerHTML={{ __html: svgOutput }} />
             </Card>
@@ -182,7 +173,7 @@ export default function SvgTracer() {
         <div className="space-y-4">
           <Card className="p-6 dark:bg-gray-800/50">
             <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-5">
-              <Sliders className="w-4 h-4 text-violet-500" /> Settings
+              <Sliders className="w-4 h-4 text-brand-500" /> Settings
             </h3>
 
             <div className="space-y-5">
@@ -191,7 +182,7 @@ export default function SvgTracer() {
                 <div className="grid grid-cols-5 gap-1">
                   {(['1','2','4','8','16'] as ColorMode[]).map(c => (
                     <button key={c} onClick={() => setColors(c)}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-colors ${colors === c ? 'bg-violet-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-violet-100 dark:hover:bg-violet-900/30'}`}>
+                      className={`py-1.5 rounded-lg text-xs font-bold transition-colors ${colors === c ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900/30'}`}>
                       {c}
                     </button>
                   ))}
@@ -203,7 +194,7 @@ export default function SvgTracer() {
                   Alpha Threshold: {threshold}
                 </label>
                 <input type="range" min="0" max="255" value={threshold} onChange={e => setThreshold(+e.target.value)}
-                  className="w-full accent-violet-600" />
+                  className="w-full accent-brand-600" />
               </div>
 
               <div>
@@ -211,14 +202,14 @@ export default function SvgTracer() {
                 <div className="grid grid-cols-3 gap-1">
                   {(['none','low','high'] as SmoothMode[]).map(s => (
                     <button key={s} onClick={() => setSmooth(s)}
-                      className={`py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${smooth === s ? 'bg-violet-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-violet-100 dark:hover:bg-violet-900/30'}`}>
+                      className={`py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${smooth === s ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900/30'}`}>
                       {s}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <Button onClick={trace} disabled={!imageUrl || isProcessing} className="w-full bg-violet-600 hover:bg-violet-700 text-white">
+              <Button onClick={trace} disabled={!imageUrl || isProcessing} className="w-full bg-brand-600 hover:bg-brand-700 text-white">
                 {isProcessing ? 'Tracing…' : 'Trace to SVG'}
               </Button>
 
@@ -236,8 +227,8 @@ export default function SvgTracer() {
             </div>
           </Card>
 
-          <Card className="p-4 bg-violet-50 dark:bg-violet-900/10 border-violet-200 dark:border-violet-800">
-            <p className="text-xs text-violet-700 dark:text-violet-300 leading-relaxed">
+          <Card className="p-4 bg-brand-50 dark:bg-brand-900/10 border-brand-200 dark:border-brand-800">
+            <p className="text-xs text-brand-700 dark:text-brand-300 leading-relaxed">
               💡 <strong>Tip:</strong> Use higher color depth for photos. Use 1–2 colors for logos and icons to get clean vectors perfect for Figma.
             </p>
           </Card>

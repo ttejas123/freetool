@@ -132,12 +132,8 @@ export default function TimestampConverter() {
   }, [showDiff, inputTs, ts2]);
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet title="Timestamp to Date Converter" description="Convert Unix timestamps to dates and compare multiple timestamps." />
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Timestamp Converter</h1>
-        <p className="mt-1 text-gray-500">Decode unix timestamps with multiple format options and compare timestamps.</p>
-      </div>
 
       <div className="flex gap-4 items-center bg-brand-50 dark:bg-gray-800/50 p-4 rounded-xl border border-brand-100 dark:border-gray-700">
         <span className="font-semibold text-gray-700 dark:text-gray-300">Current Epoch: </span>

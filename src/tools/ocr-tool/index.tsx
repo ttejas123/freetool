@@ -7,21 +7,7 @@ import { SEOHelmet } from '@/components/SEOHelmet';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
-import { 
-  Upload, 
-  Search, 
-  Trash2, 
-  FileText, 
-  Download, 
-  Loader2, 
-  Globe, 
-  Sparkles, 
-  ScanText,
-  CheckCircle2,
-  BrainCircuit,
-  Eye,
-  Activity
-} from 'lucide-react';
+import { Upload, Search, Trash2, FileText, Download, Loader2, Globe, Sparkles, ScanText, CheckCircle2, Eye, Activity } from 'lucide-react';
 import { preprocessImage, type PreprocessConfig, reconstructLayout } from './utils';
 import Tesseract from 'tesseract.js';
 
@@ -186,7 +172,7 @@ export default function OCRTool() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 py-8 px-4">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <SEOHelmet 
         title="AI OCR Scanner - Deep Multi-Pass Extraction" 
         description="Professional OCR tool using iterative scanning technologies. Automatically optimizes image contrast and binarization to extract text from complex backgrounds with up to 99% accuracy." 
@@ -194,24 +180,12 @@ export default function OCRTool() {
 
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-full text-xs font-bold tracking-wider uppercase mb-3">
-            <BrainCircuit className="w-3.5 h-3.5" />
-            <span>Automatic Iterative Engine</span>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Deep <span className="text-indigo-600 text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-purple-600">OCR Scanner</span>
-          </h1>
-          <p className="mt-3 text-lg text-gray-500 dark:text-gray-400 w-full font-medium">
-            Next-generation extraction engine. Automatically tries multiple visual perspectives to isolate text from noisy backgrounds and decorations.
-          </p>
-        </div>
         <div className="flex items-center gap-3">
           <select 
             value={selectedLang}
             onChange={(e) => setSelectedLang(e.target.value)}
             disabled={isProcessing}
-            className="h-10 pl-3 pr-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 appearance-none cursor-pointer outline-none shadow-sm transition-all"
+            className="h-10 pl-3 pr-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-sm font-bold focus:ring-2 focus:ring-brand-500 appearance-none cursor-pointer outline-none shadow-sm transition-all"
             style={{ backgroundImage: 'url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 20 20\'%3E%3Cpath stroke=\'%236366F1\' stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'1.5\' d=\'m6 8 4 4 4-4\'/%3E%3C/svg%3E")', backgroundPosition: 'right 0.5rem center', backgroundRepeat: 'no-repeat', backgroundSize: '1.5em 1.5em' }}
           >
             {LANGUAGES.map(lang => (
@@ -237,10 +211,10 @@ export default function OCRTool() {
                 className="group relative p-12 text-center"
                 onClick={() => fileInputRef.current?.click()}
               >
-                <div className="absolute inset-0 border-2 border-dashed border-gray-200 dark:border-gray-700 m-4 rounded-2xl transition-all group-hover:border-indigo-500/50 group-hover:bg-indigo-50/5 dark:group-hover:bg-indigo-950/10" />
+                <div className="absolute inset-0 border-2 border-dashed border-gray-200 dark:border-gray-700 m-4 rounded-2xl transition-all group-hover:border-brand-500/50 group-hover:bg-brand-50/5 dark:group-hover:bg-brand-950/10" />
                 <div className="relative space-y-4 py-12">
-                  <div className="w-20 h-20 bg-indigo-50 dark:bg-indigo-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform transition-transform group-hover:scale-110 duration-300">
-                    <Upload className="w-10 h-10 text-indigo-600 dark:text-indigo-500" />
+                  <div className="w-20 h-20 bg-brand-50 dark:bg-brand-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform transition-transform group-hover:scale-110 duration-300">
+                    <Upload className="w-10 h-10 text-brand-600 dark:text-brand-500" />
                   </div>
                   <h3 className="text-xl font-bold text-gray-900 dark:text-white">Upload Target Asset</h3>
                   <p className="text-gray-500 dark:text-gray-400 max-w-xs mx-auto text-sm leading-relaxed px-4">
@@ -288,7 +262,7 @@ export default function OCRTool() {
                     />
                     
                     {scannerPreview && (
-                        <div className="absolute top-2 right-2 px-2 py-1 bg-indigo-600 text-white text-[9px] font-black rounded-md uppercase tracking-[1px] shadow-lg animate-pulse">
+                        <div className="absolute top-2 right-2 px-2 py-1 bg-brand-600 text-white text-[9px] font-black rounded-md uppercase tracking-[1px] shadow-lg animate-pulse">
                             AI Perspective Active
                         </div>
                     )}
@@ -298,24 +272,24 @@ export default function OCRTool() {
                     <div className="absolute inset-0 flex items-center justify-center bg-black/20 backdrop-blur-sm">
                        <div className="bg-white dark:bg-gray-900 p-8 rounded-[32px] shadow-2xl text-center space-y-6 min-w-[300px] border border-white/20 ring-1 ring-black/5 animate-in zoom-in duration-300">
                           <div className="relative inline-block">
-                             <div className="w-20 h-20 border-4 border-indigo-100 dark:border-indigo-900/30 border-t-indigo-600 rounded-full animate-spin mx-auto" />
+                             <div className="w-20 h-20 border-4 border-brand-100 dark:border-brand-900/30 border-t-brand-600 rounded-full animate-spin mx-auto" />
                              <div className="absolute inset-0 flex items-center justify-center">
-                                <ScanText className="w-8 h-8 text-indigo-500 animate-pulse" />
+                                <ScanText className="w-8 h-8 text-brand-500 animate-pulse" />
                              </div>
                           </div>
                           <div className="space-y-3">
                              <div className="flex items-center justify-center gap-2">
-                                <Activity className="w-3.5 h-3.5 text-indigo-500" />
+                                <Activity className="w-3.5 h-3.5 text-brand-500" />
                                 <p className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider">{status}</p>
                              </div>
                              <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
                                 <div 
-                                  className="h-full bg-indigo-600 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(79,70,229,0.5)]"
+                                  className="h-full bg-brand-600 transition-all duration-300 ease-out shadow-[0_0_8px_rgba(79,70,229,0.5)]"
                                   style={{ width: `${progress}%` }}
                                 />
                              </div>
                              <div className="flex justify-between items-center px-1">
-                                <p className="text-[10px] font-black text-indigo-600 uppercase">Confidence: {confidence}%</p>
+                                <p className="text-[10px] font-black text-brand-600 uppercase">Confidence: {confidence}%</p>
                                 <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{progress}%</p>
                              </div>
                           </div>
@@ -333,7 +307,7 @@ export default function OCRTool() {
             className={`w-full py-8 rounded-2xl font-black text-sm uppercase tracking-[3px] shadow-2xl transition-all duration-300 relative overflow-hidden group ${
               !image || isProcessing 
                 ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed opacity-50' 
-                : 'bg-indigo-600 hover:bg-indigo-700 text-white hover:scale-[1.01] hover:shadow-indigo-500/20 active:scale-[0.98]'
+                : 'bg-brand-600 hover:bg-brand-700 text-white hover:scale-[1.01] hover:shadow-brand-500/20 active:scale-[0.98]'
             }`}
           >
             {isProcessing ? (
@@ -356,8 +330,8 @@ export default function OCRTool() {
           <Card className="h-full flex flex-col border-none shadow-2xl bg-white dark:bg-gray-800/40 backdrop-blur-xl ring-1 ring-gray-200 dark:ring-gray-700 min-h-[580px] overflow-hidden">
             <div className="p-4 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-indigo-100 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center">
-                    <FileText className="w-4 h-4 text-indigo-600" />
+                <div className="w-8 h-8 bg-brand-100 dark:bg-brand-900/30 rounded-lg flex items-center justify-center">
+                    <FileText className="w-4 h-4 text-brand-600" />
                 </div>
                 <div>
                     <span className="text-[10px] font-black uppercase tracking-[2px] text-gray-900 dark:text-white">Analysis Results</span>
@@ -400,15 +374,15 @@ export default function OCRTool() {
                     />
                     
                     {confidence !== null && confidence > 0 && (
-                        <div className="p-4 bg-indigo-50/30 dark:bg-indigo-900/10 border-t border-indigo-100/50 dark:border-indigo-950/50 mt-auto">
+                        <div className="p-4 bg-brand-50/30 dark:bg-brand-900/10 border-t border-brand-100/50 dark:border-brand-950/50 mt-auto">
                              <div className="flex flex-wrap items-center justify-center gap-6">
-                                <div className="flex items-center gap-1.5 text-[10px] font-black text-indigo-600 uppercase tracking-widest">
+                                <div className="flex items-center gap-1.5 text-[10px] font-black text-brand-600 uppercase tracking-widest">
                                     <Activity className="w-3.5 h-3.5" /> Confidence: {confidence}%
                                 </div>
-                                <div className="flex items-center gap-1.5 text-[10px] font-black text-indigo-600 uppercase tracking-widest">
+                                <div className="flex items-center gap-1.5 text-[10px] font-black text-brand-600 uppercase tracking-widest">
                                     <CheckCircle2 className="w-3.5 h-3.5" /> High Accuracy
                                 </div>
-                                <div className="flex items-center gap-1.5 text-[10px] font-black text-indigo-600 uppercase tracking-widest">
+                                <div className="flex items-center gap-1.5 text-[10px] font-black text-brand-600 uppercase tracking-widest">
                                     <Globe className="w-3.5 h-3.5" /> Lang: {LANGUAGES.find(l => l.code === selectedLang)?.name}
                                 </div>
                             </div>
@@ -420,14 +394,14 @@ export default function OCRTool() {
           </Card>
 
           {/* Deep Insight Info */}
-          <div className="p-6 rounded-[24px] bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-950/20 dark:to-purple-950/20 border border-indigo-100/50 dark:border-indigo-900/30">
+          <div className="p-6 rounded-[24px] bg-gradient-to-br from-brand-50 to-brand-50 dark:from-brand-950/20 dark:to-brand-950/20 border border-brand-100/50 dark:border-brand-900/30">
              <div className="flex gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-white dark:bg-gray-800 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <Eye className="w-6 h-6 text-indigo-500" />
+                    <Eye className="w-6 h-6 text-brand-500" />
                 </div>
                 <div className="space-y-1">
-                   <h5 className="text-sm font-bold text-indigo-900 dark:text-indigo-200">How Automatic Iteration works</h5>
-                   <p className="text-xs text-indigo-700/70 dark:text-indigo-400/70 leading-relaxed font-medium">
+                   <h5 className="text-sm font-bold text-brand-900 dark:text-brand-200">How Automatic Iteration works</h5>
+                   <p className="text-xs text-brand-700/70 dark:text-brand-400/70 leading-relaxed font-medium">
                       Our engine automatically tries 4 visual configurations (Baseline, Optimized, Contrast Surge, and Deep Inversion). It analyzes the results of each and picks the one with the highest mathematical confidence score.
                    </p>
                 </div>

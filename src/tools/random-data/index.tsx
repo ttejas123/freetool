@@ -5,10 +5,7 @@ import { SEOHelmet } from '../../components/SEOHelmet';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { CopyButton } from '../../components/ui/CopyButton';
-import {
-  Database, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight,
-  Table2, Code2, FileText, Download, LayoutTemplate, Sparkles
-} from 'lucide-react';
+import { Database, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Table2, Code2, FileText, Download, LayoutTemplate } from 'lucide-react';
 import {
   FIELD_TYPES, generateRecord, toCSV, toSQL
 } from './generators';
@@ -368,17 +365,10 @@ export default function RandomData() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500 pb-20">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet title="Random Data Generator" description="Generate custom mock JSON, CSV and SQL data with 65+ field types, domain templates, and nested objects." />
 
       <div className="flex justify-between items-start flex-wrap gap-4">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-zinc-900 to-zinc-600 dark:from-white dark:to-zinc-400 bg-clip-text text-transparent">Random Data Generator</h1>
-          <p className="mt-1 text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-brand-500" />
-            Add fields, load templates, and generate professional mock data.
-          </p>
-        </div>
         <div className="flex flex-col items-end gap-1">
           <Button onClick={generate} className="gap-2 shadow-lg shadow-brand-500/20" size="lg">
             <RefreshCw className="w-4 h-4" /> Generate {count} Records

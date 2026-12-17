@@ -39,7 +39,7 @@ const CATEGORIES: BmiCategory[] = [
   { 
     label: 'Underweight', 
     range: [0, 18.5], 
-    color: 'text-blue-500 bg-blue-500', 
+    color: 'text-brand-500 bg-brand-500', 
     message: 'You’re below the healthy range.',
     suggestion: 'Increase nutrient-dense calorie intake and consider strength training.',
     description: '< 18.5'
@@ -189,17 +189,9 @@ export default function BmiCalculator() {
   };
 
   return (
-    <div className="w-full mx-auto px-4 py-8 space-y-8 animate-in fade-in duration-700">
+    <div className="w-full space-y-8 animate-in fade-in duration-700">
       <SEOHelmet title="Advanced BMI Calculator" description="Compute your BMI, set goals, and get health insights with our visual tool." />
       
-      <div className="text-center space-y-2">
-        <h1 className="text-4xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-5xl">
-          BMI <span className="text-brand-600">Calculator</span>
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-lg mx-auto">
-          Choose your formula and get real-time health measurements.
-        </p>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Inputs */}
@@ -466,7 +458,7 @@ export default function BmiCalculator() {
                       </h3>
                       <div className="space-y-4">
                         {[
-                          { label: 'Global Average', val: STATS.global, icon: <Globe className="w-4 h-4 text-blue-500" /> },
+                          { label: 'Global Average', val: STATS.global, icon: <Globe className="w-4 h-4 text-brand-500" /> },
                           { label: 'Ideal (Standard)', val: STATS.ideal, icon: <Target className="w-4 h-4 text-brand-500" /> }
                         ].map((s) => (
                           <div key={s.label} className="flex items-center justify-between">
@@ -598,7 +590,7 @@ const Gauge = ({ bmi, category }: { bmi: number; category: any }) => {
   return (
     <div className="relative w-full h-12 mt-6 mb-10">
       <div className="absolute inset-0 flex rounded-full overflow-hidden shadow-inner h-4 top-4">
-        <div className="h-full bg-blue-400" style={{ width: '14%' }}></div> {/* Underweight */}
+        <div className="h-full bg-brand-400" style={{ width: '14%' }}></div> {/* Underweight */}
         <div className="h-full bg-green-400" style={{ width: '25.6%' }}></div> {/* Normal */}
         <div className="h-full bg-yellow-400" style={{ width: '20%' }}></div> {/* Overweight */}
         <div className="h-full bg-red-400" style={{ width: '40.4%' }}></div> {/* Obese */}

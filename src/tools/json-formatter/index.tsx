@@ -2,8 +2,6 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { toolRegistry } from '@/tools/toolRegistry';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { CopyButton } from '../../components/ui/CopyButton';
@@ -136,8 +134,8 @@ const ValueDisplay = ({
 
   const renderValueByStyle = () => {
     if (type === 'string') return <span className="text-green-600 dark:text-green-400">"{highlight(value)}"</span>;
-    if (type === 'number') return <span className="text-blue-600 dark:text-blue-400">{value}</span>;
-    if (type === 'boolean') return <span className="text-purple-600 dark:text-purple-400 font-medium">{String(value)}</span>;
+    if (type === 'number') return <span className="text-brand-600 dark:text-brand-400">{value}</span>;
+    if (type === 'boolean') return <span className="text-brand-600 dark:text-brand-400 font-medium">{String(value)}</span>;
     if (type === 'null') return <span className="text-gray-400 italic">null</span>;
     if (type === 'array_start' || type === 'array_end' || type === 'object_start' || type === 'object_end') {
       return <span className="text-gray-500 font-bold">{value}</span>;
@@ -154,7 +152,7 @@ const ValueDisplay = ({
         <>
           <span 
             className={cn(
-              "text-indigo-600 dark:text-indigo-400 font-semibold",
+              "text-brand-600 dark:text-brand-400 font-semibold",
               showPaths ? "cursor-pointer hover:underline decoration-brand-500/50 underline-offset-4" : "cursor-default"
             )}
             onClick={() => showPaths && handleCopy()}
@@ -212,7 +210,6 @@ export default function JsonFormatter() {
   const [showPaths, setShowPaths] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
-  const tool = toolRegistry.find(t => t.id === 'json-formatter')!;
   const [needsFix, setNeedsFix] = useState(false);
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
 
@@ -365,25 +362,10 @@ export default function JsonFormatter() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 px-4 flex flex-col min-h-[85vh]">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col min-h-[85vh]">
       <SEOHelmet title="Pro JSON Formatter & Search" description="High-performance JSON viewer with search, path copying, and auto-fix capabilities." />
       
-      <Breadcrumbs />
 
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-brand-500/20">
-             <tool.icon className="w-3 h-3" />
-             <span>Professional Dev Tools</span>
-          </div>
-          <h1 className="text-4xl font-black text-gray-900 dark:text-white">
-             {tool.name.split(' ')[0]} <span className="text-brand-500">{tool.name.split(' ').slice(1).join(' ')}</span>
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 font-medium">
-             {tool.description}
-          </p>
-        </div>
-      </div>
 
         <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-gray-800 p-1.5 px-3 rounded-xl border shadow-sm">
           <div className="flex items-center gap-1">

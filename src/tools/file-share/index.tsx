@@ -120,28 +120,17 @@ export default function FileShare() {
   const usagePercent = Math.min((usageBytes / DAILY_LIMIT_BYTES) * 100, 100);
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <SEOHelmet
         title="Temporary File Sharing"
         description="Securely upload and share files, images, and videos. Links expire in 2 days."
       />
 
-      <div className="text-center space-y-4">
-        <div className="w-16 h-16 bg-blue-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center mx-auto mb-6 transform -rotate-3">
-          <FileHeart className="w-8 h-8 text-blue-600 dark:text-blue-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">
-          Secure File Share
-        </h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto text-lg">
-          Upload any file up to 50MB. Your links will expire automatically in 2 days.
-        </p>
-      </div>
 
       <div className="grid md:grid-cols-3 gap-6">
         <Card className="px-5 py-6 flex items-center gap-4 border-gray-100 dark:border-gray-800">
-          <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center shrink-0">
-            <HardDrive className="w-6 h-6 text-indigo-500" />
+          <div className="w-12 h-12 rounded-full bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center shrink-0">
+            <HardDrive className="w-6 h-6 text-brand-500" />
           </div>
           <div>
             <p className="text-sm text-gray-500 font-medium">Daily Quota</p>

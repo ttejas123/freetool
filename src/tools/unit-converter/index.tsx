@@ -114,15 +114,11 @@ export default function UnitConverter() {
   }, [fromValue, fromUnit, fromId, category]);
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet
         title="Unit Converter — Length, Mass, Temperature, Speed & More"
         description="Convert between all major units: length, mass, temperature, volume, speed, digital storage, time, energy, pressure and fuel economy."
       />
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Unit Converter</h1>
-        <p className="mt-1 text-gray-500 dark:text-gray-400">Convert across 11 categories and 80+ units instantly.</p>
-      </div>
 
       {/* Category pills */}
       <div className="flex flex-wrap gap-2">

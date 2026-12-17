@@ -22,7 +22,6 @@ import { trackPageView } from '@/lib/analytics';
 import { CookieConsent } from '../ui/CookieConsent';
 import { getCachedMetrics } from '@/lib/toolStats';
 import { CommandPalette } from '../ui/CommandPalette';
-import { RichToolDescription } from '../ui/RichToolDescription';
 import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
 import { SiteFooter } from './SiteFooter';
 
@@ -86,8 +85,11 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
+    // Two thresholds, not one: the header gets ~12px shorter when scrolled, which moves the
+    // scroll position back; with a single threshold the header kept flipping between sizes.
     const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+      const y = window.scrollY;
+      setIsScrolled((was) => (was ? y > 8 : y > 40));
     };
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
@@ -415,7 +417,6 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <main className={`flex-1 flex flex-col ${isFullScreen ? 'h-full' : ''}`}>
         <ErrorBoundary>
           {children}
-          {currentMatchedTool && !isFullScreen && <RichToolDescription tool={currentMatchedTool} />}
         </ErrorBoundary>
       </main>
 

@@ -12,18 +12,12 @@ export default function TextCaseConverter() {
   const [input, setInput] = useState('');
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet 
         title="Text Case Converter" 
         description="Convert Text Case Online Instantly - Change to UPPERCASE, lowercase, Title Case, camelCase, or snake_case." 
       />
       
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Text Case Converter</h1>
-          <p className="mt-1 text-gray-500">Instantly transform your text formatting.</p>
-        </div>
-      </div>
 
       <Card>
         <CardHeader>
