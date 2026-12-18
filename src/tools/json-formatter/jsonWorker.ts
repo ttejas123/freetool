@@ -1,164 +1,272 @@
-
-// Web Worker for JSON processing
-/* eslint-disable no-restricted-globals */
-
-const repairJson = (str: string): string => {
-  let repaired = str.trim();
-  
-  // 1. Fix unquoted keys
-  repaired = repaired.replace(/([{,]\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)(\s*:)/g, '$1"$2"$3');
-  
-  // 2. Convert single quotes to double quotes
-  repaired = repaired.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
-  
-  // 3. Remove trailing commas
-  repaired = repaired.replace(/,\s*([}\]])/g, '$1');
-  
-  // 4. Handle undefined/NaN
-  repaired = repaired.replace(/:\s*undefined/g, ': null');
-  repaired = repaired.replace(/:\s*NaN/g, ': null');
-
-  return repaired;
-};
-
 interface JsonRow {
   path: string;
+  parentPaths: string[];
   key: string | null;
-  value: any;
+  value: unknown;
   type: string;
   indent: number;
   isExpandable: boolean;
   isArrayItem: boolean;
-  itemIndex?: number;
 }
 
+interface ProcessRequest {
+  action: 'process';
+  requestId: number;
+  input: string;
+  indent: number | string;
+  minified: boolean;
+}
+
+const repairJson = (input: string): string => {
+  let repaired = input.trim();
+  repaired = repaired.replace(/([{,]\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)(\s*:)/g, '$1"$2"$3');
+  repaired = repaired.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
+  repaired = repaired.replace(/,\s*([}\]])/g, '$1');
+  repaired = repaired.replace(/:\s*undefined/g, ': null');
+  repaired = repaired.replace(/:\s*NaN/g, ': null');
+  return repaired;
+};
+
 const flattenJson = (
-  data: any,
-  path = '',
+  data: unknown,
+  path = '$',
   indent = 0,
   rows: JsonRow[] = [],
-  visited = new Set()
+  parentPaths: string[] = [],
 ): JsonRow[] => {
   const type = data === null ? 'null' : typeof data;
   const isArray = Array.isArray(data);
-  const isObject = type === 'object' && !isArray && data !== null;
-
-  if (isObject || isArray) {
-    if (visited.has(data)) {
-      rows.push({ path, key: null, value: '[Circular Reference]', type: 'circular', indent, isExpandable: false, isArrayItem: false });
-      return rows;
-    }
-    visited.add(data);
-  }
 
   if (isArray) {
-    rows.push({ path, key: null, value: '[', type: 'array_start', indent, isExpandable: true, isArrayItem: false });
-    data.forEach((item, i) => {
-      const itemPath = path ? `${path}[${i}]` : `[${i}]`;
-      flattenJson(item, itemPath, indent + 1, rows, visited);
+    rows.push({ path, parentPaths, key: null, value: '[', type: 'array_start', indent, isExpandable: true, isArrayItem: false });
+    data.forEach((item, index) => {
+      flattenJson(item, `${path}[${index}]`, indent + 1, rows, [...parentPaths, path]);
     });
-    rows.push({ path, key: null, value: ']', type: 'array_end', indent, isExpandable: false, isArrayItem: false });
-  } else if (isObject) {
-    rows.push({ path, key: null, value: '{', type: 'object_start', indent, isExpandable: true, isArrayItem: false });
-    Object.keys(data).forEach((key) => {
-      const itemPath = path ? `${path}.${key}` : key;
-      const isComplex = typeof data[key] === 'object' && data[key] !== null;
-      
+    rows.push({ path, parentPaths, key: null, value: ']', type: 'array_end', indent, isExpandable: false, isArrayItem: false });
+  } else if (data !== null && typeof data === 'object') {
+    rows.push({ path, parentPaths, key: null, value: '{', type: 'object_start', indent, isExpandable: true, isArrayItem: false });
+    Object.entries(data).forEach(([key, value]) => {
+      const childPath = `${path}[${JSON.stringify(key)}]`;
+      const isComplex = typeof value === 'object' && value !== null;
+
       if (!isComplex) {
-        rows.push({ path: itemPath, key, value: data[key], type: data[key] === null ? 'null' : typeof data[key], indent: indent + 1, isExpandable: false, isArrayItem: false });
+        rows.push({
+          path: childPath,
+          parentPaths: [...parentPaths, path],
+          key,
+          value,
+          type: value === null ? 'null' : typeof value,
+          indent: indent + 1,
+          isExpandable: false,
+          isArrayItem: false,
+        });
       } else {
-        rows.push({ path: itemPath, key, value: null, type: 'key_only', indent: indent + 1, isExpandable: false, isArrayItem: false });
-        flattenJson(data[key], itemPath, indent + 1, rows, visited);
+        rows.push({
+          path: childPath,
+          parentPaths: [...parentPaths, path],
+          key,
+          value: null,
+          type: 'key_only',
+          indent: indent + 1,
+          isExpandable: false,
+          isArrayItem: false,
+        });
+        flattenJson(value, childPath, indent + 1, rows, [...parentPaths, path]);
       }
     });
-    rows.push({ path, key: null, value: '}', type: 'object_end', indent, isExpandable: false, isArrayItem: false });
+    rows.push({ path, parentPaths, key: null, value: '}', type: 'object_end', indent, isExpandable: false, isArrayItem: false });
   } else {
-    rows.push({ path, key: null, value: data, type, indent, isExpandable: false, isArrayItem: false });
+    rows.push({ path, parentPaths, key: null, value: data, type, indent, isExpandable: false, isArrayItem: false });
   }
 
   return rows;
 };
 
-self.onmessage = (e) => {
-  const { action, input, searchTerm, collapsedPaths } = e.data;
+const getErrorLocation = (message: string, input: string) => {
+  const nativePosition = message.match(/position\s+(\d+)/i);
+  const offset = nativePosition
+    ? Number(nativePosition[1])
+    : findJsonErrorOffset(input);
+  const precedingText = input.slice(0, offset);
+  const lines = precedingText.split('\n');
+  return { line: lines.length, column: lines[lines.length - 1].length + 1 };
+};
 
-  if (action === 'process') {
-    if (!input.trim()) {
-      self.postMessage({ action: 'result', isValid: false, flatRows: [], formattedString: '' });
+const findJsonErrorOffset = (input: string): number => {
+  let index = 0;
+  const invalidJson = Symbol('invalid-json');
+  const failAt = (position = index): never => {
+    index = position;
+    throw invalidJson;
+  };
+  const skipWhitespace = () => {
+    while (/[ \t\r\n]/.test(input[index] ?? '') && index < input.length) index += 1;
+  };
+
+  const parseString = () => {
+    index += 1;
+    while (index < input.length) {
+      const character = input[index];
+      index += 1;
+      if (character === '"') return;
+      if (character.charCodeAt(0) < 0x20) failAt(index - 1);
+      if (character !== '\\') continue;
+
+      if (index >= input.length) failAt(input.length);
+      const escape = input[index];
+      index += 1;
+      if (escape === 'u') {
+        for (let digit = 0; digit < 4; digit += 1) {
+          if (!/[0-9a-f]/i.test(input[index] ?? '')) failAt(index);
+          index += 1;
+        }
+      } else if (!'"\\/bfnrt'.includes(escape)) {
+        failAt(index - 1);
+      }
+    }
+    failAt(input.length);
+  };
+
+  const parseValue = (): void => {
+    skipWhitespace();
+    const character = input[index];
+
+    if (character === '{') {
+      index += 1;
+      skipWhitespace();
+      if (input[index] === '}') {
+        index += 1;
+        return;
+      }
+      while (index < input.length) {
+        if (input[index] !== '"') failAt();
+        parseString();
+        skipWhitespace();
+        if (input[index] !== ':') failAt();
+        index += 1;
+        parseValue();
+        skipWhitespace();
+        if (input[index] === '}') {
+          index += 1;
+          return;
+        }
+        if (input[index] !== ',') failAt();
+        index += 1;
+        skipWhitespace();
+      }
+      failAt(input.length);
+    }
+
+    if (character === '[') {
+      index += 1;
+      skipWhitespace();
+      if (input[index] === ']') {
+        index += 1;
+        return;
+      }
+      while (index < input.length) {
+        parseValue();
+        skipWhitespace();
+        if (input[index] === ']') {
+          index += 1;
+          return;
+        }
+        if (input[index] !== ',') failAt();
+        index += 1;
+        skipWhitespace();
+      }
+      failAt(input.length);
+    }
+
+    if (character === '"') {
+      parseString();
       return;
     }
 
+    if (character === 't' || character === 'f' || character === 'n') {
+      const literal = character === 't' ? 'true' : character === 'f' ? 'false' : 'null';
+      for (const expected of literal) {
+        if (input[index] !== expected) failAt();
+        index += 1;
+      }
+      return;
+    }
+
+    if (character === '-' || /[0-9]/.test(character ?? '')) {
+      const number = input.slice(index).match(/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+      if (!number) return failAt();
+      index += number[0].length;
+      return;
+    }
+
+    failAt();
+  };
+
+  try {
+    parseValue();
+    skipWhitespace();
+  } catch {
+    return index;
+  }
+  return index;
+};
+
+self.onmessage = ({ data }: MessageEvent<ProcessRequest>) => {
+  const { requestId, input, indent, minified } = data;
+  if (!input.trim()) {
+    self.postMessage({
+      action: 'result',
+      requestId,
+      input,
+      indent,
+      minified,
+      isValid: false,
+      flatRows: [],
+      formattedString: '',
+      needsFix: false,
+      repairPreview: null,
+    });
+    return;
+  }
+
+  try {
+    const parsedJson: unknown = JSON.parse(input);
+    self.postMessage({
+      action: 'result',
+      requestId,
+      input,
+      indent,
+      minified,
+      isValid: true,
+      flatRows: flattenJson(parsedJson),
+      formattedString: JSON.stringify(parsedJson, null, minified ? undefined : indent),
+      needsFix: false,
+      repairPreview: null,
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    let repairPreview: string | null = null;
     try {
-      const parsedJson = JSON.parse(input);
-      const flatRows = flattenJson(parsedJson);
-      const formattedString = JSON.stringify(parsedJson, null, 2);
-      
-      self.postMessage({ 
-        action: 'result', 
-        isValid: true, 
-        flatRows, 
-        formattedString,
-        needsFix: false 
-      });
-    } catch (err: any) {
-      // Analyze error for helpful tips
-      let hint = "";
-      const msg = err.message.toLowerCase();
-      
-      if (msg.includes("unexpected token") || msg.includes("position")) {
-        if (input.includes("'")) hint = "Tip: JSON requires double quotes (\"). Single quotes found.";
-        else if (/[a-zA-Z0-9_$]+:/.test(input)) hint = "Tip: Keys must be quoted in JSON.";
-        else if (input.trim().endsWith(",")) hint = "Tip: Trailing commas are not allowed.";
-        else if (input.includes("[object Object]")) hint = "Tip: You pasted an object string representation, not actual JSON data.";
-      }
-
-      // Try repair
-      try {
-        const repaired = repairJson(input);
-        const parsedRepaired = JSON.parse(repaired);
-        self.postMessage({ 
-          action: 'result', 
-          isValid: false, 
-          needsFix: true, 
-          errorMessage: hint || err.message,
-          originalError: err.message
-        });
-      } catch (err2) {
-        self.postMessage({ 
-          action: 'result', 
-          isValid: false, 
-          needsFix: false, 
-          errorMessage: hint || err.message,
-          originalError: err.message
-        });
-      }
-    }
-  } else if (action === 'filter') {
-    const { flatRows, searchTerm, collapsedPaths } = e.data;
-    
-    let filtered = flatRows;
-    if (collapsedPaths && collapsedPaths.size > 0) {
-      filtered = flatRows.filter((row: any) => {
-        for (const collapsedPath of collapsedPaths) {
-          if (row.path.startsWith(collapsedPath + '.') || row.path.startsWith(collapsedPath + '[')) {
-            return false;
-          }
-        }
-        return true;
-      });
+      const repaired = repairJson(input);
+      JSON.parse(repaired);
+      repairPreview = repaired;
+    } catch {
+      repairPreview = null;
     }
 
-    if (searchTerm) {
-      const term = searchTerm.toLowerCase();
-      filtered = filtered.filter((row: any) => 
-        (row.key && row.key.toLowerCase().includes(term)) || 
-        (row.type !== 'array_start' && row.type !== 'array_end' && row.type !== 'object_start' && row.type !== 'object_end' && String(row.value).toLowerCase().includes(term))
-      );
-    }
-
-    self.postMessage({ action: 'filtered', filtered });
-  } else if (action === 'repair') {
-    const fixed = repairJson(input);
-    self.postMessage({ action: 'repaired', fixed });
+    self.postMessage({
+      action: 'result',
+      requestId,
+      input,
+      indent,
+      minified,
+      isValid: false,
+      flatRows: [],
+      formattedString: '',
+      errorMessage,
+      ...getErrorLocation(errorMessage, input),
+      needsFix: repairPreview !== null,
+      repairPreview,
+    });
   }
 };

@@ -18,33 +18,11 @@ import { Search, X, CheckCircle, Code2, CornerDownRight, ChevronRight, ChevronDo
 import { cn } from '../../components/ui/Button';
 import { FixedSizeList as List } from 'react-window';
 
-// --- Utilities ---
-
-const repairJson = (str: string): string => {
-  let repaired = str.trim();
-  
-  // 1. Fix unquoted keys (js object notation)
-  // Match keys that start with letter/underscore/dollar and are not quoted
-  repaired = repaired.replace(/([{,]\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)(\s*:)/g, '$1"$2"$3');
-  
-  // 2. Convert single quotes to double quotes (only for strings, not within existing double quotes)
-  // This is tricky for nested quotes, but handles simple case
-  repaired = repaired.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
-  
-  // 3. Remove trailing commas in objects and arrays
-  repaired = repaired.replace(/,\s*([}\]])/g, '$1');
-  
-  // 4. Handle undefined/NaN
-  repaired = repaired.replace(/:\s*undefined/g, ': null');
-  repaired = repaired.replace(/:\s*NaN/g, ': null');
-
-  return repaired;
-};
-
 interface JsonRow {
   path: string;
+  parentPaths: string[];
   key: string | null;
-  value: any;
+  value: unknown;
   type: string;
   indent: number;
   isExpandable: boolean;
@@ -52,54 +30,23 @@ interface JsonRow {
   itemIndex?: number;
 }
 
-const flattenJson = (
-  data: any,
-  path = '',
-  indent = 0,
-  rows: JsonRow[] = [],
-  visited = new Set()
-): JsonRow[] => {
-  const type = data === null ? 'null' : typeof data;
-  const isArray = Array.isArray(data);
-  const isObject = type === 'object' && !isArray && data !== null;
+interface JsonWorkerResult {
+  action: 'result';
+  requestId: number;
+  input: string;
+  indent: number | string;
+  minified: boolean;
+  isValid: boolean;
+  flatRows: JsonRow[];
+  formattedString: string;
+  errorMessage?: string;
+  line?: number;
+  column?: number;
+  needsFix?: boolean;
+  repairPreview?: string | null;
+}
 
-  if (isObject || isArray) {
-    if (visited.has(data)) {
-      rows.push({ path, key: null, value: '[Circular Reference]', type: 'circular', indent, isExpandable: false, isArrayItem: false });
-      return rows;
-    }
-    visited.add(data);
-  }
-
-  if (isArray) {
-    rows.push({ path, key: null, value: '[', type: 'array_start', indent, isExpandable: true, isArrayItem: false });
-    data.forEach((item, i) => {
-      const itemPath = path ? `${path}[${i}]` : `[${i}]`;
-      flattenJson(item, itemPath, indent + 1, rows, visited);
-    });
-    rows.push({ path, key: null, value: ']', type: 'array_end', indent, isExpandable: false, isArrayItem: false });
-  } else if (isObject) {
-    rows.push({ path, key: null, value: '{', type: 'object_start', indent, isExpandable: true, isArrayItem: false });
-    Object.keys(data).forEach((key) => {
-      const itemPath = path ? `${path}.${key}` : key;
-      const isComplex = typeof data[key] === 'object' && data[key] !== null;
-      
-      if (!isComplex) {
-        rows.push({ path: itemPath, key, value: data[key], type: data[key] === null ? 'null' : typeof data[key], indent: indent + 1, isExpandable: false, isArrayItem: false });
-      } else {
-        rows.push({ path: itemPath, key, value: null, type: 'key_only', indent: indent + 1, isExpandable: false, isArrayItem: false });
-        flattenJson(data[key], itemPath, indent + 1, rows, visited);
-      }
-    });
-    rows.push({ path, key: null, value: '}', type: 'object_end', indent, isExpandable: false, isArrayItem: false });
-  } else {
-    // Basic root value
-    rows.push({ path, key: null, value: data, type, indent, isExpandable: false, isArrayItem: false });
-  }
-
-  return rows;
-};
-
+const EMPTY_ROWS: JsonRow[] = [];
 
 // Helper for type highlighting
 const ValueDisplay = ({ 
@@ -126,7 +73,8 @@ const ValueDisplay = ({
 
   const highlight = (text: string) => {
     if (!searchTerm) return text;
-    const parts = String(text).split(new RegExp(`(${searchTerm})`, 'gi'));
+    const escapedSearchTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = String(text).split(new RegExp(`(${escapedSearchTerm})`, 'gi'));
     return parts.map((part, i) => 
       part.toLowerCase() === searchTerm.toLowerCase() 
         ? <span key={i} className="bg-yellow-200 dark:bg-yellow-800/50 text-black dark:text-white px-0.5 rounded">{part}</span> 
@@ -135,12 +83,12 @@ const ValueDisplay = ({
   };
 
   const renderValueByStyle = () => {
-    if (type === 'string') return <span className="text-green-600 dark:text-green-400">"{highlight(value)}"</span>;
-    if (type === 'number') return <span className="text-blue-600 dark:text-blue-400">{value}</span>;
+    if (type === 'string') return <span className="text-green-600 dark:text-green-400">"{highlight(String(value))}"</span>;
+    if (type === 'number') return <span className="text-blue-600 dark:text-blue-400">{String(value)}</span>;
     if (type === 'boolean') return <span className="text-purple-600 dark:text-purple-400 font-medium">{String(value)}</span>;
     if (type === 'null') return <span className="text-gray-400 italic">null</span>;
     if (type === 'array_start' || type === 'array_end' || type === 'object_start' || type === 'object_end') {
-      return <span className="text-gray-500 font-bold">{value}</span>;
+      return <span className="text-gray-500 font-bold">{String(value)}</span>;
     }
     return <span className="text-gray-700 dark:text-gray-300">{highlight(String(value))}</span>;
   };
@@ -150,7 +98,7 @@ const ValueDisplay = ({
       className="group flex items-center py-0.5 hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors cursor-default whitespace-pre"
       style={{ paddingLeft: `${indent * 1.5}rem` }}
     >
-      {key && (
+      {key !== null && (
         <>
           <span 
             className={cn(
@@ -160,7 +108,7 @@ const ValueDisplay = ({
             onClick={() => showPaths && handleCopy()}
             title={showPaths ? "Click to copy JSON path" : undefined}
           >
-            "{highlight(key)}"
+            {highlight(JSON.stringify(key))}
           </span>
           <span className="text-gray-400 mx-1">:</span>
         </>
@@ -207,17 +155,62 @@ export default function JsonFormatter() {
   const setOutputGlobal = useToolStore(state => state.setOutput);
 
   const [input, setInput] = useState(() => currentInput || '');
-  const [debouncedInput, setDebouncedInput] = useState('');
+  const [indent, setIndent] = useState<number | string>(2);
+  const [minified, setMinified] = useState(false);
   const [showTypes, setShowTypes] = useState(false);
   const [showPaths, setShowPaths] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   const tool = toolRegistry.find(t => t.id === 'json-formatter')!;
-  const [needsFix, setNeedsFix] = useState(false);
   const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
+  const workerRef = useRef<Worker | null>(null);
+  const latestRequestRef = useRef(0);
+  const [workerError, setWorkerError] = useState('');
+  const [workerResult, setWorkerResult] = useState<JsonWorkerResult>({
+    action: 'result',
+    requestId: 0,
+    input: '',
+    indent: 2,
+    minified: false,
+    isValid: false,
+    flatRows: [],
+    formattedString: '',
+  });
 
   const [containerNode, setContainerNode] = useState<HTMLDivElement | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const worker = new Worker(new URL('./jsonWorker.ts', import.meta.url), { type: 'module' });
+    workerRef.current = worker;
+    worker.onmessage = ({ data }: MessageEvent<JsonWorkerResult>) => {
+      if (data.requestId !== latestRequestRef.current) return;
+      setWorkerResult(data);
+      setWorkerError('');
+    };
+    worker.onerror = (event) => {
+      setWorkerError(event.message || 'JSON processing failed.');
+    };
+
+    return () => {
+      worker.terminate();
+      workerRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const requestId = ++latestRequestRef.current;
+    const timer = setTimeout(() => {
+      workerRef.current?.postMessage({
+        action: 'process',
+        requestId,
+        input,
+        indent,
+        minified,
+      });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [input, indent, minified]);
 
   useEffect(() => {
     if (!containerNode) return;
@@ -233,65 +226,33 @@ export default function JsonFormatter() {
   // so a hand-off meant for another tool doesn't get picked up here instead.
   useEffect(() => {
     if (currentInput && sourceToolId === 'json-formatter') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply the addressed tool hand-off to the editor.
       setInput(currentInput);
+      setWorkerError('');
       setInputGlobal(null);
       setSourceToolGlobal(null);
     }
   }, [currentInput, sourceToolId, setInputGlobal, setSourceToolGlobal]);
 
-  // Debouncing heavy JSON parsing
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedInput(input);
-      // Check if it might need a fix
-      if (input.trim()) {
-        try {
-          JSON.parse(input);
-          setNeedsFix(false);
-        } catch (e) {
-          // If parsing fails, see if repairing it would help
-          try {
-            const repaired = repairJson(input);
-            JSON.parse(repaired);
-            setNeedsFix(true);
-          } catch (e2) {
-            setNeedsFix(false); 
-          }
-        }
-      } else {
-        setNeedsFix(false);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [input]);
-
-  const parsedJson = useMemo(() => {
-    if (!debouncedInput.trim()) return null;
-    try { return JSON.parse(debouncedInput); } catch (e) { return e; }
-  }, [debouncedInput]);
-
-  const isValid = parsedJson && !(parsedJson instanceof Error);
-  const formattedString = isValid ? JSON.stringify(parsedJson, null, 2) : '';
-
-  const flatRows = useMemo(() => {
-    if (!isValid) return [];
-    // For very large JSON, flattening is heavy, but much better than recursive components
-    return flattenJson(parsedJson);
-  }, [parsedJson, isValid]);
+  const resultIsCurrent =
+    workerResult.input === input &&
+    workerResult.indent === indent &&
+    workerResult.minified === minified;
+  const hasInput = !!input.trim();
+  const isValid = resultIsCurrent && workerResult.isValid;
+  const flatRows = resultIsCurrent ? workerResult.flatRows : EMPTY_ROWS;
+  const formattedString = isValid ? workerResult.formattedString : '';
+  const needsFix = resultIsCurrent && !!workerResult.needsFix;
 
   const filteredRows = useMemo(() => {
     // 1. First filter by collapsed paths
     let rows = flatRows;
     if (collapsedPaths.size > 0) {
       rows = flatRows.filter(row => {
-        // If any of the row's parent paths are collapsed, hide it
-        // A parent path for 'a.b.c' would be 'a' or 'a.b'
-        for (const collapsedPath of collapsedPaths) {
-          if (row.path.startsWith(collapsedPath + '.') || row.path.startsWith(collapsedPath + '[')) {
-            return false;
-          }
-        }
-        return true;
+        const isClosingRow =
+          row.type === 'array_end' || row.type === 'object_end';
+        return !row.parentPaths.some(path => collapsedPaths.has(path)) &&
+          !(isClosingRow && collapsedPaths.has(row.path));
       });
     }
 
@@ -306,16 +267,16 @@ export default function JsonFormatter() {
 
   // Sync valid output to global store
   useEffect(() => {
-    if (isValid && debouncedInput.trim()) {
+    if (isValid && hasInput) {
       setOutputGlobal(formattedString);
       trackEvent("tool_used", {
         tool: "json-formatter",
-        input_size: debouncedInput.length
+        input_size: input.length
       });
     } else {
       setOutputGlobal(null);
     }
-  }, [formattedString, isValid, debouncedInput, setOutputGlobal]);
+  }, [formattedString, hasInput, input, isValid, setOutputGlobal]);
 
   const downloadJson = () => {
     if (!isValid) return;
@@ -323,13 +284,12 @@ export default function JsonFormatter() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'formatted.json'; a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleApplyFix = () => {
-    const fixed = repairJson(input);
-    setInput(fixed);
-    setNeedsFix(false);
+    if (!workerResult.repairPreview) return;
+    setInput(workerResult.repairPreview);
     trackEvent('json_fixed', { tool: 'json-formatter' });
   };
 
@@ -405,6 +365,36 @@ export default function JsonFormatter() {
             className="scale-90"
           />
           <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
+          <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+            Indent
+            <select
+              aria-label="Indentation"
+              value={String(indent)}
+              onChange={(event) => {
+                setWorkerError('');
+                setIndent(event.target.value === 'tab' ? '\t' : Number(event.target.value));
+              }}
+              className="rounded-md border border-gray-200 dark:border-gray-700 bg-transparent px-2 py-1"
+            >
+              <option value="2">2 spaces</option>
+              <option value="4">4 spaces</option>
+              <option value="tab">Tabs</option>
+            </select>
+          </label>
+          <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
+          <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={minified}
+              onChange={(event) => {
+                setWorkerError('');
+                setMinified(event.target.checked);
+              }}
+              className="rounded border-gray-300 text-brand-500 focus:ring-brand-500"
+            />
+            Minify
+          </label>
+          <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
           <div className="relative group">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-brand-500" />
             <input 
@@ -426,19 +416,29 @@ export default function JsonFormatter() {
         </div>
 
       {needsFix && (
-        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl flex items-center justify-between animate-in slide-in-from-top-2">
-          <div className="flex items-center gap-3">
-            <div className="bg-amber-100 dark:bg-amber-800 p-2 rounded-full">
-              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl space-y-3 animate-in slide-in-from-top-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="bg-amber-100 dark:bg-amber-800 p-2 rounded-full">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">A repair may be possible</p>
+                <p className="text-xs text-amber-700 dark:text-amber-400">Review the proposed changes before applying them.</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">Invalid JSON detected</p>
-              <p className="text-xs text-amber-700 dark:text-amber-400">It looks like a JS object or has syntax errors. I can fix it for you.</p>
-            </div>
+            <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white border-none" onClick={handleApplyFix}>
+              <CheckCircle className="w-4 h-4 mr-2" /> Apply Repair
+            </Button>
           </div>
-          <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white border-none" onClick={handleApplyFix}>
-            <CheckCircle className="w-4 h-4 mr-2" /> Fix and Format
-          </Button>
+          {workerResult.repairPreview && (
+            <details>
+              <summary className="cursor-pointer text-xs font-semibold text-amber-800 dark:text-amber-200">Preview repaired JSON</summary>
+              <pre className="mt-2 max-h-48 overflow-auto rounded-lg bg-white/70 dark:bg-black/20 p-3 text-xs font-mono whitespace-pre-wrap break-all">
+                {workerResult.repairPreview}
+              </pre>
+            </details>
+          )}
         </div>
       )}
 
@@ -449,11 +449,11 @@ export default function JsonFormatter() {
               <CornerDownRight className="w-4 h-4 text-brand-500" />
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-500">Input Editor</CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="h-8 text-xs hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20" onClick={() => { setInput(''); trackEvent('clear_clicked', { tool: 'json-formatter' }); }}>Clear</Button>
+            <Button size="sm" variant="ghost" className="h-8 text-xs hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20" onClick={() => { setWorkerError(''); setInput(''); trackEvent('clear_clicked', { tool: 'json-formatter' }); }}>Clear</Button>
           </CardHeader>
           <Textarea
             value={input}
-            onChange={e => setInput(e.target.value)}
+            onChange={e => { setWorkerError(''); setInput(e.target.value); }}
             placeholder='{paste_json: "here"}'
             className="flex-1 border-0 focus:ring-0 resize-none font-mono text-sm bg-transparent p-6 leading-relaxed"
             spellCheck="false"
@@ -463,9 +463,9 @@ export default function JsonFormatter() {
         <Card className="flex flex-col h-full rounded-2xl overflow-hidden border shadow-lg group">
           <CardHeader className="py-3 px-4 border-b flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
             <div className="flex items-center gap-2">
-              <div className={cn("w-2 h-2 rounded-full", isValid ? "bg-green-500" : "bg-red-500")} />
+              <div className={cn("w-2 h-2 rounded-full", isValid ? "bg-green-500" : workerError || hasInput && resultIsCurrent ? "bg-red-500" : "bg-gray-300")} />
               <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                {isValid ? `Formatted Output (${flatRows.length} nodes)` : "Validation Error"}
+                {!hasInput ? "Awaiting Input" : workerError ? "Processing Error" : !resultIsCurrent ? "Processing…" : isValid ? `Formatted Output (${flatRows.length} nodes)` : "Validation Error"}
               </CardTitle>
             </div>
             <div className="flex gap-2">
@@ -476,7 +476,7 @@ export default function JsonFormatter() {
             </div>
           </CardHeader>
           <CardContent className="flex-1 p-0 overflow-hidden bg-white dark:bg-[#0d1117] relative">
-            {!debouncedInput.trim() ? (
+            {!hasInput ? (
               <div className="absolute inset-0 flex items-center justify-center text-gray-400 italic bg-gray-50 dark:bg-gray-900/20">
                 <div className="flex flex-col items-center gap-3">
                   <div className="w-12 h-12 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-full flex items-center justify-center">
@@ -485,6 +485,15 @@ export default function JsonFormatter() {
                   <span>Awaiting input...</span>
                 </div>
               </div>
+            ) : workerError ? (
+              <div className="absolute inset-0 flex items-center justify-center text-red-500 flex-col gap-3 p-8">
+                <AlertTriangle className="w-8 h-8 opacity-50" />
+                <span className="text-xs text-center font-mono">{workerError}</span>
+              </div>
+            ) : !resultIsCurrent ? (
+              <div className="absolute inset-0 flex items-center justify-center text-gray-500 italic">
+                Processing JSON…
+              </div>
             ) : !isValid ? (
               <div className="absolute inset-0 flex items-center justify-center text-red-500 flex-col gap-3 p-8 bg-red-50/30 dark:bg-red-950/10">
                 <div className="bg-red-100 dark:bg-red-900/30 p-3 rounded-2xl">
@@ -492,7 +501,14 @@ export default function JsonFormatter() {
                 </div>
                 <span className="text-sm font-bold uppercase tracking-widest">Syntax Error</span>
                 <span className="text-xs opacity-75 text-center font-mono max-w-sm leading-relaxed bg-white dark:bg-gray-900 p-4 rounded-xl border border-red-100 dark:border-red-900/50 shadow-sm break-all">
-                  {(parsedJson as Error).message}
+                  <>
+                    {workerResult.line && workerResult.column && (
+                      <strong className="block mb-2">
+                        Line {workerResult.line}, column {workerResult.column}
+                      </strong>
+                    )}
+                    {workerResult.errorMessage || 'Invalid JSON'}
+                  </>
                 </span>
               </div>
             ) : (
