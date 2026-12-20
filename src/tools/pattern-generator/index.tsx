@@ -1,340 +1,409 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Download, Grid3x3, Palette, Shuffle, SlidersHorizontal } from 'lucide-react';
 import { SEOHelmet } from '@/components/SEOHelmet';
+import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { SliderRow, OptionButton, ColourField } from '@/components/tools/Studio';
+import { cn } from '@/lib/utils';
 
-type PatternType = 'grid' | 'hexagons' | 'triangles' | 'circles' | 'chevron' | 'diamonds' | 'waves' | 'dots';
-type ColorScheme = 'violet' | 'ocean' | 'sunset' | 'forest' | 'mono' | 'candy' | 'fire' | 'custom';
+/*
+ * Seamless geometric patterns, in the Canva-style editor:
+ *   panels Pattern / Colours / Adjust on the left, the picture in the middle,
+ *   picture size and Shuffle in the top bar, SVG and Download (PNG) on the right.
+ * Every pattern is built once as SVG path data, which the canvas draws (Path2D) and the SVG export writes,
+ * so the PNG and the SVG always match and the SVG is a real vector file.
+ */
 
-const COLOR_SCHEMES: Record<Exclude<ColorScheme, 'custom'>, [string, string]> = {
-  violet:  ['#7c3aed','#ddd6fe'],
-  ocean:   ['#0ea5e9','#e0f2fe'],
-  sunset:  ['#f97316','#fef3c7'],
-  forest:  ['#16a34a','#dcfce7'],
-  mono:    ['#111827','#f9fafb'],
-  candy:   ['#ec4899','#fce7f3'],
-  fire:    ['#dc2626','#fef9c3'],
+type PatternType =
+  | 'hexagons' | 'grid' | 'dots' | 'circles' | 'triangles' | 'diamonds' | 'chevron'
+  | 'waves' | 'checker' | 'stripes' | 'crosses' | 'scales' | 'bricks' | 'rings';
+type Frame = 'square' | 'wide' | 'story' | 'banner';
+
+type Options = {
+  type: PatternType;
+  fg: string;
+  bg: string;
+  size: number; // cell size on a 600 px picture
+  weight: number; // line weight, % of the cell
+  rotation: number;
+  opacity: number;
 };
 
+const PATTERNS: { id: PatternType; label: string }[] = [
+  { id: 'hexagons', label: 'Hexagons' },
+  { id: 'grid', label: 'Grid' },
+  { id: 'dots', label: 'Dots' },
+  { id: 'circles', label: 'Circles' },
+  { id: 'rings', label: 'Rings' },
+  { id: 'triangles', label: 'Triangles' },
+  { id: 'diamonds', label: 'Diamonds' },
+  { id: 'checker', label: 'Checks' },
+  { id: 'stripes', label: 'Stripes' },
+  { id: 'chevron', label: 'Zigzag' },
+  { id: 'waves', label: 'Waves' },
+  { id: 'scales', label: 'Scales' },
+  { id: 'bricks', label: 'Bricks' },
+  { id: 'crosses', label: 'Plus' },
+];
 
-function drawPattern(
-  canvas: HTMLCanvasElement,
-  type: PatternType,
-  color1: string,
-  color2: string,
-  size: number,
-  rotation: number,
-  opacity: number,
-) {
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = color2;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+const SCHEMES: { label: string; fg: string; bg: string }[] = [
+  { label: 'Lilac', fg: '#5b2be0', bg: '#f0ebff' },
+  { label: 'Lime', fg: '#2f5d12', bg: '#d4fbb6' },
+  { label: 'Sky', fg: '#0b5cad', bg: '#dceeff' },
+  { label: 'Blush', fg: '#c0266d', bg: '#ffe1ee' },
+  { label: 'Sun', fg: '#b45309', bg: '#fff3c4' },
+  { label: 'Ink', fg: '#ffffff', bg: '#17161c' },
+  { label: 'Neon', fg: '#d4fbb6', bg: '#17161c' },
+  { label: 'Night', fg: '#8b6cf6', bg: '#14112b' },
+  { label: 'Ember', fg: '#ff5a36', bg: '#1e0f0a' },
+  { label: 'Paper', fg: '#17161c', bg: '#faf9ff' },
+  { label: 'Mint', fg: '#0f766e', bg: '#e3fbf3' },
+  { label: 'Sand', fg: '#7c5a3a', bg: '#f5ece0' },
+];
 
-  ctx.globalAlpha = opacity / 100;
-  ctx.fillStyle = color1;
-  ctx.strokeStyle = color1;
+const FRAMES: { id: Frame; label: string; w: number; h: number }[] = [
+  { id: 'square', label: 'Square', w: 1200, h: 1200 },
+  { id: 'wide', label: 'Wide', w: 1920, h: 1080 },
+  { id: 'story', label: 'Story', w: 1080, h: 1920 },
+  { id: 'banner', label: 'Banner', w: 1500, h: 500 },
+];
 
-  const w = canvas.width, h = canvas.height;
-  const s = size;
+const DEFAULTS: Options = { type: 'hexagons', fg: '#5b2be0', bg: '#f0ebff', size: 40, weight: 8, rotation: 0, opacity: 100 };
 
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate((rotation * Math.PI) / 180);
-  ctx.translate(-w, -h);
+/* ---------- geometry ---------- */
+
+const n = (v: number) => Math.round(v * 10) / 10;
+const circle = (x: number, y: number, r: number) => `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(r * 2)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-r * 2)} 0`;
+const poly = (pts: number[][]) => 'M' + pts.map((p) => `${n(p[0])} ${n(p[1])}`).join('L') + 'Z';
+
+/**
+ * Path data for a pattern centred on 0,0, covering a circle of radius `reach`.
+ * `fill` says whether the path is filled (shapes) or stroked (lines).
+ */
+const geometry = (type: PatternType, s: number, reach: number): { d: string; fill: boolean } => {
+  const out: string[] = [];
+  const steps = (step: number, offset = 0) => {
+    const list: number[] = [];
+    const k = Math.ceil(reach / step) + 1;
+    for (let i = -k; i <= k; i++) list.push(i * step + offset);
+    return list;
+  };
+  const rows = (step: number) => steps(step).map((y, i) => [y, i] as const);
 
   switch (type) {
     case 'grid':
-      ctx.lineWidth = Math.max(1, s * 0.1);
-      for (let x = -w; x < w * 2; x += s) {
-        ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x, h * 2); ctx.stroke();
-      }
-      for (let y = -h; y < h * 2; y += s) {
-        ctx.beginPath(); ctx.moveTo(-w, y); ctx.lineTo(w * 2, y); ctx.stroke();
-      }
-      break;
-
+      for (const x of steps(s)) out.push(`M${n(x)} ${n(-reach)}V${n(reach)}`);
+      for (const y of steps(s)) out.push(`M${n(-reach)} ${n(y)}H${n(reach)}`);
+      return { d: out.join(''), fill: false };
     case 'dots':
-      for (let x = -w; x < w * 2; x += s) {
-        for (let y = -h; y < h * 2; y += s) {
-          ctx.beginPath();
-          ctx.arc(x, y, s * 0.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      break;
-
+      for (const x of steps(s)) for (const y of steps(s)) out.push(circle(x, y, s * 0.2));
+      return { d: out.join(''), fill: true };
     case 'circles':
-      ctx.lineWidth = Math.max(1, s * 0.08);
-      for (let x = -w; x < w * 2; x += s) {
-        for (let y = -h; y < h * 2; y += s) {
-          ctx.beginPath();
-          ctx.arc(x, y, s * 0.45, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-      break;
-
+      for (const x of steps(s)) for (const y of steps(s)) out.push(circle(x, y, s * 0.42));
+      return { d: out.join(''), fill: false };
+    case 'rings':
+      for (const [y, i] of rows(s * 0.866)) for (const x of steps(s, i % 2 ? s / 2 : 0)) out.push(circle(x, y, s * 0.5));
+      return { d: out.join(''), fill: false };
     case 'hexagons': {
-      const hexH = s * Math.sqrt(3);
-      ctx.lineWidth = Math.max(1, s * 0.06);
-      for (let row = -2; row < h * 2 / hexH + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const xOff = (row % 2) * (s * 0.75);
-          const cx = col * s * 1.5 + xOff;
-          const cy = row * hexH;
-          ctx.beginPath();
-          for (let i = 0; i < 6; i++) {
-            const angle = (Math.PI / 3) * i;
-            const hx = cx + s * 0.5 * Math.cos(angle);
-            const hy = cy + s * 0.5 * Math.sin(angle);
-            if(i === 0) {
-              ctx.moveTo(hx, hy);
-            } else {
-              ctx.lineTo(hx, hy);
-            }
-          }
-          ctx.closePath();
-          ctx.stroke();
+      const r = s * 0.55;
+      const colStep = r * 1.5;
+      const rowStep = r * Math.sqrt(3);
+      steps(colStep).forEach((x, i) => {
+        for (const y of steps(rowStep, i % 2 ? rowStep / 2 : 0)) {
+          const pts: number[][] = [];
+          for (let k = 0; k < 6; k++) pts.push([x + r * Math.cos((Math.PI / 3) * k), y + r * Math.sin((Math.PI / 3) * k)]);
+          out.push(poly(pts));
         }
-      }
-      break;
+      });
+      return { d: out.join(''), fill: false };
     }
-
     case 'triangles': {
-      const th = s * Math.sqrt(3) / 2;
-      for (let row = -2; row < h * 2 / th + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const x0 = col * s + (row % 2 === 0 ? 0 : s / 2);
-          const y0 = row * th;
-          const flip = (col + row) % 2 === 0;
-          ctx.beginPath();
-          if (flip) {
-            ctx.moveTo(x0, y0); ctx.lineTo(x0 + s, y0); ctx.lineTo(x0 + s/2, y0 + th);
-          } else {
-            ctx.moveTo(x0 + s/2, y0); ctx.lineTo(x0, y0 + th); ctx.lineTo(x0 + s, y0 + th);
-          }
-          ctx.closePath();
-          ctx.fill();
+      const th = (s * Math.sqrt(3)) / 2;
+      for (const [y, i] of rows(th)) {
+        for (const x of steps(s, i % 2 ? s / 2 : 0)) {
+          const k = 0.82;
+          out.push(poly([[x, y - (th * k) / 2], [x + (s * k) / 2, y + (th * k) / 2], [x - (s * k) / 2, y + (th * k) / 2]]));
         }
       }
-      break;
+      return { d: out.join(''), fill: true };
     }
-
-    case 'chevron':
-      ctx.lineWidth = Math.max(1, s * 0.1);
-      for (let row = -2; row < h * 2 / s + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const x0 = col * s, y0 = row * s;
-          ctx.beginPath();
-          ctx.moveTo(x0, y0 + s/2);
-          ctx.lineTo(x0 + s/2, y0);
-          ctx.lineTo(x0 + s, y0 + s/2);
-          ctx.stroke();
-        }
-      }
-      break;
-
     case 'diamonds':
-      for (let row = -2; row < h * 2 / s + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const xOff = (row % 2) * (s / 2);
-          const cx = col * s + xOff, cy = row * s;
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - s * 0.4);
-          ctx.lineTo(cx + s * 0.4, cy);
-          ctx.lineTo(cx, cy + s * 0.4);
-          ctx.lineTo(cx - s * 0.4, cy);
-          ctx.closePath();
-          ctx.fill();
-        }
+      for (const [y, i] of rows(s / 2)) for (const x of steps(s, i % 2 ? s / 2 : 0)) out.push(poly([[x, y - s * 0.36], [x + s * 0.36, y], [x, y + s * 0.36], [x - s * 0.36, y]]));
+      return { d: out.join(''), fill: true };
+    case 'checker':
+      for (const [y, i] of rows(s / 2)) {
+        for (const x of steps(s, i % 2 ? s / 2 : 0)) out.push(`M${n(x)} ${n(y)}h${n(s / 2)}v${n(s / 2)}h${n(-s / 2)}Z`);
       }
-      break;
-
+      return { d: out.join(''), fill: true };
+    case 'stripes':
+      for (const x of steps(s)) out.push(`M${n(x)} ${n(-reach)}h${n(s / 2)}V${n(reach)}h${n(-s / 2)}Z`);
+      return { d: out.join(''), fill: true };
+    case 'chevron':
+      for (const y of steps(s / 2)) {
+        const xs = steps(s / 2);
+        out.push('M' + xs.map((x, i) => `${n(x)} ${n(y + (i % 2 ? -s / 4 : s / 4))}`).join('L'));
+      }
+      return { d: out.join(''), fill: false };
     case 'waves':
-      ctx.lineWidth = Math.max(1, s * 0.08);
-      for (let row = -2; row < h * 2 / (s/2) + 2; row++) {
-        ctx.beginPath();
-        const y0 = row * (s / 2);
-        for (let x = -w; x < w * 2; x += 1) {
-          const y = y0 + (s * 0.3) * Math.sin((x / s) * Math.PI * 2);
-          if(x === -w) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
-        }
-        ctx.stroke();
+      for (const y of steps(s * 0.5)) {
+        const xs = steps(s / 2);
+        let d = `M${n(xs[0])} ${n(y)}Q${n(xs[0] + s / 4)} ${n(y - s * 0.4)} ${n(xs[0] + s / 2)} ${n(y)}`;
+        for (let i = 2; i < xs.length; i++) d += `T${n(xs[i])} ${n(y)}`;
+        out.push(d);
       }
-      break;
+      return { d: out.join(''), fill: false };
+    case 'scales': {
+      const r = s / 2;
+      for (const [y, i] of rows(r)) for (const x of steps(s, i % 2 ? r : 0)) out.push(`M${n(x - r)} ${n(y)}A${n(r)} ${n(r)} 0 0 0 ${n(x + r)} ${n(y)}`);
+      return { d: out.join(''), fill: false };
+    }
+    case 'bricks':
+      for (const [y, i] of rows(s / 2)) {
+        out.push(`M${n(-reach)} ${n(y)}H${n(reach)}`);
+        for (const x of steps(s, i % 2 ? s / 2 : 0)) out.push(`M${n(x)} ${n(y)}v${n(s / 2)}`);
+      }
+      return { d: out.join(''), fill: false };
+    case 'crosses':
+      for (const [y, i] of rows(s / 2)) {
+        for (const x of steps(s, i % 2 ? s / 2 : 0)) out.push(`M${n(x - s * 0.18)} ${n(y)}h${n(s * 0.36)}M${n(x)} ${n(y - s * 0.18)}v${n(s * 0.36)}`);
+      }
+      return { d: out.join(''), fill: false };
   }
+};
 
+/** Everything needed to draw the pattern at w×h. */
+const build = (o: Options, w: number, h: number) => {
+  const s = o.size * (Math.min(w, h) / 600);
+  const reach = Math.hypot(w, h) / 2 + s * 2;
+  const g = geometry(o.type, s, reach);
+  return { ...g, s, lineWidth: Math.max(1, (s * o.weight) / 100) };
+};
+
+const draw = (canvas: HTMLCanvasElement, o: Options, w: number, h: number) => {
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const g = build(o, w, h);
+  ctx.fillStyle = o.bg;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate((o.rotation * Math.PI) / 180);
+  ctx.globalAlpha = o.opacity / 100;
+  const path = new Path2D(g.d);
+  if (g.fill) {
+    ctx.fillStyle = o.fg;
+    ctx.fill(path);
+  } else {
+    ctx.strokeStyle = o.fg;
+    ctx.lineWidth = g.lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(path);
+  }
   ctx.restore();
-  ctx.globalAlpha = 1;
-}
+};
+
+const toSvg = (o: Options, w: number, h: number) => {
+  const g = build(o, w, h);
+  const paint = g.fill
+    ? `fill="${o.fg}"`
+    : `fill="none" stroke="${o.fg}" stroke-width="${n(g.lineWidth)}" stroke-linecap="round" stroke-linejoin="round"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<rect width="100%" height="100%" fill="${o.bg}"/>
+<g transform="translate(${w / 2} ${h / 2}) rotate(${o.rotation})" opacity="${o.opacity / 100}"><path ${paint} d="${g.d}"/></g>
+</svg>`;
+};
+
+/** A small live sample of a pattern for its tile. */
+const Sample = ({ o, size = 72 }: { o: Options; size?: number }) => {
+  const s = 18;
+  const g = geometry(o.type, s, size);
+  const lw = Math.max(1, (s * o.weight) / 100);
+  return (
+    <svg viewBox={`${-size / 2} ${-size / 2} ${size} ${size}`} className="w-full h-full" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+      <rect x={-size} y={-size} width={size * 2} height={size * 2} fill={o.bg} />
+      <path d={g.d} fill={g.fill ? o.fg : 'none'} stroke={g.fill ? 'none' : o.fg} strokeWidth={lw} strokeLinecap="round" strokeLinejoin="round" opacity={o.opacity / 100} />
+    </svg>
+  );
+};
+
+const download = (href: string, name: string) => {
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  a.click();
+};
+
+const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+/* ---------- page ---------- */
 
 export default function PatternGenerator() {
-  const [type, setType] = useState<PatternType>('hexagons');
-  const [scheme, setScheme] = useState<ColorScheme>('violet');
-  const [size, setSize] = useState(40);
-  const [rotation, setRotation] = useState(0);
-  const [opacity, setOpacity] = useState(80);
-  const [customColor1, setCustomColor1] = useState('#6366f1');
-  const [customColor2, setCustomColor2] = useState('#f8fafc');
+  const [o, setO] = useState<Options>(DEFAULTS);
+  const set = <K extends keyof Options>(key: K, value: Options[K]) => setO((prev) => ({ ...prev, [key]: value }));
+  const [frameId, setFrameId] = useState<Frame>('square');
+  const frame = FRAMES.find((f) => f.id === frameId) ?? FRAMES[0];
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const CANVAS_SIZE = 600;
+  useEffect(() => {
+    if (canvasRef.current) draw(canvasRef.current, o, frame.w, frame.h);
+  }, [o, frame]);
 
-  const color1 = scheme === 'custom' ? customColor1 : COLOR_SCHEMES[scheme][0];
-  const color2 = scheme === 'custom' ? customColor2 : COLOR_SCHEMES[scheme][1];
+  const scheme = SCHEMES.find((c) => c.fg === o.fg && c.bg === o.bg)?.label;
+  const name = `${o.type}-pattern-${frame.w}x${frame.h}`;
+  const stroked = useMemo(() => !geometry(o.type, 10, 10).fill, [o.type]);
 
-  const render = useCallback(() => {
+  const savePng = () => {
     const c = canvasRef.current;
-    if (!c) return;
-    drawPattern(c, type, color1, color2, size, rotation, opacity);
-  }, [type, color1, color2, size, rotation, opacity]);
-
-  useEffect(() => { render(); }, [render]);
-
-  const randomize = () => {
-    const types: PatternType[] = ['grid','hexagons','triangles','circles','chevron','diamonds','waves','dots'];
-    const schemes: ColorScheme[] = ['violet','ocean','sunset','forest','mono','candy','fire'];
-    setType(types[Math.floor(Math.random() * types.length)]);
-    setScheme(schemes[Math.floor(Math.random() * schemes.length)]);
-    setSize(Math.floor(Math.random() * 60) + 20);
-    setRotation(Math.floor(Math.random() * 45));
-    setOpacity(Math.floor(Math.random() * 40) + 60);
+    if (c) download(c.toDataURL('image/png'), `${name}.png`);
+  };
+  const saveSvg = () => {
+    const url = URL.createObjectURL(new Blob([toSvg(o, frame.w, frame.h)], { type: 'image/svg+xml' }));
+    download(url, `${name}.svg`);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const shuffle = () => {
+    const c = pick(SCHEMES);
+    setO((prev) => ({
+      ...prev,
+      type: pick(PATTERNS).id,
+      fg: c.fg,
+      bg: c.bg,
+      size: 20 + Math.floor(Math.random() * 60),
+      rotation: pick([0, 0, 15, 30, 45]),
+    }));
   };
 
-  const download = (format: 'png' | 'svg') => {
-    const c = canvasRef.current!;
-    if (format === 'png') {
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = 'pattern.png';
-      a.click();
-    } else {
-      // Wrap canvas in SVG image
-      const dataUrl = c.toDataURL('image/png');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"><image href="${dataUrl}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"/></svg>`;
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'pattern.svg';
-      a.click();
-    }
-  };
+  /* ---------- panels ---------- */
 
-  const PATTERN_TYPES: { id: PatternType; label: string; icon: string }[] = [
-    { id: 'hexagons',  label: 'Hexagons',  icon: '⬡' },
-    { id: 'grid',      label: 'Grid',      icon: '▦' },
-    { id: 'dots',      label: 'Dots',      icon: '⠿' },
-    { id: 'circles',   label: 'Circles',   icon: '◯' },
-    { id: 'triangles', label: 'Triangles', icon: '△' },
-    { id: 'diamonds',  label: 'Diamonds',  icon: '◇' },
-    { id: 'chevron',   label: 'Chevron',   icon: '∧' },
-    { id: 'waves',     label: 'Waves',     icon: '∿' },
-  ];
+  const patternPanel = (
+    <PanelSection hint={`${PATTERNS.length} patterns that repeat without seams.`}>
+      <div className="grid grid-cols-3 gap-2">
+        {PATTERNS.map((p) => {
+          const on = o.type === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => set('type', p.id)}
+              aria-pressed={on}
+              className={cn(
+                'rounded-xl overflow-hidden border-[1.5px] text-left transition-colors',
+                on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
+              )}
+            >
+              <span className="block h-16">
+                <Sample o={{ ...o, type: p.id, rotation: 0 }} />
+              </span>
+              <span className={cn('block px-2 py-1.5 text-[13px] font-medium truncate', on ? 'text-ft-purple dark:text-ft-violet' : 'text-gray-700 dark:text-gray-300')}>
+                {p.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </PanelSection>
+  );
 
-  return (
-    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <SEOHelmet
-        title="Pattern Generator — Geometric SVG Pattern Maker"
-        description="Create beautiful geometric patterns — hexagons, grids, waves, diamonds and more. Export as PNG or SVG. Free and browser-based."
-      />
-
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Canvas Preview */}
-        <div className="lg:col-span-2">
-          <Card className="p-4 dark:bg-gray-800/50 overflow-hidden">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_SIZE}
-              height={CANVAS_SIZE}
-              className="w-full rounded-xl object-contain"
-              style={{ aspectRatio: '1/1' }}
-            />
-          </Card>
+  const coloursPanel = (
+    <>
+      <PanelSection title="Colour sets" hint="Pick one, or set your own below.">
+        <div className="grid grid-cols-4 gap-2">
+          {SCHEMES.map((c) => {
+            const on = scheme === c.label;
+            return (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => setO((prev) => ({ ...prev, fg: c.fg, bg: c.bg }))}
+                aria-pressed={on}
+                aria-label={c.label}
+                title={c.label}
+                className={cn(
+                  'h-14 rounded-xl border-[1.5px] grid place-items-center transition-colors',
+                  on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
+                )}
+                style={{ background: c.bg }}
+              >
+                <span className="w-5 h-5 rounded-full" style={{ background: c.fg }} />
+              </button>
+            );
+          })}
         </div>
+      </PanelSection>
+      <PanelSection title="Your colours">
+        <div className="grid gap-3">
+          <ColourField id="pg-fg" label="Pattern" value={o.fg} onChange={(v) => set('fg', v)} />
+          <ColourField id="pg-bg" label="Background" value={o.bg} onChange={(v) => set('bg', v)} />
+        </div>
+      </PanelSection>
+    </>
+  );
 
-        {/* Controls */}
-        <div className="space-y-4">
-          <Card className="p-5 dark:bg-gray-800/50">
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Pattern Type</h3>
-            <div className="grid grid-cols-2 gap-1.5">
-              {PATTERN_TYPES.map(p => (
-                <button key={p.id} onClick={() => setType(p.id)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all ${type === p.id ? 'bg-orange-500 text-white shadow-lg shadow-orange-400/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-orange-900/20'}`}>
-                  <span className="text-base">{p.icon}</span> {p.label}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-5 dark:bg-gray-800/50">
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Style</h3>
-            <div className="space-y-4">
-              {/* Color Scheme */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-2 block uppercase tracking-wide">Color Scheme</label>
-                <div className="grid grid-cols-4 gap-1">
-                  {(Object.keys(COLOR_SCHEMES) as Exclude<ColorScheme,'custom'>[]).map(s => (
-                    <button key={s} onClick={() => setScheme(s)}
-                      className={`h-7 rounded-lg transition-all border-2 ${scheme === s ? 'border-gray-900 dark:border-white scale-110' : 'border-transparent'}`}
-                      title={s}
-                      style={{ background: `linear-gradient(135deg, ${COLOR_SCHEMES[s][0]}, ${COLOR_SCHEMES[s][1]})` }} />
-                  ))}
-                </div>
-                {/* Custom colors */}
-                <div className="flex gap-2 mt-2">
-                  <label className="flex items-center gap-1 flex-1 text-xs text-gray-500">
-                    <input type="color" value={customColor1} onChange={e => { setCustomColor1(e.target.value); setScheme('custom'); }} className="w-7 h-7 rounded cursor-pointer border-0 p-0" />
-                    Foreground
-                  </label>
-                  <label className="flex items-center gap-1 flex-1 text-xs text-gray-500">
-                    <input type="color" value={customColor2} onChange={e => { setCustomColor2(e.target.value); setScheme('custom'); }} className="w-7 h-7 rounded cursor-pointer border-0 p-0" />
-                    Background
-                  </label>
-                </div>
-              </div>
-
-              {/* Size */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Size: {size}px</label>
-                <input type="range" min="10" max="120" value={size} onChange={e => setSize(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-
-              {/* Rotation */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Rotation: {rotation}°</label>
-                <input type="range" min="0" max="90" value={rotation} onChange={e => setRotation(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-
-              {/* Opacity */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Opacity: {opacity}%</label>
-                <input type="range" min="10" max="100" value={opacity} onChange={e => setOpacity(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-            </div>
-          </Card>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={randomize} className="gap-2">
-              <RefreshCw className="w-4 h-4" /> Shuffle
-            </Button>
-            <Button onClick={() => download('png')} className="gap-2 bg-orange-500 hover:bg-orange-600 text-white">
-              <Download className="w-4 h-4" /> PNG
-            </Button>
-          </div>
-          <Button variant="secondary" onClick={() => download('svg')} className="w-full gap-2">
-            <Download className="w-4 h-4" /> Export SVG
-          </Button>
+  const adjustPanel = (
+    <div className="divide-y divide-gray-100 dark:divide-white/10 -mt-4">
+      <SliderRow id="pg-size" title="Pattern size" value={o.size} display={`${o.size}`} min={10} max={120} onChange={(v) => set('size', v)} minLabel="Small" maxLabel="Large" />
+      {stroked && (
+        <SliderRow id="pg-weight" title="Line weight" value={o.weight} display={`${o.weight}%`} min={2} max={25} onChange={(v) => set('weight', v)} minLabel="Thin" maxLabel="Bold" />
+      )}
+      <div className="pb-5">
+        <SliderRow id="pg-rotation" title="Rotation" value={o.rotation} display={`${o.rotation}°`} min={0} max={90} onChange={(v) => set('rotation', v)} />
+        <div className="-mt-1 grid grid-cols-4 gap-1.5">
+          {[0, 15, 30, 45].map((r) => (
+            <OptionButton key={r} selected={o.rotation === r} onClick={() => set('rotation', r)} className="px-0 text-sm tabular-nums">
+              {r}°
+            </OptionButton>
+          ))}
         </div>
       </div>
+      <SliderRow id="pg-opacity" title="Pattern strength" value={o.opacity} display={`${o.opacity}%`} min={10} max={100} onChange={(v) => set('opacity', v)} minLabel="Soft" maxLabel="Strong" />
+    </div>
+  );
+
+  return (
+    <div className="w-full">
+      <SEOHelmet
+        title="Pattern Generator — Geometric SVG Pattern Maker"
+        description="Create seamless geometric patterns: hexagons, grids, waves, scales, bricks and more. Pick colours, size and rotation, then download a PNG or a real vector SVG. Free and browser-based."
+      />
+      <Editor
+        tabs={[
+          { id: 'pattern', label: 'Pattern', icon: Grid3x3, content: patternPanel },
+          { id: 'colours', label: 'Colours', icon: Palette, content: coloursPanel },
+          { id: 'adjust', label: 'Adjust', icon: SlidersHorizontal, content: adjustPanel },
+        ]}
+        aspect={frame.w / frame.h}
+        toolbar={
+          <>
+            <ToolbarSegment
+              label="Picture size"
+              value={frameId}
+              onChange={setFrameId}
+              options={FRAMES.map((f) => ({ value: f.id, label: f.label, title: `${f.w}×${f.h} px` }))}
+            />
+            <button type="button" onClick={shuffle} className={toolbarSecondary} title="Try a random pattern">
+              <Shuffle className="w-4 h-4" />
+              <span className="hidden sm:inline">Shuffle</span>
+            </button>
+          </>
+        }
+        actions={
+          <>
+            <button type="button" onClick={saveSvg} className={toolbarSecondary}>
+              SVG
+            </button>
+            <button type="button" onClick={savePng} className={toolbarPrimary}>
+              <Download className="w-4 h-4" />
+              Download
+            </button>
+          </>
+        }
+        canvas={<canvas ref={canvasRef} role="img" aria-label={`${o.type} pattern`} className="absolute inset-0 w-full h-full" />}
+        footer={`PNG ${frame.w}×${frame.h} px · SVG stays sharp at any size · Made in your browser, nothing is uploaded`}
+      />
     </div>
   );
 }

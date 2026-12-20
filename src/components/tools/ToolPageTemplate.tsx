@@ -128,7 +128,7 @@ export function ToolPageTemplate({ toolPath, children }: ToolPageTemplateProps) 
       </header>
 
       {/* workspace: every tool sits on the same soft floor, so all 40 read as one set */}
-      <div id="tool" className="scroll-mt-24 mt-8 md:mt-10 rounded-[24px] bg-ft-mist dark:bg-white/[0.03] p-3 md:p-6">{children}</div>
+      <div id="tool" className="scroll-mt-24 mt-8 md:mt-10 rounded-[24px] bg-ft-mist dark:bg-white/[0.03] p-3 md:p-6 has-[[data-editor]]:bg-transparent has-[[data-editor]]:p-0 has-[[data-editor]]:rounded-none">{children}</div>
 
       {/* how to use: three illustrated steps */}
       {HOW_TO_USE[tool.id] && <HowToUse steps={HOW_TO_USE[tool.id]} />}

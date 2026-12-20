@@ -1,242 +1,300 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Check, Code2, Download, Eye, ImageUp, LayoutTemplate, Palette, ScanLine, Trash2 } from 'lucide-react';
 import { useFilePaste } from '@/hooks/useFilePaste';
-import { Upload, Download, ScanLine, Trash2, Sliders } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
 import { SEOHelmet } from '@/components/SEOHelmet';
+import { Editor, PanelSection, StageDropZone, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { Switch, SliderRow, OptionButton, rowTitle } from '@/components/tools/Studio';
+import { cn } from '@/lib/utils';
+import { trace, type TraceOptions, type TraceResult } from './trace';
 
-type ColorMode = '1' | '2' | '4' | '8' | '16';
-type SmoothMode = 'none' | 'low' | 'high';
+/*
+ * Image → SVG, in the Canva-style editor:
+ *   panels Styles / Colours / Detail on the left, the traced vector in the middle (hold Compare for the photo),
+ *   Compare, Replace and Remove in the top bar, Copy code and Download SVG on the right.
+ * Tracing runs in the browser (./trace.ts); nothing is uploaded.
+ */
 
-function imageToSvg(
-  canvas: HTMLCanvasElement,
-  colors: number,
-  threshold: number,
-  smooth: SmoothMode,
-): string {
-  const ctx = canvas.getContext('2d')!;
-  const { width, height } = canvas;
-  const data = ctx.getImageData(0, 0, width, height);
-  const px = data.data;
+const STYLES: { label: string; hint: string; options: Partial<TraceOptions> }[] = [
+  { label: 'Logo', hint: 'Few flat colours, clean edges', options: { mode: 'colour', colors: 4, detail: 500, blur: 1, specks: 12, simplify: 1.2, smooth: true } },
+  { label: 'Illustration', hint: 'More colours, soft shapes', options: { mode: 'colour', colors: 8, detail: 400, blur: 1, specks: 8, simplify: 1, smooth: true } },
+  { label: 'Photo', hint: 'Lots of colour and detail', options: { mode: 'colour', colors: 16, detail: 300, blur: 0, specks: 2, simplify: 0.6, smooth: false } },
+  { label: 'Sketch', hint: 'Black lines on white', options: { mode: 'bw', threshold: 128, invert: false, detail: 600, blur: 1, specks: 6, simplify: 0.8, smooth: true } },
+];
+const DEFAULTS: TraceOptions = { mode: 'colour', colors: 8, threshold: 128, invert: false, detail: 400, blur: 1, specks: 8, simplify: 1, smooth: true };
+const COLOR_COUNTS = [2, 3, 4, 6, 8, 12, 16, 24];
 
-  // Build a simplified contour-based SVG using color quantization
-  const palette: string[] = [];
-  const blocks: string[] = [];
+const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
-  const blockW = smooth === 'none' ? 1 : smooth === 'low' ? 2 : 4;
-
-  for (let y = 0; y < height; y += blockW) {
-    for (let x = 0; x < width; x += blockW) {
-      const i = (y * width + x) * 4;
-      const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
-      if (a < threshold) continue;
-
-      // Quantize color
-      const step = Math.floor(256 / colors);
-      const qr = Math.round(r / step) * step;
-      const qg = Math.round(g / step) * step;
-      const qb = Math.round(b / step) * step;
-      const hex = `#${qr.toString(16).padStart(2, '0')}${qg.toString(16).padStart(2, '0')}${qb.toString(16).padStart(2, '0')}`;
-      if (!palette.includes(hex)) palette.push(hex);
-
-      blocks.push(`<rect x="${x}" y="${y}" width="${blockW}" height="${blockW}" fill="${hex}"/>`);
-    }
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <title>Traced Image</title>
-  ${blocks.join('\n  ')}
-</svg>`;
-}
+/* ---------- page ---------- */
 
 export default function SvgTracer() {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [svgOutput, setSvgOutput] = useState<string | null>(null);
-  const [svgDataUrl, setSvgDataUrl] = useState<string | null>(null);
-  const [colors, setColors] = useState<ColorMode>('4');
-  const [threshold, setThreshold] = useState(128);
-  const [smooth, setSmooth] = useState<SmoothMode>('low');
-  const [isProcessing, setIsProcessing] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [o, setO] = useState<TraceOptions>(DEFAULTS);
+  const set = <K extends keyof TraceOptions>(key: K, value: TraceOptions[K]) => setO((prev) => ({ ...prev, [key]: value }));
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
+  const [name, setName] = useState('traced');
+  const [result, setResult] = useState<TraceResult | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const replaceRef = useRef<HTMLInputElement>(null);
 
-  const handleFile = useCallback((file: File) => {
+  const open = useCallback((file: File) => {
+    if (!file.type.startsWith('image/')) return;
     const url = URL.createObjectURL(file);
-    setImageUrl(url);
-    setSvgOutput(null);
-    setSvgDataUrl(null);
+    const im = new Image();
+    im.onload = () => {
+      setImg(im);
+      setSrc((old) => {
+        if (old) URL.revokeObjectURL(old);
+        return url;
+      });
+      setName(file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'traced');
+    };
+    im.src = url;
   }, []);
+  useFilePaste((files) => files[0] && open(files[0]));
 
-  // Revoke the previous blob URL whenever it's replaced or the component unmounts.
-  useEffect(() => {
-    return () => {
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
-    };
-  }, [imageUrl]);
-
-  useEffect(() => {
-    return () => {
-      if (svgDataUrl) URL.revokeObjectURL(svgDataUrl);
-    };
-  }, [svgDataUrl]);
-
-  useFilePaste((files) => {
-    const file = files[0];
-    if (file && file.type.startsWith('image/')) handleFile(file);
-  });
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('image/')) handleFile(file);
-  }, [handleFile]);
-
-  const trace = useCallback(() => {
-    if (!imageUrl || !canvasRef.current) return;
-    setIsProcessing(true);
-
-    const img = new Image();
-    img.onload = () => {
-      const canvas = canvasRef.current!;
-      // Scale down large images for performance
-      const MAX = 600;
-      const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-      canvas.width = Math.floor(img.width * scale);
-      canvas.height = Math.floor(img.height * scale);
-      const ctx = canvas.getContext('2d')!;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-      const svg = imageToSvg(canvas, parseInt(colors), threshold, smooth);
-      setSvgOutput(svg);
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      setSvgDataUrl(URL.createObjectURL(blob));
-      setIsProcessing(false);
-    };
-    img.src = imageUrl;
-  }, [imageUrl, colors, threshold, smooth]);
-
-  const download = () => {
-    if (!svgOutput) return;
-    const a = document.createElement('a');
-    a.href = svgDataUrl!;
-    a.download = 'traced.svg';
-    a.click();
+  const remove = () => {
+    if (src) URL.revokeObjectURL(src);
+    setImg(null);
+    setSrc(null);
+    setResult(null);
   };
 
+  // trace again shortly after the last change (tracing takes a moment on big settings)
+  useEffect(() => {
+    if (!img) return;
+    let live = true;
+    const t = setTimeout(() => {
+      setBusy(true);
+      // let the "Tracing…" badge paint before the work starts
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          if (!live) return;
+          setResult(trace(img, o));
+          setBusy(false);
+        }, 0),
+      );
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [img, o]);
+
+  // preview URL for the current SVG
+  useEffect(() => {
+    if (!result) return;
+    const url = URL.createObjectURL(new Blob([result.svg], { type: 'image/svg+xml' }));
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [result]);
+
+  const save = () => {
+    if (!preview) return;
+    const a = document.createElement('a');
+    a.href = preview;
+    a.download = `${name}.svg`;
+    a.click();
+  };
+  const copy = async () => {
+    if (!result) return;
+    try {
+      await navigator.clipboard.writeText(result.svg);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
+  const style = STYLES.find((s) => (Object.keys(s.options) as (keyof TraceOptions)[]).every((k) => s.options[k] === o[k]))?.label;
+  const aspect = img ? img.naturalWidth / img.naturalHeight : 4 / 3;
+  const size = result ? new Blob([result.svg]).size : 0;
+
+  /* ---------- panels ---------- */
+
+  const stylesPanel = (
+    <PanelSection hint="Pick what kind of image this is. You can fine-tune it after.">
+      <div className="grid gap-2">
+        {STYLES.map((s) => {
+          const on = style === s.label;
+          return (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => setO((prev) => ({ ...prev, ...s.options }))}
+              aria-pressed={on}
+              className={cn(
+                'rounded-xl border-[1.5px] px-4 py-3 text-left transition-colors',
+                on ? 'border-ft-purple ring-4 ring-ft-purple/15 bg-ft-lilac/40' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
+              )}
+            >
+              <span className={cn('block text-[15px] font-semibold', on ? 'text-ft-purple dark:text-ft-violet' : 'text-ft-ink dark:text-white')}>{s.label}</span>
+              <span className="block mt-0.5 text-sm text-gray-500 dark:text-gray-400">{s.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+    </PanelSection>
+  );
+
+  const coloursPanel = (
+    <>
+      <PanelSection title="Colour">
+        <div className="grid grid-cols-2 gap-2">
+          <OptionButton selected={o.mode === 'colour'} onClick={() => set('mode', 'colour')}>
+            Colour
+          </OptionButton>
+          <OptionButton selected={o.mode === 'bw'} onClick={() => set('mode', 'bw')}>
+            Black & white
+          </OptionButton>
+        </div>
+      </PanelSection>
+      {o.mode === 'colour' ? (
+        <PanelSection title="Number of colours" hint="Fewer colours give a cleaner, smaller file">
+          <div className="grid grid-cols-4 gap-2">
+            {COLOR_COUNTS.map((c) => (
+              <OptionButton key={c} selected={o.colors === c} onClick={() => set('colors', c)} className="px-0 tabular-nums">
+                {c}
+              </OptionButton>
+            ))}
+          </div>
+        </PanelSection>
+      ) : (
+        <>
+          <div className="border-b border-gray-100 dark:border-white/10">
+            <SliderRow id="st-threshold" title="Darkness cut-off" value={o.threshold} display={`${o.threshold}`} min={20} max={235} onChange={(v) => set('threshold', v)} minLabel="Less black" maxLabel="More black" />
+          </div>
+          <PanelSection>
+            <div className="flex items-center justify-between gap-4">
+              <span className={rowTitle}>Swap black and white</span>
+              <Switch checked={o.invert} onChange={() => set('invert', !o.invert)} label="Swap black and white" />
+            </div>
+          </PanelSection>
+        </>
+      )}
+      {result && result.palette.length > 0 && (
+        <PanelSection title="Colours found">
+          <div className="flex flex-wrap gap-1.5">
+            {result.palette.map((c) => (
+              <span key={c} title={c} className="w-8 h-8 rounded-lg ring-1 ring-black/10" style={{ background: c }} />
+            ))}
+          </div>
+        </PanelSection>
+      )}
+    </>
+  );
+
+  const detailPanel = (
+    <>
+      <div className="divide-y divide-gray-100 dark:divide-white/10 -mt-4">
+        <SliderRow id="st-detail" title="Detail" value={o.detail} display={`${o.detail} px`} min={100} max={900} onChange={(v) => set('detail', Math.round(v / 50) * 50)} minLabel="Simple" maxLabel="Detailed" />
+        <SliderRow id="st-simplify" title="Simplify outlines" value={Math.round(o.simplify * 10)} display={o.simplify.toFixed(1)} min={0} max={40} onChange={(v) => set('simplify', v / 10)} minLabel="Exact" maxLabel="Simple" />
+        <SliderRow id="st-specks" title="Remove specks" value={o.specks} display={`${o.specks}`} min={0} max={80} onChange={(v) => set('specks', v)} minLabel="Keep all" maxLabel="Clean" />
+        <SliderRow id="st-blur" title="Soften first" value={o.blur} display={o.blur ? `${o.blur}×` : 'Off'} min={0} max={3} onChange={(v) => set('blur', v)} minLabel="Off" maxLabel="Strong" />
+      </div>
+      <PanelSection title="Corners">
+        <div className="grid grid-cols-2 gap-2">
+          <OptionButton selected={!o.smooth} onClick={() => set('smooth', false)}>
+            Sharp
+          </OptionButton>
+          <OptionButton selected={o.smooth} onClick={() => set('smooth', true)}>
+            Smooth
+          </OptionButton>
+        </div>
+      </PanelSection>
+    </>
+  );
+
   return (
-    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="w-full">
       <SEOHelmet
         title="SVG Tracer — Bitmap to Vector Converter"
-        description="Convert PNG and JPG images to scalable SVG vector files instantly in your browser. No upload needed."
+        description="Convert PNG and JPG images into real SVG vectors in your browser. Pick Logo, Illustration, Photo or Sketch, set colours and detail, then download or copy the SVG. No upload needed."
       />
-
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Upload & Preview */}
-        <div className="lg:col-span-2 space-y-4">
-          <Card className="p-6 dark:bg-gray-800/50">
-            <div
-              className="border-2 border-dashed border-brand-300 dark:border-brand-700/50 rounded-xl p-8 text-center hover:bg-brand-50/50 dark:hover:bg-brand-900/10 transition-colors cursor-pointer"
-              onClick={() => fileInputRef.current?.click()}
-              onDrop={handleDrop}
-              onDragOver={e => e.preventDefault()}
-            >
-              {imageUrl ? (
-                <div className="space-y-3">
-                  <img src={imageUrl} alt="Source" className="max-h-48 mx-auto rounded-lg object-contain" />
-                  <p className="text-sm text-brand-600 dark:text-brand-400 font-medium">Click to change image</p>
-                </div>
-              ) : (
-                <>
-                  <Upload className="w-10 h-10 text-brand-400 mx-auto mb-3" />
-                  <p className="font-semibold text-gray-700 dark:text-gray-300">Drop image here or click to upload</p>
-                  <p className="text-sm text-gray-400 mt-1">PNG, JPG, WEBP supported</p>
-                </>
+      <Editor
+        tabs={[
+          { id: 'styles', label: 'Styles', icon: LayoutTemplate, content: stylesPanel },
+          { id: 'colours', label: 'Colours', icon: Palette, content: coloursPanel },
+          { id: 'detail', label: 'Detail', icon: ScanLine, content: detailPanel },
+        ]}
+        aspect={aspect}
+        toolbar={
+          img ? (
+            <>
+              <button
+                type="button"
+                className={toolbarSecondary}
+                onPointerDown={() => setComparing(true)}
+                onPointerUp={() => setComparing(false)}
+                onPointerLeave={() => setComparing(false)}
+                onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && setComparing(true)}
+                onKeyUp={() => setComparing(false)}
+                title="Hold to see the original image"
+              >
+                <Eye className="w-4 h-4" />
+                <span className="hidden sm:inline">Hold to compare</span>
+              </button>
+              <button type="button" onClick={() => replaceRef.current?.click()} className={toolbarSecondary} title="Use another image">
+                <ImageUp className="w-4 h-4" />
+                <span className="hidden sm:inline">Replace</span>
+              </button>
+              <button type="button" onClick={remove} className={toolbarSecondary} aria-label="Remove image" title="Remove image">
+                <Trash2 className="w-4 h-4" />
+              </button>
+              <input
+                ref={replaceRef}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) open(f);
+                  e.target.value = '';
+                }}
+              />
+            </>
+          ) : (
+            <span className="px-1 text-sm text-gray-500 dark:text-gray-400">Add an image to start</span>
+          )
+        }
+        actions={
+          <>
+            <button type="button" onClick={copy} disabled={!result} className={toolbarSecondary}>
+              {copied ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
+              <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy code'}</span>
+            </button>
+            <button type="button" onClick={save} disabled={!result} className={toolbarPrimary}>
+              <Download className="w-4 h-4" />
+              Download SVG
+            </button>
+          </>
+        }
+        canvas={
+          img ? (
+            <>
+              {preview && (
+                // the traced SVG, shown as an image so its markup never runs on the page
+                <img src={preview} alt="Traced SVG" className="absolute inset-0 w-full h-full object-contain bg-white" />
               )}
-              <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
-            </div>
-          </Card>
-
-          {svgOutput && (
-            <Card className="p-6 dark:bg-gray-800/50">
-              <h3 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
-                <ScanLine className="w-4 h-4 text-brand-500" /> SVG Preview
-              </h3>
-              <div className="bg-gray-50 dark:bg-gray-900 rounded-xl overflow-hidden flex items-center justify-center min-h-48" dangerouslySetInnerHTML={{ __html: svgOutput }} />
-            </Card>
-          )}
-        </div>
-
-        {/* Right: Controls */}
-        <div className="space-y-4">
-          <Card className="p-6 dark:bg-gray-800/50">
-            <h3 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-5">
-              <Sliders className="w-4 h-4 text-brand-500" /> Settings
-            </h3>
-
-            <div className="space-y-5">
-              <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">Color Depth</label>
-                <div className="grid grid-cols-5 gap-1">
-                  {(['1','2','4','8','16'] as ColorMode[]).map(c => (
-                    <button key={c} onClick={() => setColors(c)}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-colors ${colors === c ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900/30'}`}>
-                      {c}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">
-                  Alpha Threshold: {threshold}
-                </label>
-                <input type="range" min="0" max="255" value={threshold} onChange={e => setThreshold(+e.target.value)}
-                  className="w-full accent-brand-600" />
-              </div>
-
-              <div>
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">Detail Level</label>
-                <div className="grid grid-cols-3 gap-1">
-                  {(['none','low','high'] as SmoothMode[]).map(s => (
-                    <button key={s} onClick={() => setSmooth(s)}
-                      className={`py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${smooth === s ? 'bg-brand-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-brand-100 dark:hover:bg-brand-900/30'}`}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <Button onClick={trace} disabled={!imageUrl || isProcessing} className="w-full bg-brand-600 hover:bg-brand-700 text-white">
-                {isProcessing ? 'Tracing…' : 'Trace to SVG'}
-              </Button>
-
-              {svgOutput && (
-                <Button onClick={download} variant="secondary" className="w-full gap-2">
-                  <Download className="w-4 h-4" /> Download SVG
-                </Button>
+              {comparing && src && <img src={src} alt="Original image" className="absolute inset-0 w-full h-full object-contain bg-white" />}
+              {(comparing || busy) && (
+                <span className="absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">{comparing ? 'Original' : 'Tracing…'}</span>
               )}
-
-              {imageUrl && (
-                <Button variant="secondary" onClick={() => { setImageUrl(null); setSvgOutput(null); }} className="w-full text-red-500 gap-2">
-                  <Trash2 className="w-4 h-4" /> Clear
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          <Card className="p-4 bg-brand-50 dark:bg-brand-900/10 border-brand-200 dark:border-brand-800">
-            <p className="text-xs text-brand-700 dark:text-brand-300 leading-relaxed">
-              💡 <strong>Tip:</strong> Use higher color depth for photos. Use 1–2 colors for logos and icons to get clean vectors perfect for Figma.
-            </p>
-          </Card>
-        </div>
-      </div>
-
-      {/* Hidden canvas for processing */}
-      <canvas ref={canvasRef} className="hidden" />
+            </>
+          ) : (
+            <StageDropZone onFile={open} hint="or click to choose one. Logos and simple drawings trace best. You can also paste with Ctrl+V." />
+          )
+        }
+        canvasClassName={img ? 'bg-[repeating-conic-gradient(#f1f0f5_0%_25%,#fff_0%_50%)] bg-[length:20px_20px]' : 'ring-0'}
+        footer={result ? `SVG ${result.width}×${result.height} · ${result.shapes} shapes · ${kb(size)} · Made in your browser, nothing is uploaded` : 'Your image stays on your device. Nothing is uploaded.'}
+      />
     </div>
   );
 }

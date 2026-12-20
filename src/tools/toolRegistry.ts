@@ -63,7 +63,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'color-palette',
     name: 'Color Palette & Image Extractor',
-    description: 'Generate stunning color palettes and extract colors directly from multiple images with contrast ratios. The <strong>Color Palette Generator</strong> functions as a mission-critical visual harmony engineering suite purposely optimized for advanced user interface (UI) designers, expansive frontend engineering architects, and localized branding logic integrators. Constructing deeply harmonious, mathematically unified chromatic structures usually requires exhausting manual adjustments traversing aggressive hue, saturation, and luminance (HSL) spectrums dynamically. Attempting to balance robust visual intensity alongside explicitly mandated accessibility parameter thresholds frequently collapses into profound aesthetic regression without deploying dedicated structural analysis natively. This sophisticated utility actively leverages advanced mathematical color theory logic matrices intelligently identifying profoundly complementary, distinctly analogous, precisely triadic, and aggressively monochromatic structural combinations effortlessly. Instantly deploy randomized configuration arrays structurally designed to force-generate visually captivating base schemas smoothly or directly input fixed hex-code starting variables aggressively anchoring complex palette evolution tightly. Seamlessly translating visual aesthetics universally across completely disparate frontend architectures natively enables instant generation regarding universally adaptable HEX, fundamental RGB, advanced HSL, and specific CMYK strings securely mapped dynamically without calculation variance fundamentally. A critical, uncompromised structural element integrated seamlessly inside our configuration architecture explicitly mandates absolute Web Content Accessibility Guidelines (WCAG) contrast ratio logic natively. Developing beautiful user interface arrays is essentially useless if specialized structural components heavily fail localized readability compliance metrics globally. The platform intrinsically evaluates dynamic color inversion matrices instantly, analyzing foreground textual placements heavily mapped against varying background shadow variables to explicitly calculate AA or AAA compliance vector thresholds natively. Consequently, frontend deployment metrics actively circumvent disastrous post-production accessibility legal audits effectively. Echoing the intense commitment governing total FreeTool logic infrastructure perfectly, your specialized corporate branding variables, unreleased visual prototype schemas, and distinctly targeted application color palettes bypass totally all remote database synchronization telemetry structures confidently. Producing expansive theme architectures executes smoothly without enduring localized remote processing lag or external telemetry interception risk safely exclusively locked down securely natively inside completely isolated localized browser architecture parameters securely without exposure logic inherently.',
+    description: 'Make a colour palette from a mood, a colour code or a photo, lock the colours you like, check contrast, and see it live on a website, dashboard and app. Copy as CSS or Tailwind, or download a swatch card.',
     path: 'color-palette',
     category: 'Design',
     tags: ['color', 'palette', 'design', 'ui', 'hex', 'rgb', 'contrast', 'accessibility', 'color picker from image', 'image color extractor', 'generate palette'],
@@ -75,8 +75,9 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: Palette,
     faq: [
       { question: "How do I check for accessibility?", answer: "Every color card includes a contrast ratio indicator. Ensure your text-to-background ratio is at least 4.5:1 to meet WCAG AA standards." },
-      { question: "Can I export my palette to Figma?", answer: "Yes, you can copy the HEX, RGB, or HSL codes with a single click and paste them directly into your design tools." },
-      { question: "How are the harmonic colors generated?", answer: "We use mathematical algorithms (Analogous, Monochromatic, Triadic) based on the color wheel to ensure your palette is always visually balanced." }
+      { question: "Can I use my palette in Figma or code?", answer: "Yes. Copy it as a HEX list, RGB, CSS variables or Tailwind colours, or download a PNG swatch card for Figma and slides." },
+      { question: "How do I keep a colour I like?", answer: "Press the lock next to it. Shuffle and moods change the other colours and leave the locked ones alone." },
+      { question: "How are the harmonic colors generated?", answer: "Pick a shuffle style in Ideas: Neighbours, Opposites, Triad or One hue. Each one picks colours around the colour wheel from your starting colour." }
     ]
   },
   {
@@ -115,7 +116,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'password-generator',
     name: 'Password Generator',
-    description: 'Generate secure, complex passwords locally with strength indicator.',
+    description: 'Make strong passwords, PINs and OTP codes in your browser, with a strength meter and easy-to-read option.',
     path: 'password-generator',
     category: 'Security',
     tags: ['password', 'security', 'generator', 'strong password', 'secure pass', 'random string'],
@@ -128,7 +129,8 @@ export const toolRegistry: RegistryTool[] = [
     faq: [
       { question: "Are these passwords secure?", answer: "Yes, we use the industry-standard 'Crypto.getRandomValues()' API to ensure truly random and high-entropy passwords." },
       { question: "Is my password saved anywhere?", answer: "Never. Passwords are generated locally and are not stored in our database, logs, or your browser's history." },
-      { question: "How long should a strong password be?", answer: "We recommend at least 16 characters with a mix of uppercase, lowercase, numbers, and special symbols for maximum security." }
+      { question: "How long should a strong password be?", answer: "We recommend at least 16 characters with a mix of uppercase, lowercase, numbers, and special symbols for maximum security." },
+      { question: "Can it make a PIN or OTP code?", answer: "Yes. Pick PIN for a 4-digit code or OTP code for 6 digits. Number-only codes always use all ten digits." }
     ]
   },
   {
@@ -172,7 +174,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'qr-generator',
     name: 'QR Code Generator',
-    description: 'Create and download customizable QR codes for links or text.',
+    description: 'Make a QR code for a link, text, email, phone, WhatsApp, WiFi or contact card. Pick a ready style, change colours, add your logo, and download PNG, SVG or PDF.',
     path: 'qr-generator',
     category: 'Media',
     tags: ['qr', 'code', 'generator', 'barcode', 'link sharing', 'mobile link'],
@@ -184,8 +186,9 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: QrCode,
     faq: [
       { question: "Do these QR codes expire?", answer: "No, the QR codes generated are 'static', meaning the data is encoded directly into the pattern. They will work forever as long as the destination remains active." },
-      { question: "Can I add my own logo?", answer: "Yes! Use the 'Logo' tab to upload an image. We recommend using 'High' error correction (in the Style tab) to ensure the QR remains scannable even with a logo in the center." },
-      { question: "Which file format is best for printing?", answer: "For high-quality printing, we recommend downloading the SVG format. As a vector format, it can be scaled to any size without losing sharpness." }
+      { question: "Can I add my own logo?", answer: "Yes. Open the Logo panel and choose or paste an image. Keep scan safety on Highest (in Styles) so the code still scans with the logo in the middle." },
+      { question: "Which file format is best for printing?", answer: "SVG. It stays sharp at any size. For a quick image, PNG in Large (2048 px) is plenty for posters and menus." },
+      { question: "Will a coloured QR code still scan?", answer: "Yes, if the pattern is clearly darker than the background. The editor warns you when the colours are too close." }
     ]
   },
   {
@@ -285,7 +288,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'text-case-converter',
     name: 'Text Case Converter',
-    description: 'Change text to UPPERCASE, lowercase, camelCase, snake_case.',
+    description: 'Change text to Sentence case, lower case, UPPER CASE, Title Case, camelCase, PascalCase, snake_case, kebab-case and more, with live word and character counts.',
     path: 'text-case-converter',
     category: 'String',
     tags: ['text', 'case', 'camelcase', 'uppercase', 'lowercase', 'formatter'],
@@ -296,7 +299,9 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./text-case-converter')),
     faqIcon: Type,
     faq: [
-      { question: "Which cases are supported?", answer: "We support ALL common formats: UPPERCASE, lowercase, camelCase, snake_case, PascalCase, kebab-kase, and Title Case." },
+      { question: "Which cases are supported?", answer: "15 in total. Writing: Sentence case, lower case, UPPER CASE, Title Case and Capitalized Case. Code: camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, dot.case and path/case. Fun: alternating, inverse and reversed text." },
+      { question: "What is the difference between Title Case and Capitalized Case?", answer: "Title Case follows headline style, so small words like \"of\", \"the\" and \"in\" stay small. Capitalized Case gives every word a capital letter." },
+      { question: "How do code cases handle several lines?", answer: "Each line becomes its own name, so a list of labels turns into a list of variables in one go." },
       { question: "Does it support non-English characters?", answer: "Yes, our converter is fully compatible with UTF-8 characters, ensuring proper case shifting for accented letters and international scripts." },
       { question: "Is there a limit on text length?", answer: "There is no strict limit. You can paste entire documents or long code snippets, and the conversion will be nearly instantaneous." }
     ]
@@ -304,7 +309,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'word-counter',
     name: 'Word & Character Counter',
-    description: 'Count words, characters, sentences, and paragraphs instantly.',
+    description: 'Count words, characters, sentences and reading time as you type. Set limits for X, Instagram or meta descriptions, see your top keywords and check how easy your text is to read.',
     path: 'word-counter',
     category: 'Writing',
     tags: ['word', 'count', 'text', 'character count', 'reading time', 'sentences'],
@@ -315,9 +320,11 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./word-counter')),
     faqIcon: FileText,
     faq: [
-      { question: "Does it count spaces as characters?", answer: "We provide both counts: 'Total Characters' (including spaces) and 'Characters (No Spaces)' for precise calculation based on your needs." },
-      { question: "Is the reading time accurate?", answer: "Our estimation is based on the average human reading speed of 200 words per minute, giving you a reliable proxy for content length." },
-      { question: "How does it count sentences?", answer: "The tool identifies sentence boundaries using standard punctuation marks (. ! ?) followed by a space, ensuring accurate results for normal text." }
+      { question: "Does it count spaces as characters?", answer: "Both. Characters on the page counts spaces; open Counts to see characters without spaces too." },
+      { question: "Is the reading time accurate?", answer: "It uses an average silent reading speed of 238 words a minute, and 150 words a minute for speaking time." },
+      { question: "How does it count sentences?", answer: "A sentence ends at . ! ? or … followed by a space, or at a new line." },
+      { question: "Can I check a character limit?", answer: "Yes. Open Limits and pick X post, Instagram caption, meta description and more, or set your own. The bar on the page shows how much room is left." },
+      { question: "What is the reading ease score?", answer: "A score from 0 to 100 based on sentence length and word length. Higher is easier; 60 and above is plain English. It works best for English text." }
     ]
   },
   {
@@ -459,7 +466,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'svg-tracer',
     name: 'SVG Tracer',
-    description: 'Convert PNG/JPG images into scalable SVG vector files with color depth and detail controls.',
+    description: 'Turn PNG and JPG images into real SVG vectors. Pick Logo, Illustration, Photo or Sketch, then fine-tune colours and detail.',
     path: 'svg-tracer',
     category: 'Creative',
     tags: ['svg', 'vector', 'image', 'trace', 'figma', 'raster to vector', 'outline'],
@@ -478,7 +485,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'image-filter',
     name: 'Image Filter',
-    description: 'Apply halftone, dither, neon glow, pixelate, posterize and more to any image in-browser.',
+    description: 'Add filters like halftone, duotone, sketch and vintage to any photo, then add text and stickers.',
     path: 'image-filter',
     category: 'Creative',
     tags: ['filter', 'halftone', 'dither', 'image', 'effects', 'photo edit', 'neon'],
@@ -489,7 +496,7 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./image-filter')),
     faqIcon: Wand2,
     faq: [
-      { question: "What kind of effects can I apply?", answer: "We offer several artistic filters including Halftone (comic book style), Dithering (retro computer style), Neon Glow, and Pixelate, all computed in real-time." },
+      { question: "What kind of effects can I apply?", answer: "Twelve filters, including Halftone (comic dots), Duotone, Sketch, Vintage, Dither and Pixel, plus brightness, contrast, saturation and warmth. You can also add text and stickers on top." },
       { question: "Does the filter affect image resolution?", answer: "Filters are applied to the image data itself. While effects like 'Pixelate' intentionally reduce detail for style, the actual output resolution remains consistent with your source." },
       { question: "Is this tool free for commercial use?", answer: "All images processed here are your own property. Our tool is free to use, and we do not claim any rights to your processed images or add any watermarks." }
     ]
@@ -497,7 +504,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'pixel-art',
     name: 'Pixel Art Generator',
-    description: 'Convert photos into retro pixel art with Game Boy, NES, C64 and custom palettes.',
+    description: 'Turn photos into pixel art with retro and pastel palettes, dithering and a live preview.',
     path: 'pixel-art',
     category: 'Creative',
     tags: ['pixel', 'retro', 'art', 'image', 'gameboy', 'nes', '8-bit', 'pixelate'],
@@ -508,7 +515,7 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./pixel-art')),
     faqIcon: Grid3x3,
     faq: [
-      { question: "How does the 'Palette' system work?", answer: "Our tool maps your image's colors to iconic retro palettes like Game Boy (4 shades of green), NES (classic 8-bit colors), and Commodore 64 for a truly authentic retro feel." },
+      { question: "How does the 'Palette' system work?", answer: "Every pixel snaps to the nearest colour in the palette you pick: retro sets like Handheld (4 greens) and 8-bit, or soft ones like Pastel and Studio. Turn on dithering to mix pixels for in-between shades." },
       { question: "What is the best pixel size for icons?", answer: "For classic 8-bit style icons, we recommend a 32x32 or 64x64 grid. You can adjust the 'Grid Size' to find the perfect balance between detail and pixelation." },
       { question: "Can I export my art as a high-res image?", answer: "Yes! When you download, we automatically upscale the result using nearest-neighbor interpolation, so your pixel art remains sharp and crisp at any size without becoming blurry." }
     ]
@@ -529,7 +536,7 @@ export const toolRegistry: RegistryTool[] = [
     faq: [
       { question: "Which pattern types are available?", answer: "We support over 10 geometric patterns including Hexagons, Waves, Diamonds, and Zig-zags. Each pattern is procedurally generated based on your settings." },
       { question: "Can I use these patterns as website backgrounds?", answer: "Absolutely. We recommend exporting as SVG for web backgrounds, as it's lightweight, resolution-independent, and easy to tile using CSS." },
-      { question: "How do I customize the colors?", answer: "You can choose primary and secondary colors, or even apply a gradient. The tool instantly updates the preview so you can experiment with different color harmonies." }
+      { question: "How do I customize the colors?", answer: "Pick one of 12 colour sets, or set your own pattern and background colours. The preview updates as you change them." }
     ]
   },
   {
@@ -554,7 +561,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'geo-art',
     name: 'Geo Art Generator',
-    description: 'Fill a 2×2 to 5×5 grid with random geometric shapes and export stunning abstract art as SVG or PNG.',
+    description: 'Make abstract geometric art from ready styles like Bauhaus, Mid-century and Memphis. Mix 18 shapes, big tiles, symmetry, line art and paper grain, then download a PNG or SVG poster or wallpaper.',
     path: 'geo-art',
     category: 'Creative',
     tags: ['geo', 'geometric', 'art', 'grid', 'abstract', 'svg', 'design', 'procedural'],
@@ -565,9 +572,9 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./geo-art')),
     faqIcon: Shapes,
     faq: [
-      { question: "How is the art generated?", answer: "Each piece is unique! Our algorithm fills a grid (from 2x2 to 5x5) with randomized geometric shapes, colors, and rotations using a curated set of aesthetic rules." },
-      { question: "Can I generate a specific style?", answer: "While the generation is random, you can influence it by choosing a color palette or adjusting the complexity of the shapes used in the grid." },
-      { question: "Is the output high-quality?", answer: "Yes, you can export your favorite designs as high-resolution PNGs or as SVGs, which are perfect for professional print projects or digital designs." }
+      { question: "How is the art made?", answer: "Each piece fills a grid with shapes, some spread over 2×2 or 3×3 tiles. Start from a style or press Surprise me, Shuffle for a new layout, and click any tile to turn it, change its shape or swap its colours." },
+      { question: "Can I make it my own?", answer: "Yes. Pick from 18 shapes, a colour set or your own colours, add extra shapes on top, mirror it with Symmetry, switch to Line art, and add margin, round corners or paper grain." },
+      { question: "Is it good enough to print?", answer: "Yes. Download the SVG for sharp prints at any size, or a PNG up to 1800×2400 px with the Poster size." }
     ]
   },
   {
@@ -592,7 +599,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'live-particles',
     name: 'Live Particle Canvas',
-    description: 'Interactive particle animations with 8 flow patterns — flower, vortex, starfield, text and more. Hover to interact, record as video, export as PNG.',
+    description: 'Interactive particle animations with 9 flows: flower, vortex, rain, stars, your own text and more. Hover to interact, record as video, export as PNG.',
     path: 'live-particles',
     category: 'Creative',
     tags: ['particle', 'animation', 'canvas', 'interactive', 'live', 'record', 'pattern', 'flow'],

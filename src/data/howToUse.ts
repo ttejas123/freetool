@@ -19,9 +19,9 @@ type Steps = [HowToStep, HowToStep, HowToStep];
 
 export const HOW_TO_USE: Record<string, Steps> = {
   'color-palette': [
-    { title: 'Type a word or a colour', scene: 'type', label: 'Ocean' },
-    { title: 'Press Generate', scene: 'run', label: 'Generate' },
-    { title: 'Copy the colours you like', scene: 'copy', label: '#5B2BE0' },
+    { title: 'Pick a mood, type a colour or add a photo', scene: 'pick', options: ['Studio', 'Nature', 'Sunset', 'Ocean'] },
+    { title: 'Shuffle and lock the colours you like', scene: 'run', label: 'Shuffle' },
+    { title: 'Copy CSS or download the swatches', scene: 'copy', label: '--color-primary' },
   ],
   'pipeline-builder': [
     { title: 'Add the tools you need', scene: 'pick', options: ['JSON', 'Base64', 'Hash', 'Slug'] },
@@ -34,8 +34,8 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Copy or download it', scene: 'copy', label: '{ "name": "Ada" }' },
   ],
   'password-generator': [
-    { title: 'Choose length and characters', scene: 'pick', options: ['A–Z', 'a–z', '0–9', '!@#'] },
-    { title: 'Make a password', scene: 'run', label: 'Generate' },
+    { title: 'Pick a type, like Strong or OTP code', scene: 'pick', options: ['PIN', 'OTP code', 'Strong', 'Very strong'] },
+    { title: 'Change length or characters', scene: 'run', label: 'New password' },
     { title: 'Copy it', scene: 'copy', label: 'Te9c8cR8EiVU' },
   ],
   'text-to-slug': [
@@ -49,9 +49,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Copy the decoded result', scene: 'copy', label: '{ "sub": "123" }' },
   ],
   'qr-generator': [
-    { title: 'Enter a link or text', scene: 'paste', label: 'https://example.com' },
-    { title: 'Style it your way', scene: 'pick', options: ['Colour', 'Logo', 'Dots', 'Frame'] },
-    { title: 'Download your QR code', scene: 'download', label: 'qr-code.png' },
+    { title: 'Add a link, WiFi or contact', scene: 'paste', label: 'https://example.com' },
+    { title: 'Pick a style, colours and logo', scene: 'pick', options: ['Studio', 'Soft dots', 'Sunset', 'Classic'] },
+    { title: 'Download PNG, SVG or PDF', scene: 'download', label: 'qr-code-1024.png' },
   ],
   'timestamp-converter': [
     { title: 'Paste a timestamp', scene: 'paste', label: '1734300000' },
@@ -79,14 +79,14 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Copy the hash', scene: 'copy', label: '2cf24dba5fb0a30e…' },
   ],
   'text-case-converter': [
-    { title: 'Paste your text', scene: 'paste', label: 'hello world' },
-    { title: 'Pick a case', scene: 'pick', options: ['Title', 'UPPER', 'lower', 'camel'] },
-    { title: 'Copy it', scene: 'copy', label: 'Hello World' },
+    { title: 'Type, paste or upload your text', scene: 'paste', label: 'hello world' },
+    { title: 'Pick a case', scene: 'pick', options: ['Title Case', 'UPPER', 'camelCase', 'snake_case'] },
+    { title: 'Copy or download it', scene: 'copy', label: 'Hello World' },
   ],
   'word-counter': [
-    { title: 'Type or paste your text', scene: 'type', label: 'Once upon a time…' },
-    { title: 'Watch the counts update', scene: 'result', label: '248 words' },
-    { title: 'Check the reading time', scene: 'result', label: 'About 1 min read' },
+    { title: 'Type, paste or upload your text', scene: 'type', label: 'Once upon a time…' },
+    { title: 'Pick a limit like an X post', scene: 'pick', options: ['X post', 'SMS', 'Meta description', 'Blog post'] },
+    { title: 'Check keywords and reading ease', scene: 'result', label: '248 words · Easy' },
   ],
   'tinyurl-generator': [
     { title: 'Paste a long link', scene: 'paste', label: 'https://example.com/a/very/long…' },
@@ -125,41 +125,41 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'svg-tracer': [
     { title: 'Add an image', scene: 'upload', label: 'logo.png' },
-    { title: 'Choose the detail', scene: 'pick', options: ['Medium', 'Low', 'High', 'Colour'] },
+    { title: 'Pick what kind of image it is', scene: 'pick', options: ['Logo', 'Illustration', 'Photo', 'Sketch'] },
     { title: 'Download the SVG', scene: 'download', label: 'logo.svg' },
   ],
   'image-filter': [
     { title: 'Add an image', scene: 'upload', label: 'photo.jpg' },
-    { title: 'Pick a filter', scene: 'pick', options: ['Halftone', 'Dither', 'Neon', 'Pixel'] },
+    { title: 'Pick a filter, add text or stickers', scene: 'pick', options: ['Halftone', 'Duotone', 'Sketch', 'Vintage'] },
     { title: 'Download it', scene: 'download', label: 'photo-filtered.png' },
   ],
   'pixel-art': [
     { title: 'Add a photo', scene: 'upload', label: 'photo.jpg' },
-    { title: 'Pick a retro palette', scene: 'pick', options: ['Game Boy', 'NES', 'C64', 'Mono'] },
+    { title: 'Pick pixel size and a palette', scene: 'pick', options: ['Handheld', '8-bit', 'Pastel', 'Studio'] },
     { title: 'Download your pixel art', scene: 'download', label: 'photo-pixel.png' },
   ],
   'pattern-generator': [
-    { title: 'Pick a pattern', scene: 'pick', options: ['Hexagon', 'Grid', 'Waves', 'Dots'] },
-    { title: 'Set colours and size', scene: 'pick', options: ['Colour', 'Size', 'Gap', 'Angle'] },
-    { title: 'Download PNG or SVG', scene: 'download', label: 'pattern.svg' },
+    { title: 'Pick a pattern', scene: 'pick', options: ['Hexagons', 'Scales', 'Waves', 'Bricks'] },
+    { title: 'Pick colours, size and rotation', scene: 'pick', options: ['Lilac', 'Lime', 'Sky', 'Ink'] },
+    { title: 'Download PNG or SVG', scene: 'download', label: 'hexagons-pattern.svg' },
   ],
   'text-particle': [
     { title: 'Type your text', scene: 'type', label: 'Hello' },
-    { title: 'Pick a style', scene: 'pick', options: ['Rainbow', 'Fire', 'Gradient', 'Mono'] },
-    { title: 'Watch it come alive', scene: 'result', label: 'Playing' },
+    { title: 'Pick a style', scene: 'pick', options: ['Neon', 'Ember', 'Ink', 'Signal'] },
+    { title: 'Play with it and save', scene: 'download', label: 'hello-particles.png' },
   ],
   'geo-art': [
-    { title: 'Pick a grid size', scene: 'pick', options: ['3×3', '2×2', '4×4', '5×5'] },
-    { title: 'Shuffle the shapes', scene: 'run', label: 'Shuffle' },
-    { title: 'Download PNG or SVG', scene: 'download', label: 'geo-art.svg' },
+    { title: 'Pick a style or press Surprise me', scene: 'pick', options: ['Bauhaus', 'Memphis', 'Kaleidoscope', 'Blueprint'] },
+    { title: 'Shuffle, or click tiles to change them', scene: 'run', label: 'Shuffle' },
+    { title: 'Download PNG or SVG', scene: 'download', label: 'geo-art-1200x1200.svg' },
   ],
   'text-background': [
     { title: 'Type your words', scene: 'type', label: 'FREETOOL' },
-    { title: 'Pick font and colours', scene: 'pick', options: ['Font', 'Colour', 'Tilt', 'Size'] },
-    { title: 'Download the background', scene: 'download', label: 'background.png' },
+    { title: 'Pick a style, tilt and colours', scene: 'pick', options: ['Forest', 'Cyber', 'Retro', 'Minimal'] },
+    { title: 'Download PNG or SVG', scene: 'download', label: 'freetool-background.png' },
   ],
   'live-particles': [
-    { title: 'Pick a flow', scene: 'pick', options: ['Swirl', 'Wave', 'Burst', 'Rain'] },
+    { title: 'Pick a flow and colours', scene: 'pick', options: ['Flower', 'Vortex', 'Rain', 'Text'] },
     { title: 'Move your mouse to play', scene: 'result', label: 'Live' },
     { title: 'Save a picture or video', scene: 'download', label: 'particles.png' },
   ],

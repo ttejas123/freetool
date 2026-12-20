@@ -82,7 +82,8 @@ export const PixelatedIcon = ({
   grid?: number;
 }) => {
   const srcRef = React.useRef<HTMLSpanElement>(null);
-  const [cells, setCells] = React.useState<Array<[number, number]> | null>(() => cacheFor(grid).get(Icon) ?? null);
+  // start empty on both server and client (the cache only exists in the browser), fill in after mount
+  const [cells, setCells] = React.useState<Array<[number, number]> | null>(null);
 
   React.useEffect(() => {
     const cached = cacheFor(grid).get(Icon);

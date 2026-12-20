@@ -3,7 +3,19 @@
 import { useState, useEffect, useRef } from 'react';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Workspace } from '@/components/tools/Workspace';
-import { Check, ChevronDown } from 'lucide-react';
+import {
+  SettingsCard,
+  ResultCard,
+  CardHead,
+  Switch,
+  SliderRow,
+  rowTitle,
+  darkPrimaryButton,
+  darkSecondaryButton,
+  PrivacyNote,
+  OptionButton,
+} from '@/components/tools/Studio';
+import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /*
@@ -32,8 +44,10 @@ const KINDS: { key: Kind; name: string; sample: string }[] = [
 ];
 
 const ALL: Options = { uppercase: true, lowercase: true, numbers: true, symbols: true };
+const DIGITS: Options = { uppercase: false, lowercase: false, numbers: true, symbols: false };
 const PRESETS: { label: string; length: number; options: Options }[] = [
-  { label: 'PIN', length: 6, options: { uppercase: false, lowercase: false, numbers: true, symbols: false } },
+  { label: 'PIN', length: 4, options: DIGITS },
+  { label: 'OTP code', length: 6, options: DIGITS },
   { label: 'Simple', length: 12, options: { uppercase: true, lowercase: true, numbers: true, symbols: false } },
   { label: 'Strong', length: 16, options: ALL },
   { label: 'Very strong', length: 32, options: ALL },
@@ -52,15 +66,19 @@ const randomIndex = (n: number) => {
   return buf[0] % n;
 };
 
-const charsFor = (kind: Kind, easyToRead: boolean) => (easyToRead ? SETS[kind].replace(LOOK_ALIKE, '') : SETS[kind]);
+/** Easy to read drops look-alikes, except in number-only codes like PINs, which need all ten digits. */
+const charsFor = (kind: Kind, easyToRead: boolean, digitsOnly = false) =>
+  easyToRead && !digitsOnly ? SETS[kind].replace(LOOK_ALIKE, '') : SETS[kind];
+const isDigitsOnly = (o: Options) => o.numbers && !o.uppercase && !o.lowercase && !o.symbols;
 
 const makePassword = (length: number, options: Options, easyToRead: boolean) => {
   const kinds = (Object.keys(options) as Kind[]).filter((k) => options[k]);
   if (!kinds.length) return '';
-  const pool = kinds.map((k) => charsFor(k, easyToRead)).join('');
+  const digits = isDigitsOnly(options);
+  const pool = kinds.map((k) => charsFor(k, easyToRead, digits)).join('');
   // one of each chosen kind first, so every chosen kind is really in the password
   const chars = kinds.slice(0, length).map((k) => {
-    const set = charsFor(k, easyToRead);
+    const set = charsFor(k, easyToRead, digits);
     return set[randomIndex(set.length)];
   });
   while (chars.length < length) chars.push(pool[randomIndex(pool.length)]);
@@ -75,7 +93,7 @@ const makePassword = (length: number, options: Options, easyToRead: boolean) => 
 const strengthOf = (length: number, options: Options, easyToRead: boolean) => {
   const size = (Object.keys(options) as Kind[])
     .filter((k) => options[k])
-    .reduce((n, k) => n + charsFor(k, easyToRead).length, 0);
+    .reduce((n, k) => n + charsFor(k, easyToRead, isDigitsOnly(options)).length, 0);
   const bits = size ? Math.round(length * Math.log2(size)) : 0;
   if (bits < 40) return { bits, level: 1, label: 'Weak', bar: 'bg-ft-orange', text: 'text-ft-orange' };
   if (bits < 60) return { bits, level: 2, label: 'Okay', bar: 'bg-ft-yellow', text: 'text-ft-yellow' };
@@ -85,55 +103,6 @@ const strengthOf = (length: number, options: Options, easyToRead: boolean) => {
 
 const charClass = (c: string) =>
   /[0-9]/.test(c) ? 'text-ft-lime' : /[A-Za-z]/.test(c) ? 'text-white' : 'text-ft-violet';
-
-/* ---------- small pieces ---------- */
-
-const CardHead = ({ title, subtitle }: { title: string; subtitle: string }) => (
-  <header className="mb-6 md:mb-7">
-    <h2 className="text-2xl md:text-[28px] font-semibold tracking-[-0.03em] text-ft-ink dark:text-white">{title}</h2>
-    <p className="mt-1.5 text-[15px] text-gray-500 dark:text-gray-400">{subtitle}</p>
-  </header>
-);
-
-const Switch = ({
-  checked,
-  onChange,
-  label,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-  disabled?: boolean;
-}) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    disabled={disabled}
-    onClick={onChange}
-    className={cn(
-      'relative w-11 h-6 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ft-purple/40',
-      checked ? 'bg-ft-purple' : 'bg-gray-200 dark:bg-white/20',
-      disabled && 'cursor-not-allowed',
-    )}
-  >
-    <span
-      className={cn(
-        'absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white transition-transform',
-        checked && 'translate-x-5',
-      )}
-    />
-  </button>
-);
-
-const sliderClass =
-  'w-full h-1.5 rounded-full appearance-none cursor-pointer bg-transparent ' +
-  '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-ft-purple [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:ring-1 [&::-webkit-slider-thumb]:ring-ft-purple/30 ' +
-  '[&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-ft-purple [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-white';
-
-const rowTitle = 'text-base font-semibold tracking-[-0.02em] text-ft-ink dark:text-white';
 
 /* ---------- page ---------- */
 
@@ -192,10 +161,9 @@ export default function PasswordGenerator() {
       (p) => p.length === length && (Object.keys(p.options) as Kind[]).every((k) => p.options[k] === options[k]),
     )?.label ?? CUSTOM;
   const onlyOne = Object.values(options).filter(Boolean).length === 1;
-  const pct = ((length - MIN) / (MAX - MIN)) * 100;
 
   const settings = (
-    <section className="flex-1 flex flex-col rounded-[24px] bg-white dark:bg-[#0b0b0b] border border-gray-200/70 dark:border-white/10 p-6 md:p-8">
+    <SettingsCard>
       <CardHead
         title="1. Choose your settings"
         subtitle="Pick a password type, then adjust the options below."
@@ -203,57 +171,35 @@ export default function PasswordGenerator() {
 
       <div className="divide-y divide-gray-100 dark:divide-white/10">
         {/* type */}
-        <div className="pb-5 flex items-center justify-between gap-4">
-          <label htmlFor="pw-type" className={cn(rowTitle, 'whitespace-nowrap')}>
-            Password type
-          </label>
-          <div className="relative w-36 sm:w-44 md:w-52">
-            <select
-              id="pw-type"
-              value={type}
-              onChange={(e) => pickType(e.target.value)}
-              className="w-full h-11 appearance-none rounded-xl border border-gray-200 dark:border-white/10 bg-ft-mist/60 dark:bg-white/5 pl-4 pr-10 text-[15px] text-gray-900 dark:text-white cursor-pointer focus:outline-none focus:border-ft-purple focus:ring-2 focus:ring-ft-purple/20"
-            >
-              {PRESETS.map((p) => (
-                <option key={p.label} value={p.label}>
-                  {p.label}
-                </option>
-              ))}
-              {type === CUSTOM && <option value={CUSTOM}>{CUSTOM}</option>}
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
+        <div className="pb-5">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <p className={rowTitle}>Password type</p>
+            {type === CUSTOM && <span className="text-sm text-gray-500 dark:text-gray-400">Custom</span>}
+          </div>
+          <div role="group" aria-label="Password type" className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+            {PRESETS.map((p) => (
+              <OptionButton key={p.label} selected={type === p.label} onClick={() => pickType(p.label)} className="px-1 text-[13px] sm:text-sm">
+                {p.label}
+              </OptionButton>
+            ))}
           </div>
         </div>
 
         {/* length */}
-        <div className="py-5">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <label htmlFor="pw-length" className={rowTitle}>
-              Password length
-            </label>
-            <span className="rounded-lg bg-ft-lilac dark:bg-ft-purple/20 px-3 py-1.5 text-sm font-medium tabular-nums text-ft-purple dark:text-ft-violet">
-              {length} characters
-            </span>
-          </div>
-          <input
-            id="pw-length"
-            type="range"
-            min={MIN}
-            max={MAX}
-            value={length}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setLength(v);
-              generate(v);
-            }}
-            className={sliderClass}
-            style={{ background: `linear-gradient(to right, var(--color-ft-purple) ${pct}%, rgb(229 231 235) ${pct}%)` }}
-          />
-          <div className="mt-2.5 flex justify-between text-sm text-gray-400">
-            <span>{MIN} characters</span>
-            <span>{MAX} characters</span>
-          </div>
-        </div>
+        <SliderRow
+          id="pw-length"
+          title="Password length"
+          value={length}
+          display={`${length} characters`}
+          min={MIN}
+          max={MAX}
+          onChange={(v) => {
+            setLength(v);
+            generate(v);
+          }}
+          minLabel={`${MIN} characters`}
+          maxLabel={`${MAX} characters`}
+        />
 
         {/* characters */}
         <div className="py-5">
@@ -305,14 +251,11 @@ export default function PasswordGenerator() {
           Your password updates automatically as you make changes.
         </p>
       </div>
-    </section>
+    </SettingsCard>
   );
 
   const result = (
-    <section
-      ref={resultRef}
-      className="flex-1 flex flex-col rounded-[24px] bg-[#faf9ff] dark:bg-white/[0.03] border border-ft-lavender dark:border-white/10 p-6 md:p-8 scroll-mt-24"
-    >
+    <ResultCard ref={resultRef}>
       <CardHead
         title="2. Copy your password"
         subtitle="Ready to use. Copy it, then paste it into your account."
@@ -348,7 +291,7 @@ export default function PasswordGenerator() {
           <button
             type="button"
             onClick={() => copy(password)}
-            className="flex-1 h-12 whitespace-nowrap rounded-xl bg-ft-purple text-sm sm:text-[15px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-brand-500 transition-colors"
+            className={cn(darkPrimaryButton, 'flex-1')}
           >
             {copied === password && <Check className="w-4 h-4" />}
             {copied === password ? 'Copied' : 'Copy password'}
@@ -356,7 +299,7 @@ export default function PasswordGenerator() {
           <button
             type="button"
             onClick={() => generate()}
-            className="h-12 whitespace-nowrap rounded-xl px-4 sm:px-6 border border-white/20 text-sm sm:text-[15px] font-semibold hover:border-white transition-colors"
+            className={darkSecondaryButton}
           >
             New password
           </button>
@@ -408,10 +351,8 @@ export default function PasswordGenerator() {
         )}
       </div>
 
-      <p className="mt-auto pt-7 max-w-md text-sm leading-relaxed text-gray-500 dark:text-gray-400">
-        Your passwords stay yours. Generated on your device, never stored or sent to a server.
-      </p>
-    </section>
+      <PrivacyNote>Your passwords stay yours. Generated on your device, never stored or sent to a server.</PrivacyNote>
+    </ResultCard>
   );
 
   return (
