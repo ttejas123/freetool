@@ -39,9 +39,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Copy it', scene: 'copy', label: 'Te9c8cR8EiVU' },
   ],
   'text-to-slug': [
-    { title: 'Type your title', scene: 'type', label: 'My First Blog Post' },
-    { title: 'Pick a separator', scene: 'pick', options: ['dash -', 'under _', 'dot .', 'none'] },
-    { title: 'Copy the slug', scene: 'copy', label: 'my-first-blog-post' },
+    { title: 'Type a title, or one per line', scene: 'type', label: 'My First Blog Post' },
+    { title: 'Pick a separator and length', scene: 'pick', options: ['dash -', 'under _', 'dot .', 'none'] },
+    { title: 'Copy or download the slugs', scene: 'copy', label: 'my-first-blog-post' },
   ],
   'base64-encoder': [
     { title: 'Paste text, Base64 or a JWT', scene: 'paste', label: 'eyJhbGciOiJIUzI1…' },
@@ -54,19 +54,19 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Download PNG, SVG or PDF', scene: 'download', label: 'qr-code-1024.png' },
   ],
   'timestamp-converter': [
-    { title: 'Paste a timestamp', scene: 'paste', label: '1734300000' },
-    { title: 'See the real date', scene: 'result', label: '15 Dec 2024, 22:00' },
-    { title: 'Copy any format', scene: 'copy', label: '2024-12-15T22:00Z' },
+    { title: 'Paste a timestamp or a date', scene: 'paste', label: '1734300000' },
+    { title: 'See it in every format and zone', scene: 'result', label: '15 Dec 2024, 22:00' },
+    { title: 'Copy the one you need', scene: 'copy', label: '2024-12-15T22:00Z' },
   ],
   'unit-converter': [
-    { title: 'Pick what to convert', scene: 'pick', options: ['Length', 'Weight', 'Temp', 'Speed'] },
-    { title: 'Enter a number', scene: 'type', label: '12 km' },
-    { title: 'Read the answer', scene: 'result', label: '7.46 miles' },
+    { title: 'Pick what to convert', scene: 'pick', options: ['Length', 'Mass', 'Temp', 'Speed'] },
+    { title: 'Type in either box', scene: 'type', label: '12 km' },
+    { title: 'See it in every unit', scene: 'result', label: '7.46 miles' },
   ],
   'bmi-calculator': [
-    { title: 'Enter your weight and height', scene: 'type', label: '70 kg · 175 cm' },
-    { title: 'Press Calculate', scene: 'run', label: 'Calculate' },
-    { title: 'See your BMI', scene: 'result', label: 'BMI 22.9 · Healthy' },
+    { title: 'Enter your height and weight', scene: 'type', label: '175 cm · 70 kg' },
+    { title: 'Add age and how active you are', scene: 'pick', options: ['Sitting', 'Light', 'Active', 'Athlete'] },
+    { title: 'See BMI, healthy weight and calories', scene: 'result', label: 'BMI 22.9 · Healthy' },
   ],
   'random-data': [
     { title: 'Choose your fields', scene: 'pick', options: ['Name', 'Email', 'City', 'Date'] },
@@ -75,8 +75,8 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'hash-generator': [
     { title: 'Type text or add a file', scene: 'type', label: 'hello' },
-    { title: 'Pick a hash type', scene: 'pick', options: ['SHA-256', 'MD5', 'SHA-1', 'HMAC'] },
-    { title: 'Copy the hash', scene: 'copy', label: '2cf24dba5fb0a30e…' },
+    { title: 'Pick hashes or add a secret key', scene: 'pick', options: ['SHA-256', 'MD5', 'CRC-32', 'HMAC'] },
+    { title: 'Copy, verify or download', scene: 'copy', label: '2cf24dba5fb0a30e…' },
   ],
   'text-case-converter': [
     { title: 'Type, paste or upload your text', scene: 'paste', label: 'hello world' },

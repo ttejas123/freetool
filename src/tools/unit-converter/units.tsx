@@ -12,6 +12,9 @@ import {
   Zap, 
   CircleDot, 
   Fuel,
+  Compass,
+  Activity,
+  Radio,
   type LucideIcon 
 } from 'lucide-react';
 
@@ -220,11 +223,49 @@ export const categories: Category[] = [
     units: [
       { id: 'mpg',    label: 'MPG (US)',         ...linear(1) },
       { id: 'mpg_uk', label: 'MPG (UK)',         ...linear(1 / 1.20095) },
-      { id: 'kpl',    label: 'km/L',             ...linear(1 / 2.35215) },
+      { id: 'kpl',    label: 'km/L',             ...linear(2.35215) },
       { id: 'l100km', label: 'L/100km',
         toBase: (v) => 235.215 / v,
         fromBase: (v) => 235.215 / v,
       },
+    ],
+  },
+  {
+    id: 'angle',
+    label: 'Angle',
+    icon: Compass,
+    units: [
+      { id: 'deg',    label: 'Degree (°)',        ...linear(1) },
+      { id: 'rad',    label: 'Radian (rad)',      ...linear(180 / Math.PI) },
+      { id: 'grad',   label: 'Gradian (gon)',     ...linear(0.9) },
+      { id: 'turn',   label: 'Turn',              ...linear(360) },
+      { id: 'arcmin', label: 'Arcminute (′)',     ...linear(1 / 60) },
+      { id: 'arcsec', label: 'Arcsecond (″)',     ...linear(1 / 3600) },
+    ],
+  },
+  {
+    id: 'power',
+    label: 'Power',
+    icon: Activity,
+    units: [
+      { id: 'w',     label: 'Watt (W)',             ...linear(1) },
+      { id: 'kw',    label: 'Kilowatt (kW)',        ...linear(1000) },
+      { id: 'mw',    label: 'Megawatt (MW)',        ...linear(1e6) },
+      { id: 'hp',    label: 'Horsepower (hp)',      ...linear(745.699872) },
+      { id: 'ps',    label: 'Metric horsepower (PS)', ...linear(735.49875) },
+      { id: 'btuh',  label: 'BTU per hour',         ...linear(0.29307107) },
+    ],
+  },
+  {
+    id: 'frequency',
+    label: 'Frequency',
+    icon: Radio,
+    units: [
+      { id: 'hz',  label: 'Hertz (Hz)',      ...linear(1) },
+      { id: 'khz', label: 'Kilohertz (kHz)', ...linear(1e3) },
+      { id: 'mhz', label: 'Megahertz (MHz)', ...linear(1e6) },
+      { id: 'ghz', label: 'Gigahertz (GHz)', ...linear(1e9) },
+      { id: 'rpm', label: 'Revolutions per minute (rpm)', ...linear(1 / 60) },
     ],
   },
 ];

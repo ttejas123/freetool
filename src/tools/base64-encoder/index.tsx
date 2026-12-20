@@ -1,304 +1,302 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { useFilePaste } from '@/hooks/useFilePaste';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowDownUp, FileText, KeyRound, Settings2, X } from 'lucide-react';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Textarea } from '../../components/ui/Input';
-import { CopyButton } from '../../components/ui/CopyButton';
-import { Button } from '../../components/ui/Button';
-import { Upload, FileText, ImageIcon, Key, Trash2, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
-import { trackEvent } from '../../lib/analytics';
-import { analyzeInput, formatBytes, fileToBase64, safeEncodeBase64 } from './utils';
-import type { AnalysisResult, DetectedType } from './utils';
-import './styles.css';
+import { Editor, PanelSection, ToolbarSegment } from '@/components/tools/Editor';
+import { Switch } from '@/components/tools/Studio';
+import {
+  ChoiceTile,
+  CopyAction,
+  DownloadAction,
+  Page,
+  PageOutput,
+  PageSection,
+  PageTextarea,
+  StatTile,
+  TextInputButtons,
+  ToggleRow,
+  pageAction,
+  saveText,
+  usePageAspect,
+} from '@/components/tools/TextKit';
+import { useFilePaste } from '@/hooks/useFilePaste';
+import { cn } from '@/lib/utils';
+import { asText, base64ToBytes, bytesToBase64, formatBytes, looksLikeBase64, parseJwt, prettyJson, sniff, textToBase64, type Variant } from './utils';
+
+/*
+ * Base64 in the Canva-style editor:
+ *   panels Options / Details / JWT on the left,
+ *   a page in the middle (your text or file on top, the result under it, with a preview for images),
+ *   Auto / Encode / Decode and Paste / Upload / Clear in the top bar, Download and Copy on the right.
+ */
+
+type Mode = 'auto' | 'encode' | 'decode';
+type FileIn = { name: string; type: string; bytes: Uint8Array };
+
+const VARIANTS: { id: Variant; title: string; hint: string }[] = [
+  { id: 'standard', title: 'Standard', hint: 'A–Z a–z 0–9 + /' },
+  { id: 'url', title: 'URL-safe', hint: '- and _ , no =' },
+  { id: 'mime', title: 'Email (MIME)', hint: 'Lines of 76' },
+];
+
+const SAMPLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkZyZWVUb29sIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE5MDAwMDAwMDB9.c2lnbmF0dXJl';
+
+const toDataUrl = (b64: string, mime: string) => `data:${mime};base64,${b64.replace(/\s+/g, '')}`;
 
 export default function Base64Encoder() {
   const [input, setInput] = useState('');
-  const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
-  const [isBroken, setIsBroken] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<FileIn | null>(null);
+  const [mode, setMode] = useState<Mode>('auto');
+  const [variant, setVariant] = useState<Variant>('standard');
+  const [dataUrl, setDataUrl] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const aspect = usePageAspect();
 
-  const processFile = async (file: File) => {
-    try {
-      const b64 = await fileToBase64(file);
-      setInput(b64);
-      trackEvent('file_uploaded', { tool: 'base64-converter', mime: file.type });
-    } catch (err) {
-      console.error('File read error:', err);
-    }
-  };
-
-  useFilePaste((files) => {
-    const file = files[0];
-    if (file) processFile(file);
-  });
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!input.trim()) {
-        setAnalysis(null);
-        setIsBroken(false);
-        return;
-      }
-      const result = analyzeInput(input);
-      setAnalysis(result);
-      setIsBroken(false);
-      trackEvent('tool_used', { tool: 'base64-converter', type: result.type });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [input]);
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    processFile(file);
-  };
-
-  const clear = () => {
+  const readFile = async (f: File) => {
+    setFile({ name: f.name, type: f.type || 'application/octet-stream', bytes: new Uint8Array(await f.arrayBuffer()) });
     setInput('');
-    setAnalysis(null);
-    setIsBroken(false);
-    trackEvent('clear_clicked', { tool: 'base64-converter' });
+    if (mode === 'decode') setMode('auto');
   };
+  useFilePaste((files) => files[0] && readFile(files[0]));
 
-  const getBadgeColor = (type: DetectedType) => {
-    switch (type) {
-      case 'jwt': return 'badge-purple';
-      case 'image': return 'badge-green';
-      case 'data-url': return 'badge-blue';
-      default: return 'badge-gray';
+  const jwt = useMemo(() => (file ? null : parseJwt(input)), [input, file]);
+
+  const result = useMemo(() => {
+    if (file) {
+      const b64 = bytesToBase64(file.bytes, variant);
+      return { dir: 'encode' as const, text: dataUrl ? toDataUrl(b64, file.type) : b64, inBytes: file.bytes.length };
     }
+    if (!input) return null;
+    const decode = mode === 'decode' || (mode === 'auto' && (!!jwt || looksLikeBase64(input)));
+    if (!decode) {
+      const b64 = textToBase64(input, variant);
+      return { dir: 'encode' as const, text: dataUrl ? toDataUrl(b64, 'text/plain;charset=utf-8') : b64, inBytes: new TextEncoder().encode(input).length };
+    }
+    try {
+      if (jwt) {
+        const text = JSON.stringify(jwt.payload, null, 2);
+        return { dir: 'decode' as const, text, inBytes: input.length, jwt: true };
+      }
+      const bytes = base64ToBytes(input);
+      const kind = sniff(bytes);
+      const text = kind && kind.mime !== 'image/svg+xml' ? null : asText(bytes);
+      return {
+        dir: 'decode' as const,
+        bytes,
+        kind,
+        text: text != null ? (prettyJson(text) ?? text) : '',
+        binary: text == null,
+        inBytes: input.length,
+      };
+    } catch {
+      return { dir: 'decode' as const, text: '', error: 'This is not valid Base64. Check for missing or extra characters.', inBytes: input.length };
+    }
+  }, [input, file, mode, variant, dataUrl, jwt]);
+
+  const outBytes = result ? (result.dir === 'decode' && 'bytes' in result && result.bytes ? result.bytes.length : result.text.length) : 0;
+  const preview =
+    result && result.dir === 'decode' && 'kind' in result && result.kind && result.bytes && result.kind.mime.startsWith('image/')
+      ? toDataUrl(bytesToBase64(result.bytes), result.kind.mime)
+      : file && file.type.startsWith('image/')
+        ? toDataUrl(bytesToBase64(file.bytes), file.type)
+        : null;
+
+  const download = () => {
+    if (!result) return;
+    if (result.dir === 'decode' && 'bytes' in result && result.bytes && result.binary) {
+      const kind = result.kind;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([result.bytes.slice().buffer], { type: kind?.mime ?? 'application/octet-stream' }));
+      a.download = `decoded.${kind?.ext ?? 'bin'}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      return;
+    }
+    saveText(result.text, result.dir === 'encode' ? `${file?.name ?? 'text'}.b64.txt` : 'decoded.txt');
   };
 
-  const renderJWT = () => {
-    if (!analysis?.jwtInfo) return null;
-    const { header, payload, expiry } = analysis.jwtInfo;
-    return (
-      <div className="jwt-section space-y-6">
-        <div className="flex items-center gap-2 text-brand-600 dark:text-brand-400">
-          <Key className="w-5 h-5" />
-          <h3 className="text-lg font-semibold">JWT Details</h3>
+  const swap = () => {
+    if (!result || result.error || !result.text) return;
+    setFile(null);
+    setInput(result.text);
+    setMode('auto');
+  };
+
+  /* ---------- panels ---------- */
+
+  const optionsPanel = (
+    <>
+      <PanelSection title="Base64 style" hint="Used when encoding">
+        <div className="grid grid-cols-1 gap-2">
+          {VARIANTS.map((v) => (
+            <ChoiceTile key={v.id} selected={variant === v.id} onClick={() => setVariant(v.id)} title={v.title} hint={v.hint} />
+          ))}
         </div>
-        <div className="jwt-grid">
-          <Card className="bg-gray-50/50 dark:bg-gray-800/30 border-none">
-            <CardHeader className="py-3">
-              <CardTitle className="text-sm font-medium opacity-70">Header</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <pre className="text-xs font-mono overflow-auto max-h-[300px]">
-                {JSON.stringify(header, null, 2)}
-              </pre>
-            </CardContent>
-          </Card>
-          <Card className="bg-gray-50/50 dark:bg-gray-800/30 border-none">
-            <CardHeader className="py-3">
-              <CardTitle className="text-sm font-medium opacity-70">Payload</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <pre className="text-xs font-mono overflow-auto max-h-[300px]">
-                {JSON.stringify(payload, null, 2)}
-              </pre>
-              {expiry && (
-                <div className="mt-4 flex items-center gap-2 text-xs font-medium text-gray-500">
-                  <ShieldCheck className="w-4 h-4 text-green-500" />
-                  Expires: {expiry.toLocaleString()}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
+      </PanelSection>
+      <PanelSection>
+        <ToggleRow title="Make a data URL" hint="data:…;base64, ready for HTML and CSS">
+          <Switch checked={dataUrl} onChange={() => setDataUrl(!dataUrl)} label="Make a data URL" />
+        </ToggleRow>
+      </PanelSection>
+    </>
+  );
+
+  const kindLabel = file
+    ? (sniff(file.bytes)?.label ?? file.type)
+    : result?.dir === 'decode'
+      ? jwt
+        ? 'JSON Web Token'
+        : 'kind' in result && result.kind
+          ? result.kind.label
+          : 'binary' in result && result.binary
+            ? 'Binary file'
+            : 'Text'
+      : 'Text';
+
+  const detailsPanel = (
+    <PanelSection>
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile label="Doing" value={result ? (result.dir === 'encode' ? 'Encode' : 'Decode') : '—'} />
+        <StatTile label="Found" value={result ? kindLabel : '—'} />
+        <StatTile label="In" value={result ? formatBytes(result.inBytes) : '—'} />
+        <StatTile label="Out" value={result ? formatBytes(outBytes) : '—'} />
       </div>
-    );
-  };
+      {result && result.dir === 'encode' && result.inBytes > 0 && (
+        <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Base64 is about a third bigger than the original ({Math.round((outBytes / result.inBytes - 1) * 100)}% here).</p>
+      )}
+    </PanelSection>
+  );
 
-  const renderPreview = () => {
-    if (!analysis) return null;
-    
-    // Check if it's an image (either data-url or base64)
-    const isImageData = analysis.type === 'data-url' && analysis.isImage;
-    const isBase64Img = analysis.type === 'base64' && analysis.isImage;
-    
-    let imgSrc = '';
-    if (isImageData) imgSrc = input;
-    else if (isBase64Img) imgSrc = `data:${analysis.mimeType || 'image/png'};base64,${input}`;
-    else if (analysis.type === 'base64' && !analysis.isImage && !analysis.isJson) {
-        // Try anyway for unknown base64 that might be an image
-        imgSrc = `data:image/png;base64,${input}`;
-    }
+  const fmtDate = (d?: Date) => (d ? d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+  const jwtPanel = jwt ? (
+    <>
+      <PanelSection>
+        <div className={cn('rounded-xl px-4 py-3 text-sm font-medium', jwt.expired ? 'bg-ft-pink text-[#9d174d]' : 'bg-ft-lime text-[#2f5d12]')}>
+          {jwt.expires ? (jwt.expired ? `Expired on ${fmtDate(jwt.expires)}` : `Valid until ${fmtDate(jwt.expires)}`) : 'No expiry date'}
+        </div>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <StatTile label="Signed with" value={String(jwt.header.alg)} />
+          <StatTile label="Issued" value={jwt.issued ? jwt.issued.toLocaleDateString() : '—'} />
+        </div>
+      </PanelSection>
+      <PanelSection title="Header">
+        <pre className="rounded-xl bg-[#23222a] p-4 text-[12px] leading-relaxed text-white/90 overflow-auto">{JSON.stringify(jwt.header, null, 2)}</pre>
+      </PanelSection>
+      <PanelSection title="Payload">
+        <pre className="rounded-xl bg-[#23222a] p-4 text-[12px] leading-relaxed text-white/90 overflow-auto max-h-64">{JSON.stringify(jwt.payload, null, 2)}</pre>
+        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">The signature is not checked. Never paste live tokens you do not trust this page with; nothing is sent anywhere.</p>
+      </PanelSection>
+    </>
+  ) : (
+    <PanelSection>
+      <p className="text-sm text-gray-500 dark:text-gray-400">Paste a token like eyJhbGci… to see who it is for and when it expires.</p>
+    </PanelSection>
+  );
 
-    if (!imgSrc) return null;
+  /* ---------- page ---------- */
 
-    return (
-      <div className="image-preview text-center">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-sm font-medium flex items-center gap-2">
-            <ImageIcon className="w-4 h-4 text-brand-500" />
-            Image Preview
-          </span>
-          {isBroken && (
-            <span className="text-xs text-red-500 flex items-center gap-1">
-              <AlertCircle className="w-3 h-3" /> Broken or Invalid Image Data
+  const outLabel = !result ? 'Result' : result.dir === 'encode' ? (dataUrl ? 'Data URL' : 'Base64') : jwt ? 'Token payload' : 'Decoded';
+
+  const page = (
+    <Page onFile={readFile}>
+      <PageSection
+        label={file ? 'File' : 'Your text or Base64'}
+        htmlFor="b64-input"
+        action={
+          result && !result.error && result.text ? (
+            <button type="button" className={pageAction} onClick={swap}>
+              Use result here
+            </button>
+          ) : undefined
+        }
+      >
+        {file ? (
+          <div className="flex items-center gap-3 rounded-xl bg-ft-mist dark:bg-white/5 p-3">
+            <span className="w-10 h-10 rounded-lg bg-[#232323] text-ft-lime grid place-items-center">
+              <FileText className="w-5 h-5" />
             </span>
-          )}
-        </div>
-        <img 
-          src={imgSrc} 
-          alt="Base64 Preview" 
-          onError={() => setIsBroken(true)}
-          className={isBroken ? 'opacity-20 grayscale' : ''}
-        />
-      </div>
-    );
-  };
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-ft-ink dark:text-white">{file.name}</span>
+              <span className="block text-xs text-gray-500">{formatBytes(file.bytes.length)}</span>
+            </span>
+            <button type="button" onClick={() => setFile(null)} aria-label="Remove file" className="w-8 h-8 rounded-full grid place-items-center text-gray-500 hover:bg-white dark:hover:bg-white/10">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <PageTextarea id="b64-input" ref={boxRef} value={input} onChange={setInput} mono={looksLikeBase64(input)} placeholder="Type text to encode, or paste Base64 or a token to decode. You can also drop any file here." />
+        )}
+        {note && <p className="pt-1 text-sm text-gray-500">{note}</p>}
+      </PageSection>
+      <PageSection label={outLabel} accent tint divider>
+        {preview ? (
+          <div className="flex-1 min-h-0 flex gap-4">
+            <img src={preview} alt="Preview" className="max-h-full max-w-[45%] object-contain rounded-lg ring-1 ring-black/5 bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:16px_16px]" />
+            {result?.dir === 'encode' && <PageOutput value={result.text} mono />}
+          </div>
+        ) : result && 'binary' in result && result.binary ? (
+          <p className="text-[15px] text-gray-600 dark:text-gray-300">{kindLabel} · {formatBytes(outBytes)}. Press Download to save it.</p>
+        ) : (
+          <PageOutput value={result?.text ?? ''} error={result && 'error' in result ? result.error : null} mono={result?.dir === 'encode' || !!jwt} placeholder="The result shows here as you type." />
+        )}
+      </PageSection>
+    </Page>
+  );
 
   return (
-    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-      <SEOHelmet 
-        title="Smart Base64 Converter & JWT Decoder" 
-        description="Auto-detecting Base64 encoder/decoder with JWT analysis and image previews." 
+    <div className="w-full">
+      <SEOHelmet
+        title="Base64 Encode and Decode — Text, Files, Images and JWT"
+        description="Encode text or any file to Base64 or a data URL, decode Base64 back to text, images and files, and read JWT tokens. Standard, URL-safe and MIME. Runs in your browser."
       />
-      
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
-            {analysis && (
-              <span className={`badge ${getBadgeColor(analysis.type)} uppercase tracking-wider`}>{analysis.type}</span>
-            )}
-            {analysis && (
-                <div className="text-right mr-4 hidden sm:block">
-                    <p className="text-xs text-gray-400 uppercase font-semibold">Data Size</p>
-                    <p className="text-sm font-bold text-brand-600">{formatBytes(analysis.size)}</p>
-                </div>
-            )}
-            <Button onClick={clear} variant="secondary" size="sm" className="gap-2">
-                <Trash2 className="w-4 h-4" /> Clear
-            </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        <div className="lg:col-span-12 space-y-6">
-          <Card className="border-none shadow-2xl bg-white/50 dark:bg-gray-900/50 backdrop-blur-xl ring-1 ring-gray-200 dark:ring-gray-800 overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 px-6 py-3">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-600" />
-                <span className="text-sm font-semibold uppercase tracking-wider opacity-70">Input Editor</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileUpload} 
-                  className="hidden" 
-                />
-                <Button 
-                  variant="secondary" 
-                  size="sm" 
-                  className="gap-2 h-8 text-xs border-dashed"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload File
-                </Button>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
-                  onClick={clear}
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div 
-                className="relative group group-hover:bg-gray-50/10 transition-colors"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.currentTarget.classList.add('bg-brand-50/20', 'dark:bg-brand-900/10');
-                }}
-                onDragLeave={(e) => {
-                  e.preventDefault();
-                  e.currentTarget.classList.remove('bg-brand-50/20', 'dark:bg-brand-900/10');
-                }}
-                onDrop={async (e) => {
-                    e.preventDefault();
-                    e.currentTarget.classList.remove('bg-brand-50/20', 'dark:bg-brand-900/10');
-                    const file = e.dataTransfer.files[0];
-                    if (file) {
-                        const b64 = await fileToBase64(file);
-                        setInput(b64);
-                    }
-                }}
-              >
-                {!input && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none opacity-40 select-none">
-                    <Upload className="w-12 h-12 mb-2 text-gray-400" />
-                    <p className="text-sm font-medium">Paste content or drop file here</p>
-                  </div>
-                )}
-                <div className="p-4 pr-12 min-h-[300px]">
-                  <Textarea
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    placeholder=""
-                    className="min-h-[250px] border-none focus:ring-0 px-0 resize-none bg-transparent font-mono text-sm leading-relaxed"
-                  />
-                </div>
-                <div className="absolute top-4 right-4 focus-within:opacity-100 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <CopyButton value={input} size="sm" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {analysis && (
-          <div className="lg:col-span-12 space-y-8 animate-in fade-in slide-in-from-top-4 duration-500">
-            {/* Auto-detect Results */}
-            <div className="flex flex-col gap-6">
-              {analysis.type === 'jwt' && renderJWT()}
-              {renderPreview()}
-              
-              {/* Output/Decoded Text View */}
-              {(analysis.type === 'base64' || analysis.type === 'jwt' || analysis.type === 'data-url') && !analysis.isImage && (
-                <Card className="border-none bg-brand-50/30 dark:bg-brand-900/10">
-                  <CardHeader className="flex flex-row items-center justify-between pb-2">
-                    <CardTitle className="text-sm font-semibold text-brand-700 dark:text-brand-300 flex items-center gap-2">
-                      <FileText className="w-4 h-4" />
-                      {analysis.type === 'jwt' ? 'Decoded Payload' : 'Decoded Content'}
-                    </CardTitle>
-                    <CopyButton value={analysis.decoded} size="sm" />
-                  </CardHeader>
-                  <CardContent>
-                    <pre className="text-sm font-mono whitespace-pre-wrap break-all max-h-[500px] overflow-auto">
-                      {analysis.decoded}
-                    </pre>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Data URL Generator (if input is raw text) */}
-              {analysis.type === 'text' && !analysis.isJson && input && (
-                 <Card className="border-none bg-brand-50/30 dark:bg-brand-900/10">
-                 <CardHeader className="flex flex-row items-center justify-between pb-2">
-                   <CardTitle className="text-sm font-semibold text-brand-700 dark:text-brand-300 flex items-center gap-2">
-                     <ArrowRight className="w-4 h-4" />
-                     Generated Base64
-                   </CardTitle>
-                   <CopyButton value={safeEncodeBase64(input)} size="sm" />
-                 </CardHeader>
-                 <CardContent>
-                   <p className="text-sm font-mono break-all line-clamp-6 opacity-60">
-                     {safeEncodeBase64(input)}
-                   </p>
-                 </CardContent>
-               </Card>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <Editor
+        tabs={[
+          { id: 'options', label: 'Options', icon: Settings2, content: optionsPanel },
+          { id: 'details', label: 'Details', icon: ArrowDownUp, content: detailsPanel },
+          { id: 'jwt', label: 'JWT', icon: KeyRound, content: jwtPanel },
+        ]}
+        defaultTab={jwt ? 'jwt' : undefined}
+        aspect={aspect}
+        toolbar={
+          <>
+            <ToolbarSegment
+              label="Mode"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: 'encode', label: 'Encode' },
+                { value: 'decode', label: 'Decode' },
+              ]}
+            />
+            <TextInputButtons
+              value={input || (file ? file.name : '')}
+              onChange={(v) => {
+                setFile(null);
+                setInput(v);
+              }}
+              sample={SAMPLE}
+              accept="*/*"
+              onFile={readFile}
+              focusRef={boxRef}
+              onNote={(m) => {
+                setNote(m);
+                setTimeout(() => setNote(null), 2200);
+              }}
+            />
+          </>
+        }
+        actions={
+          <>
+            <DownloadAction onClick={download} disabled={!result || !!(result && 'error' in result && result.error)} />
+            <CopyAction text={result && !('binary' in result && result.binary) ? result.text : ''} />
+          </>
+        }
+        canvas={page}
+        footer={result ? `${kindLabel} · ${formatBytes(result.inBytes)} in · ${formatBytes(outBytes)} out` : 'Auto mode encodes plain text and decodes Base64 for you'}
+      />
     </div>
   );
 }

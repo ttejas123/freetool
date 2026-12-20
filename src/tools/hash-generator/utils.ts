@@ -211,3 +211,51 @@ export function md5(input: string | Uint8Array): string {
   return (wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d)).toLowerCase();
 }
 
+
+/* ---------- used by the editor page ---------- */
+
+export type Algo = 'md5' | 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'crc32';
+export type HmacAlgo = 'sha1' | 'sha256' | 'sha384' | 'sha512';
+
+const SUBTLE: Record<Exclude<Algo, 'md5' | 'crc32'>, string> = { sha1: 'SHA-1', sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
+
+let crcTable: Uint32Array | null = null;
+export const crc32 = (bytes: Uint8Array) => {
+  if (!crcTable) {
+    crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      crcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  const out = (crc ^ 0xffffffff) >>> 0;
+  return new Uint8Array([out >>> 24, (out >>> 16) & 255, (out >>> 8) & 255, out & 255]);
+};
+
+const hexToBytes = (hex: string) => new Uint8Array(hex.match(/../g)!.map((h) => parseInt(h, 16)));
+
+/** Raw digest bytes for any algorithm. */
+export const digest = async (algo: Algo, bytes: Uint8Array): Promise<Uint8Array> => {
+  if (algo === 'md5') return hexToBytes(md5(bytes));
+  if (algo === 'crc32') return crc32(bytes);
+  return new Uint8Array(await crypto.subtle.digest(SUBTLE[algo], bytes.slice().buffer));
+};
+
+export const hmac = async (algo: HmacAlgo, bytes: Uint8Array, secret: string): Promise<Uint8Array> => {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: SUBTLE[algo] }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, bytes.slice().buffer));
+};
+
+export type Format = 'hex' | 'HEX' | 'base64';
+export const formatDigest = (b: Uint8Array, f: Format) => {
+  if (f === 'base64') {
+    let s = '';
+    b.forEach((x) => (s += String.fromCharCode(x)));
+    return btoa(s);
+  }
+  const hex = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return f === 'HEX' ? hex.toUpperCase() : hex;
+};

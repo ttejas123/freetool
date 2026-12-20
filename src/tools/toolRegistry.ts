@@ -136,7 +136,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'text-to-slug',
     name: 'Text to Slug',
-    description: 'Convert any string into a URL-friendly slug.',
+    description: 'Turn a title into a clean URL slug. Pick a separator, drop little words, set a max length, add a prefix, make a whole list unique and check it for SEO.',
     path: 'text-to-slug',
     category: 'String',
     tags: ['text', 'slug', 'url', 'seo', 'link cleaner', 'slugify'],
@@ -147,15 +147,16 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./text-to-slug')),
     faqIcon: Type,
     faq: [
-      { question: "What is a URL slug?", answer: "A URL slug is the specific part of a web address that defines a page or post. In 'example.com/blog-post', 'blog-post' is the slug." },
-      { question: "How does diacritic normalization work?", answer: "It converts accented characters like 'é', 'ö', or 'ñ' into their base Latin equivalents ('e', 'o', 'n'). This is essential for URL compatibility." },
-      { question: "Can I use emojis in slugs?", answer: "While technically possible, it is bad practice for SEO and compatibility. Our tool automatically strips emojis to ensure clean URLs." }
+      { question: "What is a URL slug?", answer: "The end part of a web address that names the page. In example.com/blog/my-first-post the slug is my-first-post." },
+      { question: "What happens to accents and symbols?", answer: "Accents become plain letters (\u00e9 \u2192 e, \u00df \u2192 ss). Turn on Spell out symbols to turn & into and, % into percent and so on." },
+      { question: "Can I make many slugs at once?", answer: "Yes. Put one title on each line. Open List to keep them unique (-2, -3) and download them as a CSV." },
+      { question: "How long should a slug be?", answer: "Short is better: 3 to 5 words, under 60 characters. Set a max length in Style and it cuts at a whole word." }
     ]
   },
   {
     id: 'base64-encoder',
     name: 'Base64 Encoder/Decoder',
-    description: 'Instantly encode or decode Base64 strings safely inside your browser.',
+    description: 'Encode or decode Base64 for text and files. It spots the type for you, shows images, decodes JWTs with their expiry, and does URL-safe and data URL output.',
     path: 'base64-encoder',
     category: 'Data',
     tags: ['base64', 'encode', 'decode', 'binary to text', 'data encoding'],
@@ -166,9 +167,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./base64-encoder')),
     faqIcon: Hash,
     faq: [
-      { question: "What is Base64 encoding used for?", answer: "Base64 is used to convert binary data (like images) into a text format that can be easily shared via URL or embedded in code." },
-      { question: "Can I encode large files?", answer: "Yes, you can upload files directly. The tool will process them in-browser and provide the Base64 string instantly." },
-      { question: "Is it safe to decode unknown Base64 strings?", answer: "Yes, our decoder simply converts the text back to its original format. It does not execute any code, making it safe for inspection." }
+      { question: "What is Base64 used for?", answer: "It turns files and binary data into plain text, so you can put them in JSON, emails, CSS or a URL." },
+      { question: "Can I encode a file?", answer: "Yes. Drop or upload any file. You get its Base64 or a ready data URL. Images show a preview." },
+      { question: "Can it read a JWT?", answer: "Yes. Paste the token and open JWT to see its header, payload and whether it has expired. The signature is not checked." },
+      { question: "Is it safe to decode unknown Base64?", answer: "Yes. Decoding only turns it back into text or a file. Nothing is run and nothing leaves your device." }
     ]
   },
   {
@@ -194,7 +196,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'timestamp-converter',
     name: 'Timestamp Converter',
-    description: 'Convert Unix timestamps to human-readable dates and vice versa.',
+    description: 'Turn Unix timestamps into dates and dates into timestamps. Works with seconds, milliseconds, microseconds and nanoseconds, shows time zones, and finds the time between two dates.',
     path: 'timestamp-converter',
     category: 'Time',
     tags: ['time', 'date', 'timestamp', 'unix', 'epoch', 'converter'],
@@ -205,15 +207,16 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./timestamp-converter')),
     faqIcon: Clock,
     faq: [
-      { question: "What is a Unix Timestamp?", answer: "A Unix timestamp is the total number of seconds (or milliseconds) that have elapsed since January 1st, 1970 (UTC). It's the standard for time storage in computing." },
-      { question: "How do I handle milliseconds?", answer: "Our tool automatically detects if your timestamp is in seconds (10 digits) or milliseconds (13 digits) and provides the correct date accordingly." },
-      { question: "Does it account for my local timezone?", answer: "Yes, we display the conversion in both UTC (Universal Coordinated Time) and your browser's current local timezone for easy comparison." }
+      { question: "What is a Unix timestamp?", answer: "The number of seconds since 1 January 1970 (UTC). Computers use it to store time." },
+      { question: "Seconds or milliseconds?", answer: "It guesses from the number of digits: 10 for seconds, 13 for milliseconds, 16 for microseconds and 19 for nanoseconds." },
+      { question: "Can I convert many at once?", answer: "Yes. Paste one per line and you get a list you can copy." },
+      { question: "Can I see the time in other cities?", answer: "Yes. Open Time zones and pick the cities your team works in." }
     ]
   },
   {
     id: 'unit-converter',
     name: 'Unit Converter',
-    description: 'Quickly convert between different units (e.g., kg to block/pound).',
+    description: 'Convert length, weight, temperature, area, volume, speed, data, time, energy, pressure, fuel, angle, power and frequency. Type in either box and see the value in every unit at once.',
     path: 'unit-converter',
     category: 'Math',
     tags: ['unit', 'convert', 'measure', 'metric', 'imperial', 'calculator'],
@@ -224,14 +227,16 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./unit-converter')),
     faqIcon: Ruler,
     faq: [
-      { question: "How accurate are the conversions?", answer: "We use high-precision mathematical constants for our conversions, typically providing accuracy up to 10 decimal places." },
-      { question: "Can I convert between different systems?", answer: "Yes, you can seamlessly convert between Metric (SI) and Imperial systems for weight, length, temperature, and more." },
+      { question: "How accurate are the conversions?", answer: "They use exact factors, like 1 inch = 2.54 cm. Pick Auto or a fixed number of decimal places in Numbers." },
+      { question: "Can I convert both ways?", answer: "Yes. Type in either the From or To box and the other one updates. Swap flips the units." },
+      { question: "Can I see all units at once?", answer: "Yes. The bottom of the page lists the value in every unit of that kind, each with a copy button." },
+      { question: "Does it keep my history?", answer: "Conversions you copy or swap are listed in History for this visit only." }
     ]
   },
   {
     id: 'bmi-calculator',
     name: 'BMI Calculator',
-    description: 'Calculate your Body Mass Index (BMI) instantly. The <strong>BMI Calculator</strong> goes far beyond elementary biometric assessment, operating as a precisely configured physiological mapping utility designed to rapidly parse asynchronous human statistical vectors. Body Mass Index calculations function as the fundamental preliminary baseline metric across expansive health logistics networks, nutritional analysis planning engines, and deeply configured academic physiological datasets globally. Historically, calculating precise metric thresholds across varying user inputs involves deploying cumbersome manual mathematical division structures frequently susceptible to localized rounding decay matrices and basic algebraic user error. Our dedicated analyzer completely rectifies structural calculation bottlenecks seamlessly. Designed to ingest bidirectional input metric parameters concurrently across localized Imperial (Lbs/Inches) and standardized Metric (Kg/Cm) logic matrices simultaneously seamlessly, users bypass intermediate calculation conversions inherently. Upon instant execution, the localized computation engine dynamically parses statistical inputs against universally established World Health Organization (WHO) threshold delineations cleanly. This precise plotting inherently classifies structural mass boundaries exactly alongside designated health vector gradients—ranging comprehensively across designated underweight, normalized optimal thresholds, and various structural overweight classification indicators. The structural aesthetic rendering embedded strictly within the BMI framework extensively visualizes output statistics. By rendering clean interactive sliding indicators mapped against colored vector thresholds natively, absorbing the designated data classification parameters is completely immediate and intuitively simple. Generating localized physiological awareness operates fluidly bridging data configuration strictly against simplified accessibility parameters natively. As a purely utilitarian diagnostic tool, capturing and validating core biometric variations handles dynamic physical monitoring seamlessly accurately. Crucially aligned alongside robust security fundamentals spanning all FreeTool utility integrations reliably, ensuring profound personal data safeguarding is our absolute priority securely. Analyzing specific physiological matrix metrics introduces distinct privacy exposure environments globally. Standard remote web-based biometric calculation utilities inherently harvest submitted physical dimensions explicitly, storing deeply personal metric data secretly across external server databases fueling targeted advertising infrastructures aggressively. The FreeTool BMI Calculator operates flawlessly isolated strictly against external network transmission vulnerabilities reliably. The mathematical equation executes flawlessly completely isolated within your strict localized browser sandbox safely without establishing any outbound data connection protocols concurrently. Consequently, running highly dynamic physiological calculation loops functions securely detached entirely against non-consensual biometric profiling risks natively.',
+    description: 'Work out your BMI in kg and cm or lb and feet. See your healthy weight range, daily calories for how active you are, an estimated body fat and your waist-to-height ratio.',
     path: 'bmi-calculator',
     category: 'Health',
     tags: ['bmi', 'health', 'fitness', 'body mass', 'weight tracker', 'fat index'],
@@ -242,9 +247,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./bmi-calculator')),
     faqIcon: Activity,
     faq: [
-      { question: "What is a 'healthy' BMI range?", answer: "For most adults, a BMI between 18.5 and 24.9 is considered within the healthy weight category according to WHO guidelines." },
-      { question: "Is BMI accurate for everyone?", answer: "BMI is a general screening tool. It may not be accurate for athletes with high muscle mass, pregnant women, or the elderly, as it doesn't distinguish between muscle and fat." },
-      { question: "Does this tool save my health data?", answer: "No. Your height and weight inputs are used only for the current calculation and are cleared as soon as you refresh or close the page." }
+      { question: "What is a healthy BMI?", answer: "For most adults, 18.5 to 24.9. For Asian adults the WHO suggests up to 23; turn on Asian limits in Settings." },
+      { question: "Is BMI right for everyone?", answer: "No. It does not tell muscle from fat, so it can be off for athletes, older people and during pregnancy. Use it as a guide." },
+      { question: "How are calories worked out?", answer: "With the Mifflin\u2013St Jeor formula, using your age, sex, height, weight and how active you are." },
+      { question: "Does this tool save my health data?", answer: "No. Everything is worked out on your device and nothing is sent or stored." }
     ]
   },
   {
@@ -269,7 +275,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'hash-generator',
     name: 'Hash Generator',
-    description: 'Instantly generate MD5, SHA-1, and SHA-256 hashes online.',
+    description: 'Make MD5, SHA-1, SHA-256, SHA-384, SHA-512 and CRC-32 hashes of text or files. Sign with a secret key (HMAC), check a hash matches, and download checksums.',
     path: 'hash-generator',
     category: 'Security',
     tags: ['hash', 'md5', 'sha', 'security', 'checksum', 'fingerprint', 'integrity'],
@@ -280,9 +286,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./hash-generator')),
     faqIcon: Hash,
     faq: [
-      { question: "What is the difference between MD5 and SHA-256?", answer: "MD5 is fast but considered cryptographically broken. SHA-256 is much more secure and is the current industry standard for data integrity." },
-      { question: "Can I verify file integrity?", answer: "Yes, by generating the hash of a file before and after transfer, you can ensure that the file was not corrupted or tampered with." },
-      { question: "Are the hashes generated securely?", answer: "Yes, all hashing is performed locally using the Web Crypto API, ensuring your original input never leaves your device." }
+      { question: "Which hash should I use?", answer: "SHA-256. MD5 and SHA-1 are fine for quick file checks but are not safe for security." },
+      { question: "Can I check a downloaded file?", answer: "Yes. Add the file, open Verify and paste the hash from the website. It tells you if they match." },
+      { question: "What is HMAC?", answer: "A hash signed with a secret key. APIs and webhooks use it to prove a message is real. Open Secret key to make one." },
+      { question: "Are my files uploaded?", answer: "No. Hashing runs in your browser; your text and files never leave your device." }
     ]
   },
   {
