@@ -629,7 +629,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'remove-background',
     name: 'Background Remover v2',
-    description: 'Extract subjects instantly with AI Magic Eraser or use Manual mode for precise chroma key removal.',
+    description: 'Cut out subjects with in-browser AI, click or box selection, chroma key or colour picking, then refine edges and erase or restore by hand.',
     path: 'remove-background',
     category: 'Creative',
     tags: ['background', 'remove', 'ai', 'magic-eraser', 'transparency', 'image', 'png', 'cutout'],
@@ -640,9 +640,9 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./remove-background')),
     faqIcon: Sparkles,
     faq: [
-      { question: "How does the Magic AI mode work?", answer: "Our Magic AI uses a deep learning model to automatically identify the main subject (person, product, or animal) and separate it from the background with pixel-perfect precision." },
-      { question: "When should I use Manual mode?", answer: "Manual mode is best for images where the AI might struggle, such as complex textures or very subtle subjects. It allows you to select a specific background color to remove." },
-      { question: "Is the AI processing private?", answer: "Yes! Everything happens locally in your browser using WASM. Your images are never uploaded to our servers, ensuring 100% privacy." }
+      { question: "How does the automatic AI work?", answer: "An open segmentation model (ISNet, or MODNet for people) runs in your browser with ONNX Runtime and estimates which pixels belong to the main subject. Results are usually good on clear subjects; hair, glass and busy backgrounds may need the Refine settings or a few brush strokes." },
+      { question: "What if the AI picks the wrong thing?", answer: "Use Click subject to point at what to keep (and right-click what to leave out), draw a box around the subject, or switch to Chroma key or Pick colours for plain or green-screen backgrounds. The Erase and Restore brushes fix any remaining area." },
+      { question: "Are my images uploaded?", answer: "No. Images are processed on your device and never uploaded. The first AI run downloads the model files (about 5–90 MB depending on quality); they are stored in your browser so later runs start faster, and you can delete them from the Remove panel." }
     ]
   },
   // ── Pipeline-only Nodes ─────────────────────────────────────────────────────

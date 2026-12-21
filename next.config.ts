@@ -10,7 +10,6 @@ const nextConfig: NextConfig = {
   // These packages use Node.js APIs and must not be bundled for the browser
   serverExternalPackages: [
     'onnxruntime-web',
-    '@imgly/background-removal',
     'tesseract.js',
     '@huggingface/transformers',
     'curlconverter',

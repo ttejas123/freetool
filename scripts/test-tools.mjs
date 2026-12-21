@@ -1,0 +1,58 @@
+/*
+ * Runs a tool's automated tests (src/tools/<tool>/__tests__) with Node's built-in test runner.
+ * The TypeScript sources are transpiled with the project's own TypeScript into a temp folder first
+ * (keeping their paths relative to src/, so imports between folders keep working), so no test
+ * framework needs to be installed.
+ *
+ *   node scripts/test-tools.mjs svg-tracer
+ *   node scripts/test-tools.mjs remove-background
+ *   KEEP=1 …   keeps the transpiled files for debugging
+ */
+import { createRequire } from 'node:module';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
+const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
+
+/** Folders (relative to src/) each tool's tests need. Browser-only files are skipped below. */
+const SUITES = {
+  'svg-tracer': ['tools/svg-tracer/core', 'tools/svg-tracer/worker', 'tools/svg-tracer/__tests__', 'lib/image'],
+  'remove-background': ['tools/remove-background/core', 'tools/remove-background/ai', 'tools/remove-background/__tests__', 'lib/image'],
+};
+/** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
+const SKIP = (f) => f.endsWith('.worker.ts') || f === 'client.ts' || f === 'session.ts' || f === 'fetchModel.ts';
+
+const suite = process.argv[2];
+if (!SUITES[suite]) {
+  console.error(`Usage: node scripts/test-tools.mjs <${Object.keys(SUITES).join('|')}>`);
+  process.exit(2);
+}
+
+const out = mkdtempSync(join(tmpdir(), `${suite}-tests-`));
+const tests = [];
+for (const dir of SUITES[suite]) {
+  const from = join(src, dir);
+  if (!existsSync(from)) continue;
+  for (const f of readdirSync(from)) {
+    if (!f.endsWith('.ts') || SKIP(f)) continue;
+    let js = ts.transpileModule(readFileSync(join(from, f), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+    // "@/x" → relative path, and relative imports need explicit extensions in Node
+    js = js.replace(/(from\s+['"])@\/([^'"]+)(['"])/g, (_, a, p, b) => `${a}${relative(join(src, dir), join(src, p)).replace(/\\/g, '/').replace(/^(?!\.)/, './')}${b}`);
+    js = js.replace(/(from\s+['"])(\.{1,2}\/[^'"]+)(['"])/g, (_, a, p, b) => `${a}${p}.mjs${b}`);
+    mkdirSync(join(out, dir), { recursive: true });
+    const target = join(out, dir, f.replace(/\.ts$/, '.mjs'));
+    writeFileSync(target, js);
+    if (dir.endsWith('__tests__') && f.endsWith('.test.ts')) tests.push(target);
+  }
+}
+
+const res = spawnSync(process.execPath, ['--test', ...tests], { stdio: 'inherit' });
+if (process.env.KEEP) console.log(`Transpiled files kept in ${out}`);
+else rmSync(out, { recursive: true, force: true });
+if (res.status !== 0) console.error(`\nFailing tests (sources in src/tools/${suite}/__tests__)`);
+process.exit(res.status ?? 1);

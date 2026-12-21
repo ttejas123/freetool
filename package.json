@@ -8,7 +8,8 @@
     "start": "npx serve@latest out",
     "preview": "npx serve@latest out",
     "lint": "eslint .",
-    "test:svg-tracer": "node scripts/test-svg-tracer.mjs",
+    "test:svg-tracer": "node scripts/test-tools.mjs svg-tracer",
+    "test:remove-background": "node scripts/test-tools.mjs remove-background",
     "deploy:models": "node scripts/upload-models.mjs"
   },
   "dependencies": {
@@ -19,8 +20,6 @@
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
     "@huggingface/transformers": "^4.1.0",
-    "@imgly/background-removal": "^1.7.0",
-    "@imgly/background-removal-data": "^1.4.5",
     "@monaco-editor/react": "^4.7.0",
     "@supabase/supabase-js": "^2.100.0",
     "@types/chroma-js": "^3.1.2",
