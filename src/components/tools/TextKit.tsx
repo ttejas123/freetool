@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, ClipboardPaste, Copy, Download, FileUp, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { toolbarPrimary, toolbarSecondary } from './Editor';
+import { InfoTip, toolbarPrimary, toolbarSecondary, useHintMode } from './Editor';
 
 /*
  * Pieces for text tools inside the Canva-style editor (first used by the Case Converter):
@@ -271,15 +271,21 @@ export const StatTile = ({ label, value }: { label: string; value: React.ReactNo
 );
 
 /** A switch row with a title and a short hint, for panels. */
-export const ToggleRow = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => (
-  <div className="py-3.5 flex items-center justify-between gap-4">
-    <span className="min-w-0">
-      <span className="block text-[15px] font-medium text-ft-ink dark:text-white">{title}</span>
-      {hint && <span className="block text-sm text-gray-500 dark:text-gray-400">{hint}</span>}
-    </span>
-    {children}
-  </div>
-);
+export const ToggleRow = ({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) => {
+  const info = useHintMode() === 'info';
+  return (
+    <div className={cn('flex items-center justify-between gap-4', info ? 'py-2.5' : 'py-3.5')}>
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[15px] font-medium text-ft-ink dark:text-white">
+          {title}
+          {hint && info && <InfoTip text={hint} label={`About ${title}`} />}
+        </span>
+        {hint && !info && <span className="block text-sm text-gray-500 dark:text-gray-400">{hint}</span>}
+      </span>
+      {children}
+    </div>
+  );
+};
 
 /** A choice tile with a title and a small hint (selected = purple ring), for panels. */
 export const ChoiceTile = ({

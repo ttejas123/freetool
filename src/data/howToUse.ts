@@ -30,7 +30,7 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'json-formatter': [
     { title: 'Paste your JSON', scene: 'paste', label: '{"name":"Ada"}' },
-    { title: 'Press Format', scene: 'run', label: 'Format' },
+    { title: 'Fix errors or pick a view', scene: 'pick', options: ['Pretty', 'Tree', 'TypeScript', 'YAML'] },
     { title: 'Copy or download it', scene: 'copy', label: '{ "name": "Ada" }' },
   ],
   'password-generator': [
@@ -69,9 +69,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'See BMI, healthy weight and calories', scene: 'result', label: 'BMI 22.9 · Healthy' },
   ],
   'random-data': [
-    { title: 'Choose your fields', scene: 'pick', options: ['Name', 'Email', 'City', 'Date'] },
-    { title: 'Generate the rows', scene: 'run', label: 'Generate' },
-    { title: 'Download as JSON, CSV or SQL', scene: 'download', label: 'data.csv' },
+    { title: 'Pick a template or your own fields', scene: 'pick', options: ['Users', 'Products', 'Orders', 'Logs'] },
+    { title: 'Set rows and country', scene: 'run', label: 'New data' },
+    { title: 'Download as JSON, CSV, SQL or Excel', scene: 'download', label: 'users.csv' },
   ],
   'hash-generator': [
     { title: 'Type text or add a file', scene: 'type', label: 'hello' },
@@ -109,13 +109,18 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Download the PDF', scene: 'download', label: 'letter.pdf' },
   ],
   'diff-checker': [
-    { title: 'Paste the first text', scene: 'paste', label: 'Hello world' },
-    { title: 'Paste the second text', scene: 'paste', label: 'Hello there' },
+    { title: 'Paste both versions', scene: 'paste', label: 'Hello world' },
+    { title: 'Compare by lines, words or letters', scene: 'pick', options: ['Lines', 'Words', 'Letters'] },
     { title: 'See what changed', scene: 'result', label: '1 word changed' },
   ],
+  'parquet-converter': [
+    { title: 'Paste data or add a file', scene: 'upload', label: 'orders.xlsx' },
+    { title: 'Pick what to turn it into', scene: 'pick', options: ['CSV', 'JSON', 'Excel', 'SQL'] },
+    { title: 'Download or copy it', scene: 'download', label: 'orders.csv' },
+  ],
   'compression-tool': [
-    { title: 'Paste text or JSON', scene: 'paste', label: '{"items":[…]}' },
-    { title: 'Press Compress', scene: 'run', label: 'Compress' },
+    { title: 'Paste text or drop a file', scene: 'paste', label: '{"items":[…]}' },
+    { title: 'Pick Pack or Unpack', scene: 'pick', options: ['Pack', 'Unpack', 'Gzip', 'Zlib'] },
     { title: 'Copy the smaller result', scene: 'copy', label: '68% smaller' },
   ],
   'data-visualizer': [
@@ -178,11 +183,6 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Pick a target size', scene: 'pick', options: ['500 KB', '100 KB', '1 MB', 'Web'] },
     { title: 'Download the smaller file', scene: 'download', label: 'photo-small.jpg' },
   ],
-  'parquet-converter': [
-    { title: 'Add a data file', scene: 'upload', label: 'data.parquet' },
-    { title: 'Pick the output', scene: 'pick', options: ['CSV', 'JSON', 'Excel', 'Parquet'] },
-    { title: 'Download it', scene: 'download', label: 'data.csv' },
-  ],
   'js-compiler': [
     { title: 'Write your code', scene: 'type', label: "console.log('hi')" },
     { title: 'Press Run', scene: 'run', label: 'Run' },
@@ -195,7 +195,7 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'curl-converter': [
     { title: 'Paste a cURL command', scene: 'paste', label: 'curl https://api.example…' },
-    { title: 'Pick a language', scene: 'pick', options: ['Python', 'JS', 'Go', 'PHP'] },
+    { title: 'Pick a language or library', scene: 'pick', options: ['Python', 'JS', 'Go', 'PHP'] },
     { title: 'Copy the code', scene: 'copy', label: 'requests.get(url)' },
   ],
   'notes-app': [

@@ -96,7 +96,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'json-formatter',
     name: 'JSON Formatter',
-    description: 'Format, validate, and minify JSON data instantly with deep tree view.',
+    description: 'Make JSON easy to read, find what’s wrong and fix it in one tap. Browse it as a tree, pull out values, or turn it into TypeScript, YAML or CSV.',
     path: 'json-formatter',
     category: 'Data',
     tags: ['json', 'format', 'dev', 'data', 'pretty print', 'validator', 'minify', 'beautify'],
@@ -109,8 +109,10 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: FileJson,
     faq: [
       { question: "Is my JSON data sent to any server?", answer: "No, all formatting and validation happen locally in your browser. Your data never leaves your computer." },
-      { question: "Can it handle large JSON files?", answer: "Yes, our tool is optimized to process large JSON datasets (up to several MBs) without freezing your browser." },
-      { question: "What happens if my JSON is invalid?", answer: "The tool will highlight the exact line and provide an error message to help you fix any syntax issues." }
+      { question: "Can it handle large JSON files?", answer: "Yes. Files of several MB stay smooth, and the tree view only draws the rows you can see." },
+      { question: "What happens if my JSON is invalid?", answer: "It shows the line and column with a plain-English reason, like “Keys need double quotes”. Press Fix it to repair common slips such as trailing commas, single quotes, comments or Python’s True and None." },
+      { question: "Can I pull out just some values?", answer: "Yes. In Find, type a path like menu[*].price to list every price, or search for any key or value." },
+      { question: "Can it make TypeScript types from JSON?", answer: "Yes. Pick TypeScript in the view switch and copy the interfaces. YAML and CSV are there too." }
     ]
   },
   {
@@ -256,10 +258,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'random-data',
     name: 'Random Data Generator',
-    description: 'Generate customizable mock data for testing APIs. The <strong>Random Data Generator</strong> is explicitly positioned as a deeply essential QA orchestration and localized debugging protocol natively built for aggressive software architects managing sophisticated database configuration structures locally. Testing expansive frontend arrays, rendering intense virtualized document schemas, and precisely stressing isolated local RESTful endpoints demands extensive volumes of highly normalized, structurally randomized JSON dataset payloads reliably. Hand-constructing dense 10,000 parameter mock variable objects strictly mirroring real-world relational database configurations inherently causes extreme manual fatigue and unmitigated testing velocity decay globally. By seamlessly executing complex internal node randomization logic natively, this specialized system drastically constructs heavily normalized dummy environments seamlessly exactly mimicking verified structural topologies. You retain explicitly granular configuration options cleanly driving the engine seamlessly parsing unique first names, mapped geo-coordinates, deeply structured organizational titles, completely realistic contact phone patterns exactly matching E.164 configurations, and structured ISO string datetime formatting perfectly. Instantly customize extensive object boundary parameters deeply defining exact looping iterators effortlessly scaling payload size dynamically upwards toward comprehensive structural limits confidently without backend calculation errors simultaneously. The structural utility entirely supports native localized cross-platform integration formatting precisely outputting verified structural templates mapped perfectly toward pure JSON objects securely or easily porting generated datasets into comma-separated values (CSV) logic perfectly. Bypassing deeply cumbersome manual parsing structures securely accelerates rapid UI pagination debugging precisely while accurately mapping frontend DOM stress metrics efficiently checking deeply nested dataset structures cleanly simultaneously minimizing generalized API endpoint latency issues perfectly locally. Significantly amplifying explicit security parameter thresholds uniquely defining our architectural parameters structurally, generating uncompromised test logic securely isolates deeply customized schema configuration mapping fundamentally. Traditional mock generation frameworks operating broadly online aggressively siphon mapped database parameter keys globally analyzing your exclusive structural topologies securely. The FreeTool architecture absolutely prevents data egress seamlessly executing totally internal dummy string construction logic dynamically localized perfectly across your browser environments aggressively operating devoid entirely regarding external web socket network transmissions securely minimizing confidential organizational infrastructure leaks exactly flawlessly entirely offline seamlessly comprehensively reliably securely fundamentally structurally securely exclusively natively practically natively fundamentally structurally uniquely perfectly aggressively fully entirely seamlessly universally reliably globally comprehensively securely natively.',
+    description: 'Make realistic fake data for testing: names, emails, addresses, prices, dates and more. Start from a template, pick a country, and get up to 10,000 rows as JSON, CSV, SQL or Excel.',
     path: 'random-data',
     category: 'Data',
-    tags: ['random', 'data', 'mock', 'json', 'faker', 'test data', 'dataset'],
+    tags: ['random', 'data', 'mock', 'json', 'faker', 'test data', 'dataset', 'fake data', 'dummy data', 'csv', 'sql'],
     inputType: [],
     outputType: ['json', 'csv'],
     icon: Database,
@@ -267,9 +269,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./random-data')),
     faqIcon: Database,
     faq: [
-      { question: "Is the data truly unique?", answer: "We use the powerful Faker.js library to ensure a high degree of variety and realism in the generated datasets." },
-      { question: "Can I use this data for production?", answer: "While the data looks real, it is completely synthetic and intended for testing, development, and demonstration purposes only." },
-      { question: "What export formats are supported?", answer: "You can download your generated data in JSON format, which is ready to be imported into most modern databases." }
+      { question: "Is any of this data real?", answer: "No. Every name, email, address and card number is made up, so it's safe for demos and tests. Card numbers pass format checks but can't be charged." },
+      { question: "Can I get the same data again?", answer: "Yes. Settings shows a seed number. The same number, fields and country always make the same rows, so you can share it with your team." },
+      { question: "Can I make nested JSON?", answer: "Yes. Add a group for objects like customer { name, email }, or turn on Make it a list for arrays. CSV and Excel flatten them into columns like customer.name." },
+      { question: "Which formats can I download?", answer: "JSON, JSON Lines, CSV, TSV, Excel, Parquet, SQL, Markdown, HTML, XML and YAML." }
     ]
   },
   {
@@ -413,7 +416,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'diff-checker',
     name: 'Diff Checker',
-    description: 'Compare text and JSON differences with side-by-side or inline view.',
+    description: 'Paste two versions and see exactly what changed, line by line or word by word. Ignore spaces or capitals, compare JSON fairly, and download a patch.',
     path: 'diff-checker',
     category: 'Developer',
     tags: ['diff', 'compare', 'text', 'json', 'code diff', 'mergely'],
@@ -424,18 +427,19 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./diff-checker')),
     faqIcon: FileDiff,
     faq: [
-      { question: "How does the 'Granularity' setting work?", answer: "It determines the smallest unit of comparison. 'Line' compares entire lines, while 'Word' and 'Char' highlight specific differences within those lines." },
-      { question: "Can I compare JSON objects?", answer: "Yes, enable 'JSON Mode' and the tool will automatically format and normalize your JSON strings before comparing them." },
+      { question: "What’s the difference between Lines, Words and Letters?", answer: "Lines shows the two versions side by side and marks the changed words inside each line. Words and Letters show one flowing text with removed parts in red and new parts in green, which suits essays and short strings." },
+      { question: "Can I compare JSON objects?", answer: "Yes. Turn on Compare as JSON in Clean up. Both sides are formatted and their keys sorted, so only real changes show." },
+      { question: "Can I ignore small differences?", answer: "Yes. You can ignore spaces, capital letters and empty lines, or sort lines A–Z for lists where order doesn’t matter." },
       { question: "Is my data privacy protected?", answer: "Yes, the entire comparison logic runs in your browser's memory. No text is sent to our servers, keeping your notes 100% secure." }
     ]
   },
   {
     id: 'compression-tool',
     name: 'Compression Tool',
-    description: 'Gzip compress and decompress text or JSON payloads instantly.',
+    description: 'Pack text, JSON or files with gzip, zlib or deflate into Base64, URL-safe or hex text, and unpack them again. It detects the method for you.',
     path: 'compression-tool',
     category: 'Data',
-    tags: ['compress', 'gzip', 'data', 'payload', 'size reduction'],
+    tags: ['compress', 'gzip', 'zlib', 'deflate', 'decompress', 'base64', 'gz', 'data', 'payload', 'size reduction'],
     inputType: ['text', 'json'],
     outputType: ['text', 'json'],
     acceptsHandoff: true,
@@ -444,9 +448,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./compression-tool')),
     faqIcon: Minimize2,
     faq: [
-      { question: "Which compression algorithms are used?", answer: "We primarily use Gzip (Zlib) for high-efficiency text compression. The output is provided as a Base64 string for easy transport." },
-      { question: "What compression results can I expect?", answer: "For typical JSON or repetitive text, you can often see size reductions of 70% to 90%. Use the 'savings' badge in the output panel to see your results." },
-      { question: "Can I decompress data from other sources?", answer: "Yes, as long as the data was compressed using standard Gzip/Zlib and is provided in a Base64 format." }
+      { question: "Gzip, Zlib or Raw deflate: which should I pick?", answer: "Gzip for .gz files and web servers. Zlib for most code libraries (it's the default here). Raw deflate is a few bytes smaller but has no header, so the other side must know to expect it. The Sizes tab compares all three." },
+      { question: "What results can I expect?", answer: "JSON and repetitive text often shrink by 70–90%. Very short text can end up bigger once written as Base64, because packing needs some room for itself." },
+      { question: "Can I unpack data from other apps?", answer: "Yes. Paste Base64, URL-safe Base64 or hex, or drop a .gz file. Detect works out whether it's gzip, zlib or raw deflate." },
+      { question: "Is anything uploaded?", answer: "No. Packing and unpacking run in your browser, for text and files alike." }
     ]
   },
   {
@@ -688,16 +693,23 @@ export const toolRegistry: RegistryTool[] = [
   },
   {
     id: 'parquet-converter',
-    name: 'Parquet to CSV/JSON',
-    description: 'Extract data from Apache Parquet files into readable CSV or JSON formats.',
+    name: 'Data Converter',
+    description: 'Turn CSV, JSON, Excel or Parquet into any of 11 formats, including SQL, Markdown and YAML. Pick and rename columns and remove duplicates on the way.',
     path: 'data-converter',
     category: 'Data',
-    tags: ['parquet', 'csv', 'json', 'convert', 'big data', 'extraction'],
-    inputType: ['parquet'],
-    outputType: ['csv', 'json'],
+    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'convert', 'csv to json', 'json to csv', 'sql', 'yaml', 'markdown table', 'big data'],
+    inputType: ['parquet', 'csv', 'json', 'text'],
+    outputType: ['csv', 'json', 'text'],
     icon: FileCode,
     type: 'light',
     component: lazy(() => import('./data-converter')),
+    faqIcon: FileCode,
+    faq: [
+      { question: "Which formats can it read and write?", answer: "It reads CSV, TSV, JSON, JSON Lines, Excel (.xlsx, .xls, .ods) and Parquet. It writes all of those plus Markdown, HTML, SQL, XML and YAML." },
+      { question: "Can I paste a table from Excel or Google Sheets?", answer: "Yes. Copy the cells and paste them in. They come in as tab-separated text, and it's detected automatically." },
+      { question: "What happens to nested JSON?", answer: "Nested objects become columns like address.city, so they fit a table. Turn on Nest dotted names to rebuild them when you save as JSON, YAML or XML." },
+      { question: "Are my files uploaded?", answer: "No. Everything is read and converted in your browser, so private data stays on your device." }
+    ]
   },
   {
     id: 'js-compiler',
@@ -740,7 +752,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'curl-converter',
     name: 'cURL to Code Converter',
-    description: 'Transform cURL commands into clean, executable code for Python, JavaScript, Go, PHP, and more instantly.',
+    description: 'Paste a cURL command and get ready-to-run code in Python, JavaScript, Go, PHP and 30+ more. See what the request sends and hide tokens before sharing.',
     path: 'curl-converter',
     category: 'Programming',
     tags: ['curl', 'convert', 'python', 'javascript', 'api', 'dev', 'http', 'request'],
@@ -751,9 +763,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./curl-converter')),
     faqIcon: Terminal,
     faq: [
-      { question: "How does the conversion work?", answer: "We use a port of the popular 'curlconverter' library that parses the raw cURL command and generates idiomatic code snippets for your target language." },
-      { question: "Are my API keys and tokens safe?", answer: "Yes. All processing is done locally in your browser. Your sensitive headers and credentials never leave your machine, making it safe for production workflows." },
-      { question: "Which languages are supported?", answer: "Currently, we support Python (Requests), JavaScript (Fetch/Axios), Node.js, Go, PHP, Rust, Java, and C# out of the box." }
+      { question: "How do I get a cURL command from my browser?", answer: "Open DevTools (F12), go to the Network tab, right-click a request and choose Copy → Copy as cURL. Windows (cmd) copies work too." },
+      { question: "Are my API keys and tokens safe?", answer: "Yes. Everything runs in your browser and nothing is sent anywhere. Turn on Hide secrets to swap tokens, cookies and passwords for YOUR_SECRET before you share the code." },
+      { question: "Which languages are supported?", answer: "Python, JavaScript, Node.js, Go, PHP, Java, C#, Rust, Ruby, Swift, Kotlin, Dart and more, plus libraries like Axios, Guzzle and OkHttp, and PowerShell, HTTPie, Wget, HAR and raw HTTP." },
+      { question: "Can I see what the request sends?", answer: "Yes. The Request tab breaks it into method, address, query, headers, sign-in and body." }
     ]
   },
   {

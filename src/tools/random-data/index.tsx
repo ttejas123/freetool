@@ -1,547 +1,506 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+/*
+ * Random data generator in the Canva-style editor:
+ *   panels Templates / Fields / Settings on the left,
+ *   a page with the generated rows (as a table or as text),
+ *   rows, "New data" and the format in the top bar, Download and Copy on the right.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import type { Faker } from '@faker-js/faker';
+import { ChevronDown, LayoutTemplate, ListPlus, Plus, RefreshCw, Settings2, SlidersHorizontal, Trash2, FolderPlus } from 'lucide-react';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { CopyButton } from '../../components/ui/CopyButton';
-import { Database, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Table2, Code2, FileText, Download, LayoutTemplate } from 'lucide-react';
-import {
-  FIELD_TYPES, generateRecord, toCSV, toSQL
-} from './generators';
-import type { FieldDef, FieldType } from './generators';
+import { Editor, PanelSection, toolbarSecondary } from '@/components/tools/Editor';
+import { Range } from '@/components/tools/PanelControls';
+import { SelectField, Switch, fieldClass } from '@/components/tools/Studio';
+import { ChoiceTile, CopyAction, DownloadAction, Page, PageSection, ToggleRow, pageAction, usePageAspect } from '@/components/tools/TextKit';
+import { useToolStore } from '../../store/toolStore';
+import { cn } from '@/lib/utils';
+import { OUTPUTS, flatten, columnsOf, formatBytes, outInfo, toBlob, toText, yamlOf, type OutFormat, type OutOptions } from '../data-converter/utils';
+import { DECIMALS, FIELD_TYPES, NUMERIC, generateRecord, type FieldDef, type FieldType } from './generators';
 
-let _id = Date.now();
-const nextId = () => `field-${++_id}`;
+let _id = 0;
+const nid = () => `f${++_id}`;
+const F = (name: string, type: FieldType, config: FieldDef['config'] = {}, extra: Partial<FieldDef> = {}): FieldDef => ({ id: nid(), name, type, config, ...extra });
+const G = (name: string, fields: FieldDef[], list?: number): FieldDef => ({ id: nid(), name, type: 'word', config: {}, isNested: true, nestedFields: fields, isArray: !!list, arrayCount: list });
 
-const PRESETS: Record<string, { label: string; fields: FieldDef[] }> = {
-  student: {
-    label: 'Student Profile',
-    fields: [
-      { id: nextId(), name: 'id', type: 'uuid', config: {} },
-      { id: nextId(), name: 'full_name', type: 'fullName', config: {} },
-      { id: nextId(), name: 'university', type: 'company', config: {} },
-      { id: nextId(), name: 'major', type: 'jobArea', config: {} },
-      { id: nextId(), name: 'gpa', type: 'float', config: { min: 2, max: 4, decimals: 2 } },
-      { id: nextId(), name: 'graduation_year', type: 'integer', config: { min: 2024, max: 2028 } },
-    ]
+const TEMPLATES: { id: string; title: string; hint: string; make: () => FieldDef[] }[] = [
+  {
+    id: 'users',
+    title: 'Users',
+    hint: 'Sign-ups for an app',
+    make: () => [F('id', 'rowNumber'), F('name', 'fullName'), F('email', 'email'), F('phone', 'phone'), F('city', 'city'), F('plan', 'oneOf', { list: 'Free, Pro, Team' }), F('joined', 'pastDate'), F('active', 'boolean')],
   },
-  books: {
-    label: 'Book Store',
-    fields: [
-      { id: nextId(), name: 'id', type: 'uuid', config: {} },
-      { id: nextId(), name: 'title', type: 'productName', config: {} },
-      { id: nextId(), name: 'author', type: 'uuid', config: {}, isNested: true, nestedFields: [
-        { id: nextId(), name: 'firstName', type: 'firstName', config: {} },
-        { id: nextId(), name: 'lastName', type: 'lastName', config: {} },
-      ]},
-      { id: nextId(), name: 'genre', type: 'productCategory', config: {} },
-      { id: nextId(), name: 'isbn', type: 'isbn', config: {} },
-      { id: nextId(), name: 'rating', type: 'float', config: { min: 0, max: 5, decimals: 1 } },
-      { id: nextId(), name: 'tags', type: 'word', config: {}, isArray: true, arrayCount: 3 },
-    ]
+  {
+    id: 'products',
+    title: 'Products',
+    hint: 'A shop catalogue',
+    make: () => [F('sku', 'sku'), F('name', 'productName'), F('category', 'productCategory'), F('price', 'price', { min: 5, max: 250, decimals: 2 }), F('stock', 'integer', { min: 0, max: 400 }), F('description', 'productDescription')],
   },
-  food: {
-    label: 'Food Recipes',
-    fields: [
-      { id: nextId(), name: 'id', type: 'uuid', config: {} },
-      { id: nextId(), name: 'dish', type: 'dish', config: {} },
-      { id: nextId(), name: 'cuisine', type: 'cuisine', config: {} },
-      { id: nextId(), name: 'price', type: 'price', config: {} },
-      { id: nextId(), name: 'calories', type: 'integer', config: { min: 100, max: 1200 } },
-      { id: nextId(), name: 'ingredients', type: 'ingredient', config: {}, isArray: true, arrayCount: 4 },
-    ]
+  {
+    id: 'orders',
+    title: 'Orders',
+    hint: 'With customer and items',
+    make: () => [
+      F('order_id', 'uuid'),
+      F('placed', 'recentDate'),
+      F('status', 'oneOf', { list: 'paid, shipped, delivered, refunded' }),
+      G('customer', [F('name', 'fullName'), F('email', 'email'), F('city', 'city')]),
+      G('items', [F('product', 'productName'), F('qty', 'integer', { min: 1, max: 4 }), F('price', 'price', { min: 5, max: 120 })], 2),
+      F('total', 'amount', { min: 10, max: 600 }),
+    ],
   },
-  employee: {
-    label: 'Employee Directory',
-    fields: [
-      { id: nextId(), name: 'id', type: 'uuid', config: {} },
-      { id: nextId(), name: 'name', type: 'fullName', config: {} },
-      { id: nextId(), name: 'job_title', type: 'jobTitle', config: {} },
-      { id: nextId(), name: 'department', type: 'department', config: {} },
-      { id: nextId(), name: 'salary', type: 'integer', config: { min: 45000, max: 180000 } },
-      { id: nextId(), name: 'manager', type: 'uuid', config: {}, isNested: true, nestedFields: [
-        { id: nextId(), name: 'name', type: 'fullName', config: {} },
-        { id: nextId(), name: 'email', type: 'email', config: {} },
-      ]},
-    ]
+  {
+    id: 'employees',
+    title: 'Employees',
+    hint: 'A staff list',
+    make: () => [F('id', 'rowNumber'), F('name', 'fullName'), F('job_title', 'jobTitle'), F('department', 'department'), F('salary', 'integer', { min: 30000, max: 160000 }), F('start_date', 'pastDate'), G('manager', [F('name', 'fullName'), F('email', 'email')])],
   },
-  realestate: {
-    label: 'Real Estate',
-    fields: [
-      { id: nextId(), name: 'id', type: 'uuid', config: {} },
-      { id: nextId(), name: 'address', type: 'streetAddress', config: {} },
-      { id: nextId(), name: 'price', type: 'amount', config: {} },
-      { id: nextId(), name: 'property_type', type: 'productMaterial', config: {} },
-      { id: nextId(), name: 'specs', type: 'uuid', config: {}, isNested: true, nestedFields: [
-        { id: nextId(), name: 'bedrooms', type: 'integer', config: { min: 1, max: 5 } },
-        { id: nextId(), name: 'bathrooms', type: 'integer', config: { min: 1, max: 3 } },
-        { id: nextId(), name: 'sqft', type: 'integer', config: { min: 600, max: 8000 } },
-      ]},
-      { id: nextId(), name: 'features', type: 'word', config: {}, isNested: true, isArray: true, arrayCount: 3, nestedFields: [
-        { id: nextId(), name: 'feature', type: 'word', config: {} }
-      ]},
-    ]
-  }
+  {
+    id: 'students',
+    title: 'Students',
+    hint: 'Grades and courses',
+    make: () => [F('id', 'rowNumber'), F('name', 'fullName'), F('age', 'age', { min: 17, max: 26 }), F('course', 'oneOf', { list: 'Maths, Physics, History, Design, Biology' }), F('gpa', 'float', { min: 2, max: 4, decimals: 2 }), F('graduates', 'integer', { min: 2026, max: 2030 })],
+  },
+  {
+    id: 'books',
+    title: 'Books',
+    hint: 'A small library',
+    make: () => [F('isbn', 'isbn'), F('title', 'words'), G('author', [F('first_name', 'firstName'), F('last_name', 'lastName')]), F('rating', 'float', { min: 1, max: 5, decimals: 1 }), F('tags', 'word', {}, { isArray: true, arrayCount: 3 })],
+  },
+  {
+    id: 'recipes',
+    title: 'Recipes',
+    hint: 'Dishes and ingredients',
+    make: () => [F('id', 'rowNumber'), F('dish', 'dish'), F('calories', 'integer', { min: 120, max: 1100 }), F('price', 'price', { min: 3, max: 30 }), F('ingredients', 'ingredient', {}, { isArray: true, arrayCount: 4 })],
+  },
+  {
+    id: 'servers',
+    title: 'Server logs',
+    hint: 'Requests and IPs',
+    make: () => [F('time', 'recentDate'), F('ip', 'ipv4'), F('method', 'oneOf', { list: 'GET, GET, GET, POST, PUT, DELETE' }), F('path', 'slug'), F('status', 'oneOf', { list: '200, 200, 200, 201, 304, 404, 500' }), F('ms', 'integer', { min: 4, max: 900 }), F('agent', 'userAgent')],
+  },
+];
+
+const LOCALES: { id: string; label: string }[] = [
+  { id: 'en_US', label: 'United States' },
+  { id: 'en_GB', label: 'United Kingdom' },
+  { id: 'en_IN', label: 'India' },
+  { id: 'en_AU', label: 'Australia' },
+  { id: 'de', label: 'Germany' },
+  { id: 'fr', label: 'France' },
+  { id: 'es', label: 'Spain' },
+  { id: 'it', label: 'Italy' },
+  { id: 'pt_BR', label: 'Brazil' },
+  { id: 'ja', label: 'Japan' },
+];
+
+/** One import per country so the bundler can split them; each loads only when picked. */
+const LOCALE_IMPORTS: Record<string, () => Promise<{ faker: Faker }>> = {
+  en_US: () => import('@faker-js/faker/locale/en_US'),
+  en_GB: () => import('@faker-js/faker/locale/en_GB'),
+  en_IN: () => import('@faker-js/faker/locale/en_IN'),
+  en_AU: () => import('@faker-js/faker/locale/en_AU'),
+  de: () => import('@faker-js/faker/locale/de'),
+  fr: () => import('@faker-js/faker/locale/fr'),
+  es: () => import('@faker-js/faker/locale/es'),
+  it: () => import('@faker-js/faker/locale/it'),
+  pt_BR: () => import('@faker-js/faker/locale/pt_BR'),
+  ja: () => import('@faker-js/faker/locale/ja'),
+};
+const fakers = new Map<string, Promise<Faker>>();
+const loadFaker = (loc: string) => {
+  if (!fakers.has(loc)) fakers.set(loc, (LOCALE_IMPORTS[loc] ?? LOCALE_IMPORTS.en_US)().then((m) => m.faker));
+  return fakers.get(loc)!;
 };
 
-const DEFAULT_FIELDS: FieldDef[] = PRESETS.student.fields;
+const GROUPS = [...new Set(FIELD_TYPES.map((t) => t.category))];
+const newSeed = () => Math.floor(Math.random() * 1_000_000);
+const PREVIEW_ROWS = 200;
+const PREVIEW_CHARS = 120_000;
 
-type OutputFormat = 'json' | 'csv' | 'sql';
-type ViewMode = 'raw' | 'table';
+/* ---------- field editor ---------- */
 
-// ── Type selector drop-down ───────────────────────────────────────────────────
+const smallInput = 'h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent px-2.5 text-sm text-ft-ink dark:text-white focus:outline-none focus:border-ft-purple';
+
 function TypeSelect({ value, onChange }: { value: FieldType; onChange: (t: FieldType) => void }) {
-  const groupedTypes = useMemo(() => {
-    const groups: Record<string, typeof FIELD_TYPES> = {};
-    FIELD_TYPES.forEach(ft => {
-      const cat = ft.category || 'General';
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push(ft);
-    });
-    return groups;
-  }, []);
-
   return (
-    <div className="relative">
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value as FieldType)}
-        aria-label="Field Type"
-        className="w-full text-xs appearance-none pl-2 pr-6 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
-      >
-        {Object.entries(groupedTypes).map(([cat, types]) => (
-          <optgroup key={cat} label={cat}>
-            {types.map(ft => (
-              <option key={ft.id} value={ft.id}>{ft.label}</option>
+    <div className="relative min-w-0 flex-1">
+      <select value={value} onChange={(e) => onChange(e.target.value as FieldType)} aria-label="Kind of data" className={cn(smallInput, 'w-full appearance-none pl-2 pr-6 text-[13px] cursor-pointer')}>
+        {GROUPS.map((g) => (
+          <optgroup key={g} label={g}>
+            {FIELD_TYPES.filter((t) => t.category === g).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
             ))}
           </optgroup>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3 h-3 text-zinc-400" />
+      <ChevronDown className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
     </div>
   );
 }
 
-// ── Config panel for types that need it ──────────────────────────────────────
-function FieldConfig({ field, onChange }: { field: FieldDef; onChange: (c: Record<string, any>) => void }) {
-  if (field.type === 'integer' || field.type === 'float' || field.type === 'amount' || field.type === 'price') {
-    return (
-      <div className="flex gap-2 mt-1">
-        <div className="flex-1">
-          <label className="text-[10px] text-zinc-400 uppercase font-bold px-1">Min</label>
-          <input type="number" placeholder="min" value={field.config.min ?? ''} onChange={e => onChange({ ...field.config, min: +e.target.value })}
-            className="w-full text-xs px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none" />
-        </div>
-        <div className="flex-1">
-          <label className="text-[10px] text-zinc-400 uppercase font-bold px-1">Max</label>
-          <input type="number" placeholder="max" value={field.config.max ?? ''} onChange={e => onChange({ ...field.config, max: +e.target.value })}
-            className="w-full text-xs px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none" />
-        </div>
-        {(field.type === 'float' || field.type === 'amount' || field.type === 'price') && (
-          <div className="w-16">
-            <label className="text-[10px] text-zinc-400 uppercase font-bold px-1">Dec</label>
-            <input type="number" placeholder="dp" value={field.config.decimals ?? 2} onChange={e => onChange({ ...field.config, decimals: +e.target.value })}
-              className="w-full text-xs px-2 py-1 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none" />
-          </div>
-        )}
-      </div>
-    );
-  }
-  return null;
-}
-
-// ── Single field row ──────────────────────────────────────────────────────────
-function FieldRow({
-  field, depth = 0, onChange, onDelete,
-}: {
-  field: FieldDef;
-  depth?: number;
-  onChange: (updated: FieldDef) => void;
-  onDelete: () => void;
-  onAddNested?: () => void;
-}) {
-  const [expanded, setExpanded] = useState(true);
-  const isNested = field.isNested;
+function FieldRow({ field, onChange, onRemove, depth }: { field: FieldDef; onChange: (f: FieldDef) => void; onRemove: () => void; depth: number }) {
+  const [open, setOpen] = useState(false);
+  const c = field.config;
+  const set = (p: Partial<FieldDef>) => onChange({ ...field, ...p });
+  const setC = (p: Partial<FieldDef['config']>) => onChange({ ...field, config: { ...c, ...p } });
+  const numberIn = (label: string, key: 'min' | 'max' | 'decimals') => (
+    <label className="flex-1 min-w-0 text-xs text-gray-500">
+      {label}
+      <input type="number" value={c[key] ?? ''} onChange={(e) => setC({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })} className={cn(smallInput, 'mt-1 w-full')} />
+    </label>
+  );
 
   return (
-    <div className={`rounded-lg border ${depth > 0 ? 'border-brand-200 dark:border-brand-800/30 bg-brand-50/20 dark:bg-brand-900/5' : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm'}`}>
-      <div className={`flex items-center gap-2 px-3 py-2 ${isNested ? 'cursor-pointer' : ''}`}
-        onClick={isNested ? () => setExpanded(v => !v) : undefined}>
-        {isNested && (
-          <button className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 shrink-0">
-            {expanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-          </button>
+    <li className={cn('rounded-xl', open && 'bg-ft-mist/70 dark:bg-white/5 p-2 -mx-2')}>
+      <div className="flex items-center gap-1.5">
+        <input value={field.name} onChange={(e) => set({ name: e.target.value })} aria-label="Column name" className={cn(smallInput, 'w-[34%] min-w-0 font-medium')} />
+        {field.isNested ? (
+          <span className="flex-1 truncate text-sm text-gray-500">{field.isArray ? `List of ${field.arrayCount ?? 2} groups` : 'Group'}</span>
+        ) : (
+          <TypeSelect value={field.type} onChange={(type) => set({ type })} />
         )}
-        {/* Name */}
-        <input
-          value={field.name}
-          onChange={e => onChange({ ...field, name: e.target.value })}
-          onClick={e => e.stopPropagation()}
-          className="flex-1 min-w-0 text-sm font-medium px-2 py-1 rounded border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 bg-transparent text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-brand-400"
-          placeholder="field name"
-        />
-        {!isNested && (
-          <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-            <div className="w-40">
-              <TypeSelect value={field.type} onChange={type => onChange({ ...field, type })} />
-            </div>
-            <label className="flex items-center gap-1 text-[10px] text-zinc-500 cursor-pointer whitespace-nowrap">
-              <input type="checkbox" checked={field.isArray ?? false}
-                className="rounded border-zinc-300 text-brand-600 focus:ring-brand-500"
-                onChange={e => onChange({ ...field, isArray: e.target.checked })} />
-              Array
-            </label>
-            {field.isArray && (
-              <input type="number" min="1" max="20" value={field.arrayCount ?? 2}
-                onChange={e => onChange({ ...field, arrayCount: +e.target.value })}
-                className="w-10 text-[10px] px-1 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100" />
-            )}
-          </div>
-        )}
-        {isNested && (
-          <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
-            <label className="flex items-center gap-1 text-xs text-zinc-500 cursor-pointer">
-              <input type="checkbox" checked={field.isArray ?? false}
-                className="rounded border-zinc-300 text-brand-600 focus:ring-brand-500"
-                onChange={e => onChange({ ...field, isArray: e.target.checked })} />
-              Array
-            </label>
-            {field.isArray && (
-              <input type="number" min="1" max="20" value={field.arrayCount ?? 2}
-                onChange={e => onChange({ ...field, arrayCount: +e.target.value })}
-                className="w-14 text-xs px-1.5 py-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100" />
-            )}
-          </div>
-        )}
-        <button onClick={e => { e.stopPropagation(); onDelete(); }}
-          className="text-zinc-300 hover:text-red-500 dark:text-zinc-600 dark:hover:text-red-400 shrink-0 transition-colors p-1">
-          <Trash2 className="w-3.5 h-3.5" />
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`Options for ${field.name}`} className={cn('shrink-0 rounded-lg p-1.5 text-gray-500 hover:bg-ft-mist hover:text-ft-ink', open && 'text-ft-purple')}>
+          <SlidersHorizontal className="w-4 h-4" />
+        </button>
+        <button type="button" onClick={onRemove} aria-label={`Remove ${field.name}`} className="shrink-0 rounded-lg p-1.5 text-gray-400 hover:bg-ft-mist hover:text-[#be123c]">
+          <Trash2 className="w-4 h-4" />
         </button>
       </div>
 
-      {!isNested && (
-        <div className="px-3 pb-2 ml-4 border-l-2 border-zinc-100 dark:border-zinc-800">
-          <FieldConfig field={field} onChange={c => onChange({ ...field, config: c })} />
+      {open && (
+        <div className="mt-2 space-y-2.5 px-1 pb-1">
+          {!field.isNested && NUMERIC.includes(field.type) && (
+            <div className="flex gap-2">
+              {numberIn('From', 'min')}
+              {numberIn('To', 'max')}
+              {DECIMALS.includes(field.type) && numberIn('Decimals', 'decimals')}
+            </div>
+          )}
+          {!field.isNested && field.type === 'oneOf' && (
+            <label className="block text-xs text-gray-500">
+              Choices, separated by commas. Repeat one to make it more common.
+              <input value={c.list ?? ''} onChange={(e) => setC({ list: e.target.value })} placeholder="small, medium, large" className={cn(smallInput, 'mt-1 w-full')} />
+            </label>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-ft-ink dark:text-white">Make it a list</span>
+            <span className="flex items-center gap-2">
+              {field.isArray && (
+                <input type="number" min={1} max={50} value={field.arrayCount ?? 2} onChange={(e) => set({ arrayCount: Math.max(1, Math.min(50, Number(e.target.value) || 1)) })} aria-label="Items in the list" className={cn(smallInput, 'w-16')} />
+              )}
+              <Switch checked={!!field.isArray} onChange={() => set({ isArray: !field.isArray, arrayCount: field.arrayCount ?? 2 })} label="Make it a list" />
+            </span>
+          </div>
+          {!field.isNested && !field.isArray && (
+            <label className="flex items-center justify-between gap-3 text-sm text-ft-ink dark:text-white">
+              Empty sometimes
+              <span className="flex items-center gap-2 text-xs text-gray-500">
+                <input type="range" min={0} max={90} step={5} value={c.blank ?? 0} onChange={(e) => setC({ blank: Number(e.target.value) })} className="w-24 accent-[#5b2be0]" aria-label="How often it is empty" />
+                <span className="w-8 text-right tabular-nums">{c.blank ?? 0}%</span>
+              </span>
+            </label>
+          )}
         </div>
       )}
 
-      {isNested && expanded && field.nestedFields && (
-        <div className="px-3 pb-3 space-y-2 ml-4 border-l-2 border-brand-100 dark:border-brand-900/30">
-          {field.nestedFields.map((nf, ni) => (
-            <FieldRow
-              key={nf.id}
-              field={nf}
-              depth={depth + 1}
-              onChange={updated => {
-                const next = [...field.nestedFields!];
-                next[ni] = updated;
-                onChange({ ...field, nestedFields: next });
-              }}
-              onDelete={() => {
-                onChange({ ...field, nestedFields: field.nestedFields!.filter((_, ii) => ii !== ni) });
-              }}
-            />
-          ))}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange({
-                ...field,
-                nestedFields: [
-                  ...field.nestedFields!,
-                  { id: nextId(), name: `field${field.nestedFields!.length + 1}`, type: 'word', config: {} }
-                ]
-              });
-            }}
-            className="flex items-center gap-1 text-xs text-brand-600 dark:text-brand-400 hover:underline px-2 py-1"
-          >
-            <Plus className="w-3 h-3" /> Add sub-field
-          </button>
+      {field.isNested && field.nestedFields && (
+        <div className={cn('mt-1.5 border-l-2 border-ft-lilac dark:border-white/10 pl-3', depth > 1 && 'pl-2')}>
+          <FieldList fields={field.nestedFields} onChange={(nestedFields) => set({ nestedFields })} depth={depth + 1} />
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
-const formatBytes = (bytes: number) => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-};
+function FieldList({ fields, onChange, depth = 0 }: { fields: FieldDef[]; onChange: (f: FieldDef[]) => void; depth?: number }) {
+  return (
+    <>
+      <ul className="space-y-1.5">
+        {fields.map((f, i) => (
+          <FieldRow
+            key={f.id}
+            field={f}
+            depth={depth}
+            onChange={(nf) => onChange(fields.map((x, j) => (j === i ? nf : x)))}
+            onRemove={() => onChange(fields.filter((_, j) => j !== i))}
+          />
+        ))}
+      </ul>
+      <div className="mt-2 flex gap-3">
+        <button type="button" className={cn(pageAction, 'inline-flex items-center gap-1 text-ft-purple')} onClick={() => onChange([...fields, F(`field_${fields.length + 1}`, 'word')])}>
+          <Plus className="w-3.5 h-3.5" /> Add field
+        </button>
+        {depth < 2 && (
+          <button type="button" className={cn(pageAction, 'inline-flex items-center gap-1')} onClick={() => onChange([...fields, G('group', [F('name', 'fullName'), F('email', 'email')])])}>
+            <FolderPlus className="w-3.5 h-3.5" /> Add group
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
 
-// ── Main Component ────────────────────────────────────────────────────────────
+/* ---------- table preview ---------- */
+
+const cell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+const Table = ({ rows, columns, total }: { rows: Record<string, unknown>[]; columns: string[]; total: number }) => (
+  <div className="flex-1 min-h-0 overflow-auto -mx-1">
+    <table className="min-w-full border-separate border-spacing-0 text-[13px]">
+      <thead>
+        <tr>
+          {columns.map((c) => (
+            <th key={c} className="sticky top-0 z-10 bg-ft-mist dark:bg-[#1b1b1b] px-3 py-1.5 text-left font-semibold text-ft-ink dark:text-white whitespace-nowrap">
+              {c}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i} className="hover:bg-white/70 dark:hover:bg-white/5">
+            {columns.map((c) => (
+              <td key={c} className="border-t border-gray-200/70 dark:border-white/5 px-3 py-1.5 max-w-[260px] truncate text-gray-700 dark:text-gray-200" title={cell(r[c])}>
+                {r[c] === null ? <span className="text-gray-300">empty</span> : cell(r[c])}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    {total > rows.length && <p className="px-2 py-3 text-sm text-gray-500">Showing {rows.length} of {total.toLocaleString()} rows. The download has all of them.</p>}
+  </div>
+);
+
+/* ---------- page ---------- */
+
 export default function RandomData() {
-  const [fields, setFields] = useState<FieldDef[]>(DEFAULT_FIELDS);
-  const [count, setCount] = useState(10);
-  const [data, setData] = useState<Record<string, any>[]>([]);
-  const [format, setFormat] = useState<OutputFormat>('json');
-  const [view, setView] = useState<ViewMode>('raw');
+  const setOutputGlobal = useToolStore((s) => s.setOutput);
+  const [template, setTemplate] = useState('users');
+  const [fields, setFields] = useState<FieldDef[]>(() => TEMPLATES[0].make());
+  const [count, setCount] = useState(25);
+  const [locale, setLocale] = useState('en_US');
+  const [seed, setSeed] = useState(1234);
+  const [data, setData] = useState<Record<string, unknown>[]>([]);
+  const [format, setFormat] = useState<OutFormat>('json');
+  const [o, setO] = useState<OutOptions>({ delimiter: ',', header: true, indent: 2, nest: true, table: 'users', excelSheet: 'Data' });
+  const [view, setView] = useState<'table' | 'text'>('table');
+  const [ms, setMs] = useState(0);
+  const [note, setNote] = useState('');
+  const aspect = usePageAspect(1.35, 0.62);
+  const info = outInfo(format);
 
-  const [isExpanded, setIsExpanded] = useState(false);
+  // first visit: a fresh seed so each person sees different data
+  useEffect(() => {
+    const t = window.setTimeout(() => setSeed(newSeed()), 0);
+    return () => window.clearTimeout(t);
+  }, []);
 
-  const generate = useCallback(() => {
-    setData(Array.from({ length: count }, () => generateRecord(fields)));
-  }, [count, fields]);
-
-  const outputStr = useMemo(() => {
-    if (!data.length) return '';
-    if (format === 'json') return JSON.stringify(data, null, 2);
-    if (format === 'csv')  return toCSV(data);
-    return toSQL(data);
-  }, [data, format]);
-
-  const byteSize = useMemo(() => {
-    if (!outputStr) return 0;
-    return new TextEncoder().encode(outputStr).length;
-  }, [outputStr]);
-
-  const flatHeaders = useMemo(() => {
-    if (!data.length) return [];
-    const first: Record<string, any> = {};
-    const flattenObject = (obj: any, prefix = '') => {
-      Object.keys(obj).forEach(key => {
-        const val = obj[key];
-        const k = prefix ? `${prefix}.${key}` : key;
-        if (val && typeof val === 'object' && !Array.isArray(val)) flattenObject(val, k);
-        else first[k] = val;
-      });
+  useEffect(() => {
+    let live = true;
+    const t = window.setTimeout(
+      async () => {
+        const f = await loadFaker(locale);
+        if (!live) return;
+        const t0 = performance.now();
+        f.seed(seed);
+        // dates count back from "now": pin it to today so the same seed gives the same rows
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        f.setDefaultRefDate(today);
+        const rows = Array.from({ length: count }, (_, i) => generateRecord(f, fields, i));
+        setMs(performance.now() - t0);
+        setData(rows);
+      },
+      count > 2000 ? 250 : 80,
+    );
+    return () => {
+      live = false;
+      window.clearTimeout(t);
     };
-    flattenObject(data[0]);
-    return Object.keys(first);
-  }, [data]);
+  }, [fields, count, locale, seed]);
 
-  const flatData = useMemo(() => {
-    return data.map(row => {
-      const out: Record<string, any> = {};
-      const flatten = (obj: any, prefix = '') => {
-        Object.keys(obj).forEach(key => {
-          const val = obj[key];
-          const k = prefix ? `${prefix}.${key}` : key;
-          if (val && typeof val === 'object' && !Array.isArray(val)) flatten(val, k);
-          else out[k] = Array.isArray(val) ? JSON.stringify(val) : val;
-        });
-      };
-      flatten(row);
-      return out;
-    });
-  }, [data]);
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(''), 2600);
+    return () => window.clearTimeout(t);
+  }, [note]);
 
-  const addField = () => {
-    setFields(prev => [...prev, { id: nextId(), name: `field${prev.length + 1}`, type: 'word', config: {} }]);
-  };
-  const addNested = () => {
-    setFields(prev => [...prev, {
-      id: nextId(), name: 'nested', type: 'uuid', config: {},
-      isNested: true, nestedFields: [
-        { id: nextId(), name: 'id', type: 'uuid', config: {} },
-        { id: nextId(), name: 'label', type: 'word', config: {} },
-      ]
-    }]);
+  const flat = useMemo(() => data.map((r) => flatten(r)), [data]);
+  const columns = useMemo(() => columnsOf(flat.slice(0, 50)), [flat]);
+
+  const text = useMemo(() => {
+    if (!data.length || info.binary) return '';
+    if (format === 'json') return JSON.stringify(data, null, o.indent || undefined);
+    if (format === 'jsonl') return data.map((r) => JSON.stringify(r)).join('\n');
+    if (format === 'yaml') return yamlOf(data);
+    return toText(flat, columns, format, o);
+  }, [data, flat, columns, format, o, info]);
+
+  const pickTemplate = (id: string) => {
+    const t = TEMPLATES.find((x) => x.id === id);
+    if (!t) return;
+    setTemplate(id);
+    setFields(t.make());
+    setO((x) => ({ ...x, table: id }));
   };
 
-  const loadPreset = (key: string) => {
-    // Deep clone to ensure new IDs and fresh state
-    const preset = JSON.parse(JSON.stringify(PRESETS[key].fields));
-    // Regenerate IDs to avoid collision if loaded multiple times
-    const reId = (fs: FieldDef[]) => fs.map(f => {
-      f.id = nextId();
-      if (f.nestedFields) f.nestedFields = reId(f.nestedFields);
-      return f;
-    });
-    setFields(reId(preset));
-  };
-
-  const downloadFile = () => {
-    const ext = format === 'json' ? 'json' : format === 'csv' ? 'csv' : 'sql';
-    const mime = format === 'json' ? 'application/json' : 'text/plain';
-    const blob = new Blob([outputStr], { type: mime });
+  const download = async () => {
+    if (!data.length) return;
+    const name = `${template || 'data'}.${info.ext}`;
+    const blob = info.binary ? await toBlob(flat, columns, format, o) : new Blob([text], { type: `${info.mime};charset=utf-8` });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `random-data.${ext}`;
+    a.download = name;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    if (text) setOutputGlobal(text);
+    setNote(`Saved ${name} · ${formatBytes(blob.size)}`);
   };
 
-  return (
-    <div className="w-full space-y-6 animate-in fade-in duration-500">
-      <SEOHelmet title="Random Data Generator" description="Generate custom mock JSON, CSV and SQL data with 65+ field types, domain templates, and nested objects." />
+  /* ---------- panels ---------- */
 
-      <div className="flex justify-between items-start flex-wrap gap-4">
-        <div className="flex flex-col items-end gap-1">
-          <Button onClick={generate} className="gap-2 shadow-lg shadow-brand-500/20" size="lg">
-            <RefreshCw className="w-4 h-4" /> Generate {count} Records
-          </Button>
-          {byteSize > 0 && (
-            <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
-              Output Size: <span className="font-bold text-brand-600 dark:text-brand-400">{formatBytes(byteSize)}</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Templates Row */}
-      <div className="flex flex-wrap gap-2 items-center text-sm">
-        <span className="text-zinc-500 font-medium flex items-center gap-1">
-          <LayoutTemplate className="w-4 h-4" /> Templates:
-        </span>
-        {Object.entries(PRESETS).map(([key, preset]) => (
-          <button
-            key={key}
-            onClick={() => loadPreset(key)}
-            className="px-3 py-1.5 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:border-brand-400 hover:text-brand-600 dark:hover:text-brand-400 transition-all text-xs font-medium"
-          >
-            {preset.label}
-          </button>
+  const templatesPanel = (
+    <PanelSection>
+      <div className="grid grid-cols-2 gap-2">
+        {TEMPLATES.map((t) => (
+          <ChoiceTile key={t.id} selected={template === t.id} onClick={() => pickTemplate(t.id)} title={t.title} hint={t.hint} />
         ))}
       </div>
+      <button
+        type="button"
+        className={cn(pageAction, 'mt-3 inline-flex items-center gap-1')}
+        onClick={() => {
+          setTemplate('');
+          setFields([F('id', 'rowNumber'), F('name', 'fullName')]);
+        }}
+      >
+        <ListPlus className="w-3.5 h-3.5" /> Start from scratch
+      </button>
+    </PanelSection>
+  );
 
-      <div className={`grid grid-cols-1 ${isExpanded ? 'lg:grid-cols-2' : 'lg:grid-cols-[380px_1fr]'} gap-6 transition-all duration-300`}>
-        {/* ── Config Panel ── */}
-        <Card className="h-fit">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="flex items-center gap-2">
-              <Database className="w-5 h-5 text-brand-500" />
-              Schema Builder
-            </CardTitle>
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500 transition-colors"
-              title={isExpanded ? 'Collapse' : 'Expand'}
-            >
-              <LayoutTemplate className={`w-4 h-4 transform transition-transform ${isExpanded ? 'rotate-90' : ''}`} />
+  const fieldsPanel = (
+    <PanelSection title={`${fields.length} ${fields.length === 1 ? 'column' : 'columns'}`} hint="Name each column and pick the kind of data. Use the sliders icon for ranges, lists and empty cells.">
+      <FieldList fields={fields} onChange={(f) => setFields(f)} />
+    </PanelSection>
+  );
+
+  const settingsPanel = (
+    <>
+      <PanelSection>
+        <Range id="rd-rows" label="Rows" value={count} min={1} max={10000} onChange={setCount} hint="Up to 10,000. The page shows the first 200." />
+      </PanelSection>
+      <PanelSection title="Country" hint="Names, addresses and phone numbers follow this country’s style.">
+        <SelectField id="rd-locale" value={locale} onChange={setLocale} options={LOCALES.map((l) => ({ value: l.id, label: l.label }))} />
+      </PanelSection>
+      <PanelSection title="Same data every time" hint="The same number always makes the same rows. Share it so others get your exact data.">
+        <input type="number" aria-label="Seed number" value={seed} onChange={(e) => setSeed(Math.max(0, Math.floor(Number(e.target.value) || 0)))} className={fieldClass} />
+      </PanelSection>
+      {(format === 'json' || format === 'csv' || format === 'sql') && (
+        <PanelSection title="Format">
+          {format === 'json' && (
+            <ToggleRow title="One line" hint="No spaces or line breaks, for smaller files">
+              <Switch checked={o.indent === 0} onChange={() => setO({ ...o, indent: o.indent ? 0 : 2 })} label="One line" />
+            </ToggleRow>
+          )}
+          {format === 'csv' && (
+            <ToggleRow title="Semicolons" hint="For Excel in countries that use a decimal comma">
+              <Switch checked={o.delimiter === ';'} onChange={() => setO({ ...o, delimiter: o.delimiter === ';' ? ',' : ';' })} label="Use semicolons" />
+            </ToggleRow>
+          )}
+          {format === 'sql' && (
+            <label className="block text-sm text-gray-600 dark:text-gray-300">
+              Table name
+              <input value={o.table} onChange={(e) => setO({ ...o, table: e.target.value })} className={cn(fieldClass, 'mt-1.5')} />
+            </label>
+          )}
+        </PanelSection>
+      )}
+    </>
+  );
+
+  /* ---------- page ---------- */
+
+  const showTable = view === 'table' || !!info.binary;
+  const page = (
+    <Page>
+      <PageSection
+        label={`${count.toLocaleString()} rows · ${columns.length} columns`}
+        accent
+        action={
+          !info.binary ? (
+            <span className="flex items-center gap-3">
+              {(['table', 'text'] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} className={cn(pageAction, view === v && 'text-ft-ink dark:text-white underline underline-offset-4')}>
+                  {v === 'table' ? 'Table' : info.label}
+                </button>
+              ))}
+            </span>
+          ) : null
+        }
+      >
+        {!data.length ? (
+          <p className="text-[15px] text-gray-300 dark:text-gray-600">{fields.length ? 'Making your data…' : 'Add a column in Fields to start.'}</p>
+        ) : showTable ? (
+          <Table rows={flat.slice(0, PREVIEW_ROWS)} columns={columns} total={count} />
+        ) : (
+          <div className="flex-1 min-h-0 overflow-auto whitespace-pre font-mono text-[12.5px] sm:text-[13px] leading-relaxed text-ft-ink dark:text-white select-text">
+            {text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}\n…` : text}
+          </div>
+        )}
+      </PageSection>
+    </Page>
+  );
+
+  return (
+    <div className="w-full">
+      <SEOHelmet
+        title="Random Data Generator — Fake Test Data as JSON, CSV, SQL or Excel"
+        description="Make realistic test data in seconds: names, emails, addresses, prices, dates and more. Start from a template, pick a country, get up to 10,000 rows as JSON, CSV, SQL, Excel and more."
+      />
+      <Editor
+        hints="info"
+        tabs={[
+          { id: 'templates', label: 'Templates', icon: LayoutTemplate, content: templatesPanel },
+          { id: 'fields', label: 'Fields', icon: SlidersHorizontal, content: fieldsPanel },
+          { id: 'settings', label: 'Settings', icon: Settings2, content: settingsPanel },
+        ]}
+        aspect={aspect}
+        toolbar={
+          <>
+            <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+              <span className="hidden sm:inline">Rows</span>
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                value={count}
+                onChange={(e) => setCount(Math.max(1, Math.min(10000, Math.floor(Number(e.target.value) || 1))))}
+                aria-label="Number of rows"
+                className="h-10 w-20 rounded-xl border-[1.5px] border-gray-200 dark:border-white/15 bg-white dark:bg-white/5 px-3 text-[15px] tabular-nums text-ft-ink dark:text-white focus:outline-none focus:border-ft-purple"
+              />
+            </label>
+            <button type="button" className={toolbarSecondary} onClick={() => setSeed(newSeed())} aria-label="Make new data">
+              <RefreshCw className="w-4 h-4" />
+              <span className="hidden sm:inline">New data</span>
             </button>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Count slider */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <label htmlFor="rows-count" className="text-sm font-medium text-gray-700 dark:text-gray-300">Rows to Generate</label>
-                <span className="px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-900/30 text-xs font-mono font-bold text-brand-600 dark:text-brand-400">{count}</span>
-              </div>
-              <input 
-                id="rows-count"
-                type="range" min="1" max="500" value={count}
-                onChange={e => setCount(+e.target.value)}
-                className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 accent-brand-600" />
-              <div className="flex justify-between text-[10px] uppercase font-bold text-zinc-400 tracking-wider"><span>1 row</span><span>500 rows</span></div>
-            </div>
-
-            {/* Fields */}
-            <div className="space-y-3 pt-4 border-t border-zinc-100 dark:border-zinc-800">
-              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Fields & Types</label>
-              <div className="space-y-3 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
-                {fields.map((f, i) => (
-                  <FieldRow
-                    key={f.id}
-                    field={f}
-                    onChange={updated => {
-                      const next = [...fields];
-                      next[i] = updated;
-                      setFields(next);
-                    }}
-                    onDelete={() => setFields(fields.filter((_, ii) => ii !== i))}
-                  />
-                ))}
-              </div>
-              <div className="flex gap-2 pt-2">
-                <button onClick={addField} className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2.5 rounded-xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-brand-400 hover:text-brand-600 dark:hover:border-brand-600 dark:hover:text-brand-400 transition-all font-medium">
-                  <Plus className="w-3.5 h-3.5" /> Add Field
-                </button>
-                <button onClick={addNested} className="flex-1 flex items-center justify-center gap-1.5 text-xs py-2.5 rounded-xl border-2 border-dashed border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:border-brand-400 hover:text-brand-600 dark:hover:border-brand-600 dark:hover:text-brand-400 transition-all font-medium">
-                  <Plus className="w-3.5 h-3.5" /> Nested Object
-                </button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* ── Output Panel ── */}
-        <Card className="overflow-hidden flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between flex-wrap gap-3 border-b border-zinc-100 dark:border-zinc-800">
-            <div className="flex items-center gap-3">
-              <CardTitle>Generated Data</CardTitle>
-              {byteSize > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-bold text-zinc-500 uppercase tracking-tight">
-                  {formatBytes(byteSize)}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Format */}
-              <div className="flex bg-zinc-100 dark:bg-zinc-800 rounded-lg p-1 gap-0.5">
-                {(['json', 'csv', 'sql'] as OutputFormat[]).map(f => (
-                  <button key={f} onClick={() => setFormat(f)}
-                    className={`px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${format === f ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'}`}>
-                    {f}
-                  </button>
-                ))}
-              </div>
-              {/* View */}
-              <div className="flex bg-zinc-100 dark:bg-zinc-800 rounded-lg p-1 gap-0.5">
-                <button onClick={() => setView('raw')}
-                  className={`flex items-center gap-1 px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${view === 'raw' ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'}`}>
-                  <Code2 className="w-3 h-3" />Raw
-                </button>
-                {format === 'json' && (
-                  <button onClick={() => setView('table')}
-                    className={`flex items-center gap-1 px-3 py-1 text-[10px] font-bold uppercase rounded-md transition-all ${view === 'table' ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-sm' : 'text-zinc-500 hover:text-zinc-800'}`}>
-                    <Table2 className="w-3 h-3" />Table
-                  </button>
-                )}
-              </div>
-              {data.length > 0 && <>
-                <div className="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-1" />
-                <CopyButton value={outputStr} />
-                <button onClick={downloadFile} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:text-brand-600 hover:border-brand-300 transition-all font-medium">
-                  <Download className="w-3.5 h-3.5" /> Export
-                </button>
-              </>}
-            </div>
-          </CardHeader>
-          <CardContent className="p-0 flex-1">
-            {!data.length ? (
-              <div className="min-h-[500px] flex flex-col items-center justify-center text-gray-400 gap-4 bg-zinc-50/50 dark:bg-zinc-900/30">
-                <div className="w-16 h-16 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
-                  <FileText className="w-8 h-8 opacity-20" />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm font-medium text-zinc-500">No data generated yet</p>
-                  <p className="text-xs text-zinc-400 mt-1">Configure your schema and click <strong>Generate</strong></p>
-                </div>
-              </div>
-            ) : view === 'table' && format === 'json' ? (
-              <div className="overflow-auto max-h-[600px]">
-                <table className="w-full text-xs text-left border-collapse">
-                  <thead className="sticky top-0 bg-zinc-50 dark:bg-zinc-800 z-10 shadow-[0_1px_0_rgba(0,0,0,0.05)]">
-                    <tr>
-                      {flatHeaders.map(h => (
-                        <th key={h} className="px-4 py-3 font-bold text-zinc-500 dark:text-zinc-400 whitespace-nowrap border-b border-zinc-200 dark:border-zinc-700 uppercase tracking-tighter text-[10px]">{h}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {flatData.map((row, i) => (
-                      <tr key={i} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60 border-b border-zinc-100 dark:border-zinc-800/60 transition-colors">
-                        {flatHeaders.map(h => (
-                          <td key={h} className="px-4 py-3 text-zinc-800 dark:text-zinc-200 whitespace-nowrap max-w-[200px] truncate font-mono text-[11px]" title={String(row[h] ?? '')}>
-                            {String(row[h] ?? '')}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="bg-zinc-50 dark:bg-zinc-950 min-h-[500px] max-h-[650px] overflow-auto p-6 font-mono text-xs text-zinc-800 dark:text-zinc-300 leading-relaxed">
-                <pre className="whitespace-pre-wrap break-all">{outputStr}</pre>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+            <SelectField id="rd-format" value={format} onChange={(v) => setFormat(v as OutFormat)} className="w-32 sm:w-36" options={OUTPUTS.map((f) => ({ value: f.id, label: f.label }))} />
+          </>
+        }
+        actions={
+          <>
+            <DownloadAction onClick={download} disabled={!data.length} primary={!!info.binary} label={info.binary ? `Download .${info.ext}` : 'Download'} />
+            {!info.binary && <CopyAction text={text} />}
+          </>
+        }
+        canvas={page}
+        footer={note || (data.length ? `${LOCALES.find((l) => l.id === locale)?.label} · seed ${seed} · made in ${Math.max(1, Math.round(ms))} ms` : 'Made on your device. All data is fake.')}
+      />
     </div>
   );
 }

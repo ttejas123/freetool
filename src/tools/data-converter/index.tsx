@@ -1,585 +1,505 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { 
-  FileJson, 
-  Database, 
-  Table, 
-  Download, 
-  Upload, 
-  Settings, 
-  RefreshCcw, 
-  ArrowRightLeft,
-  Info,
-  Check,
-  Clipboard,
-  Loader2,
-  FileCode,
-  FilePlus,
-  Maximize2,
-  X
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+/*
+ * Data converter in the Canva-style editor:
+ *   panels Convert / Columns / Clean up / Details on the left,
+ *   a page with your data on top and the converted result (table or text) below,
+ *   Paste / Upload / Clear and the output format in the top bar, Download and Copy on the right.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3, Columns3, FileSpreadsheet, Sparkles, X, ArrowRightLeft } from 'lucide-react';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { Textarea } from '../../components/ui/Input';
-import { parseData, exportData, detectFormat, type SupportedFormat } from './utils';
+import { Editor, PanelSection } from '@/components/tools/Editor';
+import { Choice } from '@/components/tools/PanelControls';
+import { SelectField, Switch, fieldClass } from '@/components/tools/Studio';
+import {
+  ChoiceTile,
+  CopyAction,
+  DownloadAction,
+  Page,
+  PageSection,
+  PageTextarea,
+  StatTile,
+  TextInputButtons,
+  ToggleRow,
+  pageAction,
+  usePageAspect,
+} from '@/components/tools/TextKit';
 import { useFilePaste } from '@/hooks/useFilePaste';
 import { useToolStore } from '../../store/toolStore';
-import { toast } from '../../store/toastStore';
+import { cn } from '@/lib/utils';
+import {
+  IN_LABEL,
+  OUTPUTS,
+  SAMPLE,
+  columnType,
+  formatBytes,
+  formatFromName,
+  outInfo,
+  parseBinary,
+  parseText,
+  sniffText,
+  toBlob,
+  toText,
+  transform,
+  type Clean,
+  type ColType,
+  type ColumnSetting,
+  type InFormat,
+  type OutFormat,
+  type OutOptions,
+  type Parsed,
+} from './utils';
 
-const FORMATS: { id: SupportedFormat; label: string; icon: any; color: string; bg: string; border: string }[] = [
-  { id: 'json', label: 'JSON', icon: FileJson, color: 'text-yellow-500', bg: 'bg-yellow-500/10', border: 'border-yellow-500/20' },
-  { id: 'csv', label: 'CSV', icon: Table, color: 'text-brand-500', bg: 'bg-brand-500/10', border: 'border-brand-500/20' },
-  { id: 'excel', label: 'Excel', icon: Database, color: 'text-green-500', bg: 'bg-green-500/10', border: 'border-green-500/20' },
-  { id: 'parquet', label: 'Parquet', icon: FileCode, color: 'text-brand-500', bg: 'bg-brand-500/10', border: 'border-brand-500/20' },
-];
+type Loaded = { name: string; size: number; buf: ArrayBuffer; format: 'excel' | 'parquet' };
 
-const DELIMITERS = [
-  { label: 'Comma (,)', value: ',' },
-  { label: 'Semicolon (;)', value: ';' },
-  { label: 'Tab (\\t)', value: '\t' },
-  { label: 'Pipe (|)', value: '|' },
-];
+const PREVIEW_ROWS = 200;
+const PREVIEW_CHARS = 120_000;
 
-interface DataTableProps {
-  data: any[];
-  columns: string[];
-  maxHeight?: string;
-  limit?: number;
-}
+const TYPE_LABEL: Record<ColType, string> = { number: '123', boolean: 'yes/no', date: 'date', text: 'text', empty: 'empty' };
 
-const DataTable = ({ data, columns, maxHeight = '650px', limit = 50 }: DataTableProps) => (
-  <div className="group border border-gray-200 dark:border-gray-800 rounded-3xl overflow-hidden bg-white/50 dark:bg-gray-900/50 backdrop-blur-xl shadow-2xl">
-    <div className={`overflow-x-auto scrollbar-hide`} style={{ maxHeight }}>
-      <table className="w-full text-left border-separate border-spacing-0">
-        <thead className="sticky top-0 bg-gray-50/90 dark:bg-gray-800/90 backdrop-blur-md z-10">
-          <tr>
-            <th className="px-5 py-4 w-12 text-center text-[10px] font-black text-gray-400 border-b border-gray-100 dark:border-gray-800 uppercase tracking-widest">#</th>
-            {columns.map(col => (
-              <th key={col} className="px-6 py-4 text-xs font-black text-gray-600 dark:text-gray-400 uppercase tracking-widest border-b border-gray-100 dark:border-gray-800 min-w-[150px]">
-                <div className="flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-brand-500" />
-                  {col}
-                </div>
-              </th>
+const cell = (v: unknown) => (v === null || v === undefined ? '' : v instanceof Date ? v.toISOString().replace('T00:00:00.000Z', '') : typeof v === 'object' ? JSON.stringify(v) : String(v));
+
+const Table = ({ rows, columns, total }: { rows: Record<string, unknown>[]; columns: string[]; total: number }) => (
+  <div className="flex-1 min-h-0 overflow-auto -mx-1">
+    <table className="min-w-full border-separate border-spacing-0 text-[13px]">
+      <thead>
+        <tr>
+          <th className="sticky top-0 z-10 bg-ft-mist dark:bg-[#1b1b1b] px-2 py-1.5 text-right font-normal text-gray-400 tabular-nums">#</th>
+          {columns.map((c) => (
+            <th key={c} className="sticky top-0 z-10 bg-ft-mist dark:bg-[#1b1b1b] px-3 py-1.5 text-left font-semibold text-ft-ink dark:text-white whitespace-nowrap">
+              {c}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i} className="hover:bg-white/70 dark:hover:bg-white/5">
+            <td className="border-t border-gray-200/70 dark:border-white/5 px-2 py-1.5 text-right text-gray-400 tabular-nums">{i + 1}</td>
+            {columns.map((c) => (
+              <td key={c} className="border-t border-gray-200/70 dark:border-white/5 px-3 py-1.5 max-w-[280px] truncate text-gray-700 dark:text-gray-200" title={cell(r[c])}>
+                {cell(r[c])}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-50 dark:divide-gray-800/50">
-          {data.slice(0, limit).map((row, i) => (
-            <tr key={i} className="hover:bg-brand-500/5 transition-colors group/row">
-              <td className="px-5 py-4 text-center text-[10px] font-bold text-gray-400 bg-gray-50/30 dark:bg-gray-900/30 transition-colors group-hover/row:text-brand-600 italic">
-                {i + 1}
-              </td>
-              {columns.map(col => (
-                <td key={col} className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 font-mono tracking-tight">
-                  <div className="max-h-20 overflow-hidden text-ellipsis line-clamp-2">
-                    {row[col] === null || row[col] === undefined ? 
-                      <span className="text-gray-300 dark:text-gray-600 font-sans italic opacity-50">null</span> : 
-                      typeof row[col] === 'object' ? JSON.stringify(row[col]) : String(row[col])
-                    }
-                  </div>
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-    {data.length > limit && (
-      <div className="p-6 bg-gradient-to-t from-gray-50 to-transparent dark:from-gray-800/50 text-center">
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-gray-900 rounded-full border border-gray-100 dark:border-gray-800 shadow-sm text-xs font-bold text-gray-500">
-          <Info className="w-3.5 h-3.5" />
-          Showing top {limit} / {data.length.toLocaleString()} rows for optimal performance
-        </div>
-      </div>
-    )}
+        ))}
+      </tbody>
+    </table>
+    {total > rows.length && <p className="px-2 py-3 text-sm text-gray-500">Showing the first {rows.length.toLocaleString()} of {total.toLocaleString()} rows. The download has all of them.</p>}
   </div>
 );
 
 export default function DataConverter() {
-  const setOutputGlobal = useToolStore(state => state.setOutput);
+  const setOutputGlobal = useToolStore((s) => s.setOutput);
+  const [text, setText] = useState('');
+  const [file, setFile] = useState<Loaded | null>(null);
+  const [inFormat, setInFormat] = useState<'auto' | InFormat>('auto');
+  const [header, setHeader] = useState(true);
+  const [sheet, setSheet] = useState<string | undefined>();
+  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [cols, setCols] = useState<ColumnSetting[]>([]);
+  const [clean, setClean] = useState<Clean>({ trim: true, dropEmpty: true, dedupe: false, types: true });
+  const [out, setOut] = useState<OutFormat>('json');
+  const [o, setO] = useState<OutOptions>({ delimiter: ',', header: true, indent: 2, nest: false, table: 'data', excelSheet: 'Data' });
+  const [view, setView] = useState<'table' | 'text'>('text');
+  const [note, setNote] = useState('');
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const aspect = usePageAspect(1.3, 0.55);
+  const info = outInfo(out);
+  const setOpt = (p: Partial<OutOptions>) => setO((x) => ({ ...x, ...p }));
 
-  const [inputData, setInputData] = useState<string | ArrayBuffer>('');
-  const [inputText, setInputText] = useState('');
-  const [inputFormat, setInputFormat] = useState<SupportedFormat>('json');
-  const [outputFormat, setOutputFormat] = useState<SupportedFormat>('csv');
-  const [delimiter, setDelimiter] = useState(',');
-  
-  const [parsedData, setParsedData] = useState<any[]>([]);
-  const [columns, setColumns] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isCopied, setIsCopied] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
+  /** Keeps column choices for columns that still exist; new columns are kept. */
+  const accept = (p: Parsed) => {
+    setParsed(p);
+    setError('');
+    setCols((prev) => {
+      const same = prev.length === p.columns.length && prev.every((c) => p.columns.includes(c.name));
+      return same ? prev : p.columns.map((name) => ({ name, label: name, keep: true }));
+    });
+  };
 
-  const processInput = useCallback(async (content: string | ArrayBuffer, format: SupportedFormat) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await parseData(content, format, { delimiter });
-      if (result.error) {
-        setError(result.error);
-        setParsedData([]);
-      } else {
-        setParsedData(result.data);
-        setColumns(result.columns);
-      }
-    } catch (err: any) {
-      setError(err.message || 'Processing failed');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [delimiter]);
-
-  const processFile = useCallback(async (file: File) => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const format = detectFormat(file.name);
-      if (format) setInputFormat(format);
-
-      let content: string | ArrayBuffer;
-      if (format === 'excel' || format === 'parquet') {
-        content = await file.arrayBuffer();
-      } else {
-        content = await file.text();
-        setInputText(content as string);
-      }
-      setInputData(content);
-      processInput(content, format || inputFormat);
-    } catch (err: any) {
-      setError(err.message || 'Failed to process file');
-      setIsLoading(false);
-    }
-  }, [inputFormat, processInput]);
-
-  useFilePaste((files) => {
-    if (files.length > 0) processFile(files[0]);
-  });
-
-  const handleConvert = async () => {
-    const dataToParse = inputFormat === 'excel' || inputFormat === 'parquet' ? inputData : inputText;
-    if (!dataToParse) return;
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await parseData(dataToParse, inputFormat, { delimiter });
-      if (result.error) {
-        setError(result.error);
+  // parse pasted text (debounced)
+  useEffect(() => {
+    if (file) return;
+    const t = window.setTimeout(() => {
+      if (!text.trim()) {
+        setParsed(null);
+        setError('');
+        setCols([]);
         return;
       }
-
-      const blob = await exportData(result.data, outputFormat, { delimiter });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `converted_data.${outputFormat === 'excel' ? 'xlsx' : outputFormat}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      if (outputFormat === 'json' || outputFormat === 'csv') {
-        const text = await blob.text();
-        setOutputGlobal(text);
+      try {
+        const f = inFormat === 'auto' || inFormat === 'excel' || inFormat === 'parquet' ? sniffText(text) : inFormat;
+        accept(parseText(text, f, { header }));
+      } catch (e) {
+        setParsed(null);
+        setError((e as Error).message);
       }
-    } catch (err: any) {
-      setError(err.message || 'Conversion failed');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    }, text.length > 200_000 ? 400 : 150);
+    return () => window.clearTimeout(t);
+  }, [text, inFormat, header, file]);
+
+  // parse a binary file (Excel / Parquet)
+  useEffect(() => {
+    if (!file) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      setBusy(true);
+      parseBinary(file.buf, file.format, sheet)
+        .then((p) => live && accept(p))
+        .catch((e) => live && (setParsed(null), setError(`Couldn’t read this ${IN_LABEL[file.format]} file: ${(e as Error).message}`)))
+        .finally(() => live && setBusy(false));
+    }, 0);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [file, sheet]);
 
   useEffect(() => {
-    const dataToParse = inputFormat === 'excel' || inputFormat === 'parquet' ? inputData : inputText;
-    if (dataToParse) {
-      processInput(dataToParse, inputFormat);
+    if (!note) return;
+    const t = window.setTimeout(() => setNote(''), 2600);
+    return () => window.clearTimeout(t);
+  }, [note]);
+
+  const openFile = async (f: File) => {
+    const fmt = formatFromName(f.name);
+    if (fmt === 'excel' || fmt === 'parquet') {
+      setText('');
+      setSheet(undefined);
+      setFile({ name: f.name, size: f.size, buf: await f.arrayBuffer(), format: fmt });
+      if (out === fmt) setOut(fmt === 'excel' ? 'csv' : 'csv');
+      return;
     }
-  }, [delimiter, inputFormat, processInput, inputData, inputText]);
-
-  const swapFormats = () => {
-    const prevInput = inputFormat;
-    const prevOutput = outputFormat;
-    setInputFormat(prevOutput);
-    setOutputFormat(prevInput);
+    setFile(null);
+    if (fmt) setInFormat(fmt);
+    else setInFormat('auto');
+    setText(await f.text());
   };
 
-  const loadSample = () => {
-    const sampleText = JSON.stringify([
-      { "id": 1, "name": "Project FreeTool", "type": "Software", "active": true, "rating": 4.9 },
-      { "id": 2, "name": "Data Stream", "type": 102, "active": false, "rating": "N/A" },
-      { "id": 3, "name": "Vortex AI", "type": "Algorithm", "active": true, "rating": 4.8 }
-    ], null, 2);
-    setInputFormat('json');
-    setOutputFormat('csv');
-    setInputText(sampleText);
-    processInput(sampleText, 'json');
+  useFilePaste((files) => {
+    if (files[0]) openFile(files[0]);
+  });
+
+  const setInput = (v: string) => {
+    setFile(null);
+    setText(v);
+    if (!v) setInFormat('auto');
   };
 
-  const clearAll = () => {
-    setInputData('');
-    setInputText('');
-    setParsedData([]);
-    setColumns([]);
-    setError(null);
-  };
+  const result = useMemo(() => (parsed ? transform(parsed.rows, cols.length ? cols : parsed.columns.map((n) => ({ name: n, label: n, keep: true })), clean) : null), [parsed, cols, clean]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) processFile(file);
-  };
-
-  const copyToClipboard = async () => {
-    if (!parsedData.length) return;
+  const outText = useMemo(() => {
+    if (!result || info.binary) return '';
     try {
-      await navigator.clipboard.writeText(JSON.stringify(parsedData, null, 2));
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    } catch {
-      toast.error('Failed to copy');
+      return toText(result.rows, result.columns, out, o);
+    } catch (e) {
+      return `Couldn’t make ${info.label}: ${(e as Error).message}`;
+    }
+  }, [result, out, o, info]);
+
+  const types = useMemo(() => {
+    const m: Record<string, ColType> = {};
+    if (parsed) for (const c of parsed.columns.slice(0, 200)) m[c] = columnType(parsed.rows, c);
+    return m;
+  }, [parsed]);
+
+  const emptyCells = useMemo(() => (result ? result.rows.reduce((n, r) => n + result.columns.filter((c) => r[c] === '' || r[c] === null || r[c] === undefined).length, 0) : 0), [result]);
+
+  const download = async () => {
+    if (!result) return;
+    try {
+      const blob = await toBlob(result.rows, result.columns, out, o);
+      const base = (file?.name ?? 'data').replace(/\.[^.]+$/, '');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${base}.${info.ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      if (outText) setOutputGlobal(outText);
+      setNote(`Saved ${a.download} · ${formatBytes(blob.size)}`);
+    } catch (e) {
+      setNote((e as Error).message);
     }
   };
+
+  const detected = parsed ? IN_LABEL[parsed.format] : null;
+  const showTable = view === 'table' || !!info.binary;
+  const rowsN = result?.rows.length ?? 0;
+  const colsN = result?.columns.length ?? 0;
+
+  /* ---------- panels ---------- */
+
+  const convertPanel = (
+    <>
+      <PanelSection title="Turn it into">
+        <div className="grid grid-cols-2 gap-2">
+          {OUTPUTS.map((f) => (
+            <ChoiceTile key={f.id} selected={out === f.id} onClick={() => setOut(f.id)} title={f.label} hint={f.hint} />
+          ))}
+        </div>
+      </PanelSection>
+      {(out === 'csv' || out === 'tsv') && (
+        <PanelSection title="Options">
+          {out === 'csv' && (
+            <Choice
+              label="Separator"
+              value={o.delimiter}
+              onChange={(v) => setOpt({ delimiter: v })}
+              options={[
+                { value: ',', label: 'Comma' },
+                { value: ';', label: 'Semicolon' },
+                { value: '|', label: 'Pipe' },
+              ]}
+            />
+          )}
+          <ToggleRow title="Header row" hint="Column names on the first line">
+            <Switch checked={o.header} onChange={() => setOpt({ header: !o.header })} label="Header row" />
+          </ToggleRow>
+        </PanelSection>
+      )}
+      {(out === 'json' || out === 'jsonl' || out === 'yaml' || out === 'xml') && (
+        <PanelSection title="Options">
+          {out === 'json' && (
+            <Choice
+              label="Spacing"
+              value={o.indent}
+              onChange={(v) => setOpt({ indent: v })}
+              options={[
+                { value: 2, label: '2 spaces' },
+                { value: 4, label: '4 spaces' },
+                { value: 0, label: 'One line' },
+              ]}
+            />
+          )}
+          <ToggleRow title="Nest dotted names" hint="“address.city” becomes { address: { city } }">
+            <Switch checked={o.nest} onChange={() => setOpt({ nest: !o.nest })} label="Nest dotted names" />
+          </ToggleRow>
+        </PanelSection>
+      )}
+      {out === 'sql' && (
+        <PanelSection title="Table name">
+          <input aria-label="Table name" className={fieldClass} value={o.table} onChange={(e) => setOpt({ table: e.target.value })} />
+        </PanelSection>
+      )}
+      {out === 'excel' && (
+        <PanelSection title="Sheet name">
+          <input aria-label="Sheet name" className={fieldClass} value={o.excelSheet} onChange={(e) => setOpt({ excelSheet: e.target.value })} />
+        </PanelSection>
+      )}
+    </>
+  );
+
+  const columnsPanel = !parsed ? (
+    <p className="text-sm text-gray-500 dark:text-gray-400">Add data to choose and rename columns.</p>
+  ) : (
+    <PanelSection
+      title={`${cols.filter((c) => c.keep).length} of ${cols.length} kept`}
+      hint="Untick to drop a column. Type to rename it."
+      action={
+        <button type="button" className={pageAction} onClick={() => setCols((c) => c.map((x) => ({ ...x, keep: !c.every((y) => y.keep) })))}>
+          {cols.every((c) => c.keep) ? 'None' : 'All'}
+        </button>
+      }
+    >
+      <ul className="space-y-1.5">
+        {cols.slice(0, 300).map((c, i) => (
+          <li key={c.name} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={c.keep}
+              onChange={() => setCols((x) => x.map((y, j) => (j === i ? { ...y, keep: !y.keep } : y)))}
+              aria-label={`Keep ${c.name}`}
+              className="h-4 w-4 shrink-0 accent-[#5b2be0]"
+            />
+            <input
+              value={c.label}
+              onChange={(e) => setCols((x) => x.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)))}
+              aria-label={`Name for ${c.name}`}
+              className={cn(
+                'min-w-0 flex-1 h-9 rounded-lg border border-gray-200 dark:border-white/10 bg-transparent px-2.5 text-sm focus:outline-none focus:border-ft-purple',
+                c.keep ? 'text-ft-ink dark:text-white' : 'text-gray-400 line-through',
+              )}
+            />
+            <span className="w-12 shrink-0 text-right text-[11px] text-gray-400">{TYPE_LABEL[types[c.name] ?? 'text']}</span>
+          </li>
+        ))}
+      </ul>
+    </PanelSection>
+  );
+
+  const cleanPanel = (
+    <>
+      <PanelSection title="Tidy">
+        <ToggleRow title="Trim spaces" hint="Remove spaces at the start and end of cells">
+          <Switch checked={clean.trim} onChange={() => setClean({ ...clean, trim: !clean.trim })} label="Trim spaces" />
+        </ToggleRow>
+        <ToggleRow title="Remove empty rows">
+          <Switch checked={clean.dropEmpty} onChange={() => setClean({ ...clean, dropEmpty: !clean.dropEmpty })} label="Remove empty rows" />
+        </ToggleRow>
+        <ToggleRow title="Remove duplicate rows" hint="Keeps the first copy">
+          <Switch checked={clean.dedupe} onChange={() => setClean({ ...clean, dedupe: !clean.dedupe })} label="Remove duplicate rows" />
+        </ToggleRow>
+        <ToggleRow title="Spot numbers and yes/no" hint="“42” becomes 42 and “true” becomes true in JSON, YAML and SQL">
+          <Switch checked={clean.types} onChange={() => setClean({ ...clean, types: !clean.types })} label="Spot numbers and yes/no" />
+        </ToggleRow>
+      </PanelSection>
+      {!file && (
+        <PanelSection title="Reading your data">
+          <Choice<'auto' | InFormat>
+            label="Your data is"
+            value={inFormat === 'excel' || inFormat === 'parquet' ? 'auto' : inFormat}
+            onChange={setInFormat}
+            cols={3}
+            options={[
+              { value: 'auto', label: 'Detect' },
+              { value: 'csv', label: 'CSV' },
+              { value: 'tsv', label: 'TSV' },
+              { value: 'json', label: 'JSON' },
+              { value: 'jsonl', label: 'JSON Lines' },
+            ]}
+          />
+          <ToggleRow title="First row is the header" hint="For CSV and TSV">
+            <Switch checked={header} onChange={() => setHeader(!header)} label="First row is the header" />
+          </ToggleRow>
+        </PanelSection>
+      )}
+    </>
+  );
+
+  const detailsPanel = !result ? (
+    <p className="text-sm text-gray-500 dark:text-gray-400">Add data to see the details.</p>
+  ) : (
+    <>
+      <PanelSection>
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label="Rows" value={rowsN.toLocaleString()} />
+          <StatTile label="Columns" value={colsN} />
+          <StatTile label="Empty cells" value={emptyCells.toLocaleString()} />
+          <StatTile label="Read as" value={detected} />
+          <StatTile label="Input size" value={formatBytes(file?.size ?? new Blob([text]).size)} />
+          {!info.binary && <StatTile label={`${info.label} size`} value={formatBytes(new Blob([outText]).size)} />}
+        </div>
+      </PanelSection>
+      {(result.removed.empty > 0 || result.removed.dupes > 0 || (parsed?.warnings.length ?? 0) > 0) && (
+        <PanelSection title="Notes">
+          <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
+            {result.removed.empty > 0 && <li>{result.removed.empty} empty rows removed</li>}
+            {result.removed.dupes > 0 && <li>{result.removed.dupes} duplicate rows removed</li>}
+            {parsed?.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </PanelSection>
+      )}
+    </>
+  );
+
+  /* ---------- page ---------- */
+
+  const inputSection = file ? (
+    <PageSection label="Your file" className="grow-0 basis-auto">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 dark:border-white/10 px-4 py-3">
+        <FileSpreadsheet className="w-5 h-5 text-ft-purple shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-medium text-ft-ink dark:text-white">{file.name}</p>
+          <p className="text-xs text-gray-500">
+            {IN_LABEL[file.format]} · {formatBytes(file.size)}
+            {busy ? ' · reading…' : parsed ? ` · ${parsed.rows.length.toLocaleString()} rows` : ''}
+          </p>
+        </div>
+        {parsed?.sheets && parsed.sheets.length > 1 && <SelectField id="dc-sheet" value={parsed.sheet ?? ''} onChange={setSheet} className="w-44" options={parsed.sheets.map((s) => ({ value: s, label: s }))} />}
+        <button type="button" onClick={() => setFile(null)} className="rounded-full p-2 text-gray-500 hover:bg-ft-mist hover:text-ft-ink" aria-label="Remove file">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    </PageSection>
+  ) : (
+    <PageSection label={detected && text ? `Your data · ${detected}` : 'Your data'} htmlFor="dc-in" className="basis-[38%] grow-0">
+      <PageTextarea id="dc-in" ref={inputRef} value={text} onChange={setInput} mono placeholder={'Paste CSV, JSON or a table copied from a spreadsheet.\nOr drop a CSV, Excel or Parquet file here.'} />
+    </PageSection>
+  );
+
+  const resultLabel = result ? `${info.label} · ${rowsN.toLocaleString()} ${rowsN === 1 ? 'row' : 'rows'} × ${colsN}` : info.label;
+
+  const resultBody = error ? (
+    <p className="text-[15px] text-[#be123c] dark:text-ft-pink">{error}</p>
+  ) : !result ? (
+    <p className="text-[15px] text-gray-300 dark:text-gray-600">Your converted data shows here.</p>
+  ) : showTable ? (
+    <Table rows={result.rows.slice(0, PREVIEW_ROWS)} columns={result.columns} total={rowsN} />
+  ) : (
+    <div className="flex-1 min-h-0 overflow-auto whitespace-pre font-mono text-[12.5px] sm:text-[13px] leading-relaxed text-ft-ink dark:text-white select-text">
+      {outText.length > PREVIEW_CHARS ? `${outText.slice(0, PREVIEW_CHARS)}\n…` : outText}
+    </div>
+  );
+
+  const page = (
+    <Page onFile={openFile}>
+      {inputSection}
+      <PageSection
+        label={resultLabel}
+        accent
+        tint
+        divider
+        action={
+          result && !info.binary ? (
+            <span className="flex items-center gap-3">
+              {(['text', 'table'] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setView(v)} className={cn(pageAction, view === v && 'text-ft-ink dark:text-white underline underline-offset-4')}>
+                  {v === 'text' ? info.label : 'Table'}
+                </button>
+              ))}
+            </span>
+          ) : null
+        }
+      >
+        {resultBody}
+      </PageSection>
+    </Page>
+  );
 
   return (
-    <div className="w-full space-y-8 animate-in fade-in duration-700">
-      <SEOHelmet 
-        title="FreeTool Data Converter Pro - JSON, CSV, Excel, Parquet" 
-        description="Fast, secure, enterprise-grade data conversion between JSON, CSV, Excel, and Parquet. Client-side processing for ultimate privacy." 
+    <div className="w-full">
+      <SEOHelmet
+        title="Data Converter — CSV, JSON, Excel, Parquet, SQL and more"
+        description="Convert data between CSV, JSON, Excel, Parquet, TSV, JSON Lines, Markdown, HTML, SQL, XML and YAML. Pick columns, rename them, remove duplicates. Runs in your browser."
       />
-
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 px-4 md:px-0">
-        
-        <div className="flex flex-wrap items-center gap-3">
-           <Button variant="secondary" onClick={loadSample} className="flex-1 md:flex-none gap-2 bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 h-10 md:h-11">
-             <FilePlus className="w-4 h-4 text-brand-600" />
-             Sample Data
-           </Button>
-           <Button variant="secondary" onClick={clearAll} className="flex-1 md:flex-none gap-2 h-10 md:h-11">
-             <RefreshCcw className="w-4 h-4" />
-             Reset
-           </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column: Configuration */}
-        <div className="lg:col-span-12 xl:col-span-5 space-y-6">
-          <Card className="border-brand-500/20 shadow-2xl shadow-brand-500/5 backdrop-blur-sm bg-white/80 dark:bg-gray-900/80">
-            <CardHeader className="border-b border-gray-100 dark:border-gray-800/50">
-              <CardTitle className="flex items-center gap-2">
-                <Settings className="w-5 h-5 text-brand-500" />
-                Pipeline Config
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6 md:space-y-8 p-4 md:p-8">
-              
-              {/* Premium Format Selectors */}
-              <div className="space-y-6">
-                <div className="space-y-3">
-                  <span className="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Input Source</span>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    {FORMATS.map(f => (
-                      <button
-                        key={f.id}
-                        onClick={() => {
-                          setInputFormat(f.id);
-                          if (inputText || inputData) processInput(inputFormat === 'excel' || inputFormat === 'parquet' ? inputData : inputText, f.id);
-                        }}
-                        className={`flex flex-col items-center gap-2 p-2.5 md:p-3 rounded-xl border-2 transition-all ${
-                          inputFormat === f.id 
-                            ? `${f.bg} ${f.border.replace('/20', '/100')} ${f.color} scale-[1.02] md:scale-105 shadow-md` 
-                            : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-800 text-gray-400 grayscale hover:grayscale-0 hover:border-gray-300 dark:hover:border-gray-600'
-                        }`}
-                      >
-                        <f.icon className="w-4 h-4 md:w-5 md:h-5" />
-                        <span className="text-[10px] font-bold uppercase">{f.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex justify-center -my-3">
-                  <button 
-                    onClick={swapFormats}
-                    className="p-2.5 md:p-3 bg-brand-600 text-white rounded-full hover:rotate-180 transition-all duration-500 shadow-lg shadow-brand-600/40 relative z-10"
-                  >
-                    <ArrowRightLeft className="w-4 h-4 md:w-5 md:h-5" />
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  <span className="text-sm font-bold text-gray-900 dark:text-gray-100 uppercase tracking-wider">Output Target</span>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                    {FORMATS.map(f => (
-                      <button
-                        key={f.id}
-                        onClick={() => setOutputFormat(f.id)}
-                        className={`flex flex-col items-center gap-2 p-2.5 md:p-3 rounded-xl border-2 transition-all ${
-                          outputFormat === f.id 
-                            ? `${f.bg} ${f.border.replace('/20', '/100')} ${f.color} scale-[1.02] md:scale-105 shadow-md` 
-                            : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-800 text-gray-400 grayscale hover:grayscale-0 hover:border-gray-300 dark:hover:border-gray-600'
-                        }`}
-                      >
-                        <f.icon className="w-4 h-4 md:w-5 md:h-5" />
-                        <span className="text-[10px] font-bold uppercase">{f.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Delimiter Setting (with enhanced UI) */}
-              <AnimatePresence>
-                {(inputFormat === 'csv' || outputFormat === 'csv') && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -10 }}
-                    className="p-4 bg-brand-50/50 dark:bg-brand-900/10 rounded-2xl border border-brand-100/50 dark:border-brand-900/20 space-y-3"
-                  >
-                     <label className="text-xs font-bold text-brand-600 dark:text-brand-400 uppercase tracking-widest flex items-center gap-2">
-                       <Table className="w-3 h-3" />
-                       CSV Separation Delimiter
-                     </label>
-                     <div className="flex flex-wrap gap-2">
-                       {DELIMITERS.map(d => (
-                         <button
-                           key={d.value}
-                           onClick={() => setDelimiter(d.value)}
-                           className={`flex-1 min-w-[80px] py-2 rounded-lg text-xs font-bold border transition-all ${
-                             delimiter === d.value 
-                               ? 'bg-brand-600 border-brand-600 text-white shadow-md' 
-                               : 'bg-white dark:bg-gray-800 border-brand-200 dark:border-brand-900/30 text-brand-400'
-                           }`}
-                         >
-                           {d.label.split(' ')[0]}
-                         </button>
-                       ))}
-                     </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              {/* File Upload Zone */}
-              <div className="relative group">
-                <input 
-                  type="file" 
-                  onChange={handleFileUpload}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                />
-                <div className="border-2 border-dashed border-gray-200 dark:border-gray-700 group-hover:border-brand-500 rounded-3xl p-10 transition-all bg-gray-50/30 dark:bg-gray-800/30 flex flex-col items-center justify-center gap-4 text-center">
-                  <div className="w-16 h-16 bg-white dark:bg-gray-900 rounded-2xl shadow-xl flex items-center justify-center border border-gray-100 dark:border-gray-800 group-hover:scale-110 group-hover:shadow-brand-500/20 transition-all">
-                    <Upload className="w-8 h-8 text-brand-600" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-extrabold text-gray-900 dark:text-white">Upload working data</p>
-                    <p className="text-sm text-gray-500 font-medium tracking-tight">Drop any JSON, CSV, XLSX, or PARQUET file</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Manual Editor for text-based formats */}
-              {(inputFormat === 'json' || inputFormat === 'csv') && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Raw Input Data</label>
-                    <span className="text-[10px] px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-gray-500 rounded-full font-bold uppercase">Manual Editor</span>
-                  </div>
-                  <Textarea 
-                    value={inputText}
-                    onChange={(e) => setInputText(e.target.value)}
-                    onBlur={() => processInput(inputText, inputFormat)}
-                    placeholder={`Paste your code or text here...`}
-                    className="font-mono text-[11px] leading-relaxed min-h-[180px] bg-gray-50/50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 rounded-2xl focus:bg-white dark:focus:bg-gray-900 transition-all"
-                  />
-                </div>
-              )}
-
-              {error && (
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="p-5 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 rounded-2xl text-red-600 dark:text-red-400 text-sm flex items-start gap-4"
-                >
-                  <div className="p-1 bg-red-100 dark:bg-red-900/40 rounded-lg">
-                    <Info className="w-4 h-4" />
-                  </div>
-                  <div className="space-y-1">
-                    <p className="font-bold">Execution Error</p>
-                    <p className="opacity-80 text-xs font-medium leading-relaxed">{error}</p>
-                  </div>
-                </motion.div>
-              )}
-
-              <Button 
-                onClick={handleConvert} 
-                className="w-full h-16 text-lg font-black gap-3 rounded-2xl bg-brand-600 hover:bg-brand-700 shadow-2xl shadow-brand-600/30 hover:-translate-y-1 transition-all active:scale-95"
-                disabled={isLoading || (!inputText && !inputData)}
-              >
-                {isLoading ? <Loader2 className="w-6 h-6 animate-spin" /> : <Download className="w-6 h-6" />}
-                Process & Export
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column: Dynamic Preview */}
-        <div className="lg:col-span-12 xl:col-span-7 space-y-6 ">
-          <div className="sticky top-8 space-y-6">
-            <Card className="border-none shadow-none bg-transparent p-6">
-              <CardHeader className="bg-transparent border-none px-0 pt-0">
-                <CardTitle className="flex flex-col md:flex-row md:items-center justify-between w-full gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-brand-500 rounded-lg">
-                      <Table className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white leading-none">Live Inspector</h3>
-                      <p className="text-[10px] text-gray-500 mt-1 uppercase font-black tracking-widest">Real-time Data Stream</p>
-                    </div>
-                  </div>
-                  
-                  {parsedData.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <div className="flex items-center h-10 px-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-800 text-xs font-bold text-gray-500">
-                        {parsedData.length.toLocaleString()} records
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setIsExpanded(true)} className="h-10 w-10 p-0 rounded-xl bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800">
-                          <Maximize2 className="w-4 h-4" />
-                        </Button>
-                        <Button variant="secondary" size="sm" onClick={copyToClipboard} className="h-10 px-4 rounded-xl gap-2 font-bold bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-800">
-                          {isCopied ? <Check className="w-4 h-4 text-green-500" /> : <Clipboard className="w-4 h-4" />}
-                          {isCopied ? (window.innerWidth < 640 ? '' : 'Copied') : (window.innerWidth < 640 ? '' : 'JSON Copy')}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-0">
-                <AnimatePresence mode="wait">
-                  {parsedData.length > 0 ? (
-                    <motion.div 
-                      key="data-present"
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -30 }}
-                      transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-                    >
-                      <DataTable data={parsedData} columns={columns} />
-                    </motion.div>
-                  ) : (
-                    <motion.div 
-                      key="no-data"
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex flex-col items-center justify-center min-h-[500px] border-4 border-dashed border-gray-100 dark:border-gray-800 rounded-[40px] bg-gray-50/20 dark:bg-gray-800/5 text-gray-400 relative overflow-hidden group"
-                    >
-                      <div className="absolute inset-0 bg-gradient-to-br from-brand-500/5 to-transparent animate-pulse" />
-                      <div className="relative z-10 flex flex-col items-center gap-6">
-                        <div className="relative">
-                          <div className="absolute inset-0 blur-2xl bg-brand-500/20 rounded-full animate-pulse" />
-                          <Database className="w-24 h-24 text-gray-200 dark:text-gray-800 group-hover:scale-110 transition-transform duration-700" />
-                        </div>
-                        <div className="text-center space-y-2">
-                          <p className="text-2xl font-black text-gray-300 dark:text-gray-700 tracking-tight">Awaiting Data Streams</p>
-                          <p className="text-sm font-medium opacity-50 max-w-[200px] mx-auto leading-relaxed">Load a source to start the real-time transformation pipeline.</p>
-                        </div>
-                        <div className="flex gap-4">
-                          <Button variant="ghost" onClick={loadSample} className="text-brand-600 font-bold gap-2">
-                             <FilePlus className="w-4 h-4" />
-                             Try Samples
-                          </Button>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </div>
-
-      {/* Expanded Modal */}
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-2 md:p-8 bg-gray-950/40 backdrop-blur-xl"
-            onClick={() => setIsExpanded(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="w-full h-full w-full bg-white dark:bg-gray-900 rounded-2xl md:rounded-[40px] shadow-2xl border border-gray-100 dark:border-gray-800 overflow-hidden flex flex-col"
-              onClick={e => e.stopPropagation()}
-            >
-              <div className="p-4 md:p-8 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between bg-white dark:bg-gray-900">
-                <div className="flex items-center gap-3 md:gap-4">
-                  <div className="p-2 md:p-3 bg-brand-600 rounded-xl md:rounded-2xl shadow-lg shadow-brand-600/20">
-                    <Table className="w-5 h-5 md:w-6 md:h-6 text-white" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg md:text-2xl font-black text-gray-900 dark:text-white uppercase tracking-tight leading-tight">Data Auditor</h2>
-                    <p className="text-[10px] text-gray-500 font-bold mt-0.5">Full dataset inspection ({parsedData.length.toLocaleString()} records)</p>
-                  </div>
-                </div>
-                <button 
-                  onClick={() => setIsExpanded(false)}
-                  className="p-2 md:p-4 bg-gray-100 dark:bg-gray-800 text-gray-500 hover:text-red-500 rounded-xl md:rounded-2xl transition-all"
-                >
-                  <X className="w-5 h-5 md:w-6 md:h-6" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-hidden p-2 md:p-8">
-                 <DataTable data={parsedData} columns={columns} maxHeight="100%" limit={200} />
-              </div>
-              <div className="p-4 md:p-6 bg-gray-50 dark:bg-gray-900/50 border-t border-gray-100 dark:border-gray-800 flex justify-center">
-                 <Button onClick={() => setIsExpanded(false)} className="w-full md:w-auto px-8 h-12 rounded-xl font-bold">
-                    Exit Auditor View
-                 </Button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Feature Grids */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 pb-12">
-        {FORMATS.map((f, i) => (
-          <motion.div 
-            key={f.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className={`group p-8 rounded-[32px] bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl hover:shadow-2xl transition-all cursor-default overflow-hidden relative`}
-          >
-             <div className="absolute -right-4 -top-4 opacity-[0.03] group-hover:opacity-[0.08] transition-opacity">
-               <f.icon className="w-32 h-32" />
-             </div>
-             <div className={`p-4 w-fit rounded-2xl mb-6 shadow-inner ${f.bg} ${f.color}`}>
-               <f.icon className="w-6 h-6" />
-             </div>
-             <h4 className="text-xl font-black text-gray-900 dark:text-white mb-2">{f.label} Protocols</h4>
-             <p className="text-sm text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
-               {f.id === 'parquet' && 'Enterprise-grade columnar storage format. Optimized for deep analytics and high-speed data retrieval.'}
-               {f.id === 'excel' && 'Native spreadsheet synchronization. Maintains complex tabular hierarchies across legacy systems.'}
-               {f.id === 'csv' && 'The universal bridge of data. Lightweight, human-readable, and compatible with literally everything.'}
-               {f.id === 'json' && 'The nervous system of the web. Perfect for hierarchical documents and modern API exchange.'}
-             </p>
-          </motion.div>
-        ))}
-      </div>
+      <Editor
+        hints="info"
+        tabs={[
+          { id: 'convert', label: 'Convert', icon: ArrowRightLeft, content: convertPanel },
+          { id: 'columns', label: 'Columns', icon: Columns3, content: columnsPanel },
+          { id: 'clean', label: 'Clean up', icon: Sparkles, content: cleanPanel },
+          { id: 'details', label: 'Details', icon: BarChart3, content: detailsPanel },
+        ]}
+        aspect={aspect}
+        toolbar={
+          <>
+            <TextInputButtons
+              value={text || (file ? file.name : '')}
+              onChange={(v) => (v ? setInput(v) : (setFile(null), setInput('')))}
+              sample={SAMPLE}
+              accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,.xlsx,.xls,.xlsm,.ods,.parquet"
+              onFile={openFile}
+              onNote={setNote}
+              focusRef={inputRef}
+            />
+            <SelectField id="dc-out" value={out} onChange={(v) => setOut(v as OutFormat)} className="w-36 sm:w-40" options={OUTPUTS.map((f) => ({ value: f.id, label: `To ${f.label}` }))} />
+          </>
+        }
+        actions={
+          <>
+            <DownloadAction onClick={download} disabled={!result || !rowsN} primary={!!info.binary} label={info.binary ? `Download .${info.ext}` : 'Download'} />
+            {!info.binary && <CopyAction text={outText} />}
+          </>
+        }
+        canvas={page}
+        footer={note || (result ? `${detected} → ${info.label} · ${rowsN.toLocaleString()} rows, ${colsN} columns` : 'Converted on your device. Your files are never uploaded.')}
+      />
     </div>
   );
 }
