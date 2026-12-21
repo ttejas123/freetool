@@ -629,7 +629,7 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'remove-background',
     name: 'Background Remover v2',
-    description: 'Cut out subjects with in-browser AI, click or box selection, chroma key or colour picking, then refine edges and erase or restore by hand.',
+    description: 'Remove a photo background with in-browser AI, fix edges by hand, then add a new background, shadow or outline, resize for Instagram or shop listings, and save as PNG, JPG or WebP.',
     path: 'remove-background',
     category: 'Creative',
     tags: ['background', 'remove', 'ai', 'magic-eraser', 'transparency', 'image', 'png', 'cutout'],
@@ -642,6 +642,8 @@ export const toolRegistry: RegistryTool[] = [
     faq: [
       { question: "How does the automatic AI work?", answer: "An open segmentation model (ISNet, or MODNet for people) runs in your browser with ONNX Runtime and estimates which pixels belong to the main subject. Results are usually good on clear subjects; hair, glass and busy backgrounds may need the Refine settings or a few brush strokes." },
       { question: "What if the AI picks the wrong thing?", answer: "Use Click subject to point at what to keep (and right-click what to leave out), draw a box around the subject, or switch to Chroma key or Pick colours for plain or green-screen backgrounds. The Erase and Restore brushes fix any remaining area." },
+      { question: "Can I put the subject on a new background?", answer: "Yes. Open Design: pick a colour, a fade, your photo blurred, or a picture of your own. Add a shadow or sticker outline, choose a size like Instagram post or Shop listing, and drag the subject to place it." },
+      { question: "Which format should I download?", answer: "PNG keeps the see-through parts. JPG is the smallest and best for photos with a background. WebP is small and keeps transparency, but older apps may not open it." },
       { question: "Are my images uploaded?", answer: "No. Images are processed on your device and never uploaded. The first AI run downloads the model files (about 5–90 MB depending on quality); they are stored in your browser so later runs start faster, and you can delete them from the Remove panel." }
     ]
   },

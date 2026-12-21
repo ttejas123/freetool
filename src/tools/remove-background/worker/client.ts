@@ -6,7 +6,8 @@
 import type { Raster } from '../core/types';
 import type { CachedModel } from '../ai/fetchModel';
 import type { BackendPref } from '../ai/session';
-import type { AiJob, AiRequest, AiResponse, EngineJob, ExportKind, MaskRequest, MaskResponse } from './protocol';
+import type { AiJob, AiRequest, AiResponse, EngineJob, ExportKind, ExportOptions, MaskRequest, MaskResponse } from './protocol';
+import type { Design } from '../core/design';
 import type { Refine } from '../core/refine';
 
 export class CancelledError extends Error {
@@ -79,6 +80,8 @@ export class AiClient {
       this.pending = null;
       this.stage = null;
       p.reject(m.kind === 'cancelled' ? new CancelledError() : new AiError(m.message, m.kind));
+      // ONNX Runtime remembers a failed start for the life of the worker: begin the next try in a new one
+      if (m.kind === 'runtime') this.restart();
     }
   }
 
@@ -134,7 +137,7 @@ export class AiClient {
   }
 }
 
-type MaskKind = 'engine' | 'refine' | 'colours' | 'guided' | 'export';
+type MaskKind = 'engine' | 'refine' | 'colours' | 'guided' | 'export' | 'design';
 type Waiter = { kind: MaskKind; resolve: (m: MaskResponse) => void; reject: (e: Error) => void };
 
 export class MaskClient {
@@ -194,9 +197,20 @@ export class MaskClient {
     return this.send<Extract<MaskResponse, { type: 'mask' }>>('guided', (id) => ({ type: 'guided', id, final: copy, radius, detail }), [copy.buffer]);
   }
 
-  export(file: Blob | null, final: Uint8Array, settings: Refine, scale: number, keyHint: string | null, kind: ExportKind, maxPixels: number) {
+  export(file: Blob | null, final: Uint8Array, settings: Refine, scale: number, keyHint: string | null, kind: ExportKind, maxPixels: number, options: ExportOptions) {
     const copy = final.slice();
-    return this.send<Extract<MaskResponse, { type: 'export' }>>('export', (id) => ({ type: 'export', id, file, final: copy, settings, scale, keyHint, kind, maxPixels }), [copy.buffer]);
+    return this.send<Extract<MaskResponse, { type: 'export' }>>('export', (id) => ({ type: 'export', id, file, final: copy, settings, scale, keyHint, kind, maxPixels, options }), [copy.buffer]);
+  }
+
+  /** The finished picture, scaled down for the screen. */
+  design(final: Uint8Array, settings: Refine, design: Design, maxSide: number) {
+    const copy = final.slice();
+    return this.send<Extract<MaskResponse, { type: 'design' }>>('design', (id) => ({ type: 'design', id, final: copy, settings, design, maxSide }), [copy.buffer]);
+  }
+
+  /** The picture used by the "Your image" background (null to forget it). */
+  setBackgroundImage(r: Raster | null) {
+    this.worker.postMessage({ type: 'bgimage', raster: r ? copyRaster(r) : null } satisfies MaskRequest);
   }
 
   dispose() {

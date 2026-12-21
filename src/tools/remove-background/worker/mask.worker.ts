@@ -11,13 +11,18 @@ import { fromFloat, grayOf, toFloat } from '../core/filters';
 import { guidedFilter, guidedParams } from '../core/guided';
 import { cutout } from '../core/compose';
 import { applyColourDelta, upsampleMask } from '../core/upsample';
-import type { MaskRequest, MaskResponse } from './protocol';
+import { flatten, renderDesign } from '../core/design';
+import type { ExportOptions, MaskRequest, MaskResponse } from './protocol';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 const post = (m: MaskResponse, transfer: Transferable[] = []) => scope.postMessage(m, transfer);
 
 let image: Raster | null = null;
 let guide: Float32Array | null = null;
+/** Last cleaned edge colours (work size), reused by the design preview. */
+let lastColours: Raster | null = null;
+/** The user's picture for the "Your image" background. */
+let bgImage: Raster | null = null;
 
 const alphaOf = (data: Uint8Array): Alpha => {
   if (!image) throw new Error('No image loaded.');
@@ -46,18 +51,28 @@ const decodeFull = async (file: Blob, maxPixels: number): Promise<{ raster: Rast
   return { raster: { width: W, height: H, data: d.data }, note };
 };
 
-const encodePng = async (r: Raster) => {
+const encode = async (r: Raster, o: Pick<ExportOptions, 'format' | 'quality' | 'matte'> = { format: 'png', quality: 0.92, matte: '#ffffff' }) => {
+  if (o.format === 'jpeg') flatten(r, o.matte);
   const c = new OffscreenCanvas(r.width, r.height);
   const ctx = c.getContext('2d');
   if (!ctx) throw new Error('This browser can’t encode images in a worker.');
   ctx.putImageData(new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height), 0, 0);
-  return c.convertToBlob({ type: 'image/png' });
+  const type = `image/${o.format}`;
+  const blob = await c.convertToBlob(o.format === 'png' ? { type } : { type, quality: o.quality });
+  // Safari can't write WebP and quietly returns PNG: say so instead of saving a misnamed file
+  if (blob.type !== type) throw new Error(`This browser can’t save ${o.format === 'webp' ? 'WebP' : o.format.toUpperCase()} files. Choose PNG or JPG.`);
+  return blob;
 };
 
 const handle = async (m: MaskRequest) => {
   if (m.type === 'image') {
     image = m.raster;
     guide = grayOf(m.raster);
+    lastColours = null;
+    return;
+  }
+  if (m.type === 'bgimage') {
+    bgImage = m.raster;
     return;
   }
   if (!image) throw new Error('No image loaded.');
@@ -71,8 +86,14 @@ const handle = async (m: MaskRequest) => {
     post({ type: 'mask', id: m.id, mask: a.data, ms: performance.now() - t0 }, [a.data.buffer]);
   } else if (m.type === 'colours') {
     const r = cleanColours(image, alphaOf(m.final), m.settings, m.scale, m.keyHint);
+    lastColours = r === image ? null : { width: r.width, height: r.height, data: r.data.slice() };
     const data = r === image ? image.data.slice() : r.data;
     post({ type: 'colours', id: m.id, data, ms: performance.now() - t0 }, [data.buffer]);
+  } else if (m.type === 'design') {
+    const colours = touchesColour(m.settings) && lastColours && lastColours.width === image.width ? lastColours : null;
+    const cut: Raster = { width: image.width, height: image.height, data: cutout(image, m.final, colours, 'foreground') };
+    const r = renderDesign({ cut, photo: image, bgImage, design: m.design, maxSide: m.maxSide });
+    post({ type: 'design', id: m.id, data: r.data, width: r.width, height: r.height, ms: performance.now() - t0 }, [r.data.buffer]);
   } else if (m.type === 'guided') {
     const { r, eps } = guidedParams(m.radius, m.detail);
     const q = guidedFilter(guide ?? grayOf(image), toFloat(alphaOf(m.final)), image.width, image.height, r, eps);
@@ -84,10 +105,17 @@ const handle = async (m: MaskRequest) => {
     let mask = m.final;
     let note: string | null = null;
     if (m.file) {
-      const dec = await decodeFull(m.file, m.maxPixels);
-      full = dec.raster;
-      note = dec.note;
-      if (full.width !== image.width || full.height !== image.height) mask = upsampleMask(finalWork, image, full, m.settings.detail);
+      // designs build several full-size layers at once: keep them to 24 MP so phones don't run out of memory
+      const limit = m.kind === 'design' ? Math.min(m.maxPixels, 24e6) : m.maxPixels;
+      try {
+        const dec = await decodeFull(m.file, limit);
+        full = dec.raster;
+        note = dec.note;
+        if (full.width !== image.width || full.height !== image.height) mask = upsampleMask(finalWork, image, full, m.settings.detail);
+      } catch {
+        // some formats (HEIC, TIFF) open on the page but not in a worker: save at the editing size instead of failing
+        note = `Saved at ${image.width}×${image.height}: this browser couldn’t reopen the original file at full size.`;
+      }
     }
     if (m.kind === 'mask') {
       const px = new Uint8ClampedArray(full.width * full.height * 4);
@@ -97,14 +125,16 @@ const handle = async (m: MaskRequest) => {
       }
       full = { width: full.width, height: full.height, data: px };
     } else {
-      if (m.kind === 'cutout' && touchesColour(m.settings)) {
+      if ((m.kind === 'cutout' || m.kind === 'design') && touchesColour(m.settings)) {
         const cleaned = cleanColours(image, finalWork, m.settings, m.scale, m.keyHint);
         if (full === image) full = cleaned;
         else applyColourDelta(image, cleaned, full, mask);
       }
+      const photo = full;
       full = { width: full.width, height: full.height, data: cutout(full, mask, null, m.kind === 'background' ? 'background' : 'foreground') };
+      if (m.kind === 'design' && m.options.design) full = renderDesign({ cut: full, photo, bgImage, design: m.options.design, scale: 1 });
     }
-    const blob = await encodePng(full);
+    const blob = await encode(full, m.options);
     post({ type: 'export', id: m.id, blob, width: full.width, height: full.height, ms: performance.now() - t0, note });
   }
 };
@@ -132,7 +162,7 @@ const pump = async () => {
 
 scope.onmessage = (ev: MessageEvent<MaskRequest>) => {
   const m = ev.data;
-  if (m.type !== 'export' && m.type !== 'image') {
+  if (m.type !== 'export' && m.type !== 'image' && m.type !== 'bgimage') {
     const i = queue.findIndex((q) => q.type === m.type);
     if (i >= 0) queue.splice(i, 1);
   }

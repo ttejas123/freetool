@@ -29,10 +29,18 @@ export const webgpuAvailable = async () => {
 /** Changes when the runtime build is swapped; tensors kept from an older build can't be used. */
 export let ortGeneration = 0;
 
+/** Runtime builds that failed to start in this worker. ONNX Runtime remembers a failed start
+ * ("previous call to initWasm() failed"), so a broken build is never tried again here. */
+const brokenBuilds = new Set<'webgpu' | 'wasm'>();
+
+/** True for errors from starting the runtime itself (its .wasm/.mjs files), not from a model. */
+export const isRuntimeStartError = (e: unknown) => /initWasm|no available backend|wasm.*(fetch|load|instantiat|compile)|failed to fetch dynamically imported|ort-wasm/i.test(e instanceof Error ? e.message : String(e));
+
 const loadOrt = async (wantGpu: boolean): Promise<OrtModule> => {
-  const kind = wantGpu ? 'webgpu' : 'wasm';
-  // the WebGPU build also runs the WASM backend, so never load both
-  if (ort && (ortKind === kind || ortKind === 'webgpu')) return ort;
+  const kind = wantGpu && !brokenBuilds.has('webgpu') ? 'webgpu' : 'wasm';
+  if (brokenBuilds.has(kind)) throw new Error('initWasm: the AI runtime could not start in this browser.');
+  // the WebGPU build also runs the WASM backend, so never load both (unless it is broken)
+  if (ort && (ortKind === kind || (ortKind === 'webgpu' && !brokenBuilds.has('webgpu')))) return ort;
   // switching builds: each has its own Tensor class, so sessions from the old one can't be reused
   if (ort) {
     await releaseAll();
@@ -87,15 +95,27 @@ export const getSession = async (id: ModelId, bytes: () => Promise<Uint8Array>, 
       const session = await o.InferenceSession.create(data, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
       sessions.set(id, { session, backend: 'webgpu' });
       return { session, backend: 'webgpu' as Backend, reused: false, fellBack };
-    } catch {
+    } catch (e) {
       fellBack = true;
+      if (isRuntimeStartError(e)) brokenBuilds.add('webgpu');
     }
   }
   // on a WebGPU device load the WebGPU build even for CPU sessions, so one build serves every model
-  const o = await loadOrt(ortKind === 'webgpu' || (await resolveBackend(pref)) === 'webgpu');
-  const session = await o.InferenceSession.create(data, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
-  sessions.set(id, { session, backend: 'wasm' });
-  return { session, backend: 'wasm' as Backend, reused: false, fellBack };
+  const wantGpuBuild = ortKind === 'webgpu' || (await resolveBackend(pref)) === 'webgpu';
+  try {
+    const o = await loadOrt(wantGpuBuild);
+    const session = await o.InferenceSession.create(data, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+    sessions.set(id, { session, backend: 'wasm' });
+    return { session, backend: 'wasm' as Backend, reused: false, fellBack };
+  } catch (e) {
+    // the WebGPU build couldn't start at all: retire it and use the plain CPU build instead
+    if (!isRuntimeStartError(e) || ortKind !== 'webgpu') throw e;
+    brokenBuilds.add('webgpu');
+    const o = await loadOrt(false);
+    const session = await o.InferenceSession.create(data, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 });
+    sessions.set(id, { session, backend: 'wasm' });
+    return { session, backend: 'wasm' as Backend, reused: false, fellBack: true };
+  }
 };
 
 export const tensor = (type: 'float32' | 'int64', data: Float32Array | BigInt64Array, dims: number[]) => {

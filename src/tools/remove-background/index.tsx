@@ -11,7 +11,7 @@
  * ai/. Images never leave the device; only model files are downloaded (once, then cached).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Eye, Image as ImageIcon, Paintbrush, Redo2, ScanLine, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
+import { Download, Eye, Image as ImageIcon, Paintbrush, Palette, Redo2, ScanLine, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
 import { useFilePaste } from '@/hooks/useFilePaste';
 import { useStoredState } from '@/hooks/useStoredState';
 import { SEOHelmet } from '@/components/SEOHelmet';
@@ -31,7 +31,10 @@ import { aiPlan } from './ai/models';
 import type { BackendPref } from './ai/session';
 import type { CachedModel } from './ai/fetchModel';
 import { AiClient, AiError, CancelledError, MaskClient, type AiProgress } from './worker/client';
-import type { AiJob } from './worker/protocol';
+import type { AiJob, ExportFormat, ExportKind } from './worker/protocol';
+import { DEFAULT_DESIGN, hasTransparency, isDesigned, normalizeDesign, type Design } from './core/design';
+import { DesignPanel } from './ui/DesignPanel';
+import { DesignStage } from './ui/DesignStage';
 import { ACCEPT, ImportError, exportMaxPixels, loadImageFile, loadImageUrl, rasterUrl, type LoadedImage } from './io/decode';
 import { SAMPLES, renderSample } from './io/samples';
 import { Workspace, VIEW_MODES, type Backdrop, type Marker, type Tool, type ViewMode } from './ui/Workspace';
@@ -50,8 +53,10 @@ interface Prefs {
   brush: BrushPrefs;
   wandTolerance: number;
   selectFeather: number;
+  format: ExportFormat;
+  quality: number;
 }
-const DEFAULT_PREFS: Prefs = { view: 'result', backdrop: 'checker', custom: '#f4f1ff', tint: '#ff3b6b', backend: 'auto', brush: { size: 40, hardness: 70, opacity: 100, feather: 0 }, wandTolerance: 12, selectFeather: 1 };
+const DEFAULT_PREFS: Prefs = { view: 'result', backdrop: 'checker', custom: '#f4f1ff', tint: '#ff3b6b', backend: 'auto', brush: { size: 40, hardness: 70, opacity: 100, feather: 0 }, wandTolerance: 12, selectFeather: 1, format: 'png', quality: 90 };
 const num = (v: unknown, lo: number, hi: number, f: number) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : f);
 const parsePrefs = (raw: unknown): Prefs | null => {
   if (!raw || typeof raw !== 'object') return null;
@@ -67,6 +72,8 @@ const parsePrefs = (raw: unknown): Prefs | null => {
     brush: { size: num(b.size, 1, 400, d.brush.size), hardness: num(b.hardness, 0, 100, d.brush.hardness), opacity: num(b.opacity, 1, 100, d.brush.opacity), feather: num(b.feather, 0, 100, d.brush.feather) },
     wandTolerance: num(r.wandTolerance, 1, 100, d.wandTolerance),
     selectFeather: num(r.selectFeather, 0, 30, d.selectFeather),
+    format: r.format === 'jpeg' || r.format === 'webp' ? r.format : 'png',
+    quality: num(r.quality, 40, 100, d.quality),
   };
 };
 /** Only the settings that make sense for any image are remembered. */
@@ -83,7 +90,8 @@ type Step =
   | { kind: 'edit'; patch: LayerPatch }
   | { kind: 'settings'; before: Snapshot; after: Snapshot }
   | { kind: 'base'; before: Base | null; after: Base | null; refineBefore: Refine; refineAfter: Refine }
-  | { kind: 'selection'; before: Alpha | null; after: Alpha | null };
+  | { kind: 'selection'; before: Alpha | null; after: Alpha | null }
+  | { kind: 'design'; before: Design; after: Design };
 
 const aiKey = (e: EngineSettings) => JSON.stringify(e.engine === 'subject' ? [e.engine, e.subjects] : e.engine === 'box' ? [e.engine, e.family, e.quality, e.box] : [e.engine, e.family, e.quality]);
 const fileSafe = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'image';
@@ -117,6 +125,8 @@ export default function RemoveBackground() {
   const [refine, setRefineRaw] = useStoredState<Refine>(`${KEY}:refine`, DEFAULT_REFINE, (raw) => normalizeRefine(raw));
   const [prefs, setPrefs] = useStoredState<Prefs>(`${KEY}:prefs`, DEFAULT_PREFS, parsePrefs);
   const preset = matchPreset(engine, refine);
+  const [design, setDesignRaw] = useStoredState<Design>(`${KEY}:design`, DEFAULT_DESIGN, normalizeDesign);
+  const designed = isDesigned(design);
 
   /* ---------- masks ---------- */
   const [base, setBase] = useState<Base | null>(null);
@@ -201,6 +211,39 @@ export default function RemoveBackground() {
   const setEngine = useCallback((patch: Partial<EngineSettings>, tag?: string) => pushSettings({ engine: normalizeEngine({ ...snap.current.engine, ...patch }), refine: snap.current.refine }, tag), [pushSettings]);
   const setRefine = useCallback((patch: Partial<Refine>, tag?: string) => pushSettings({ engine: snap.current.engine, refine: normalizeRefine({ ...snap.current.refine, ...patch }) }, tag), [pushSettings]);
 
+  /* ---------- design (phase 2) ---------- */
+  const designRef = useRef<Design>(design);
+  useEffect(() => {
+    designRef.current = design;
+  }, [design]);
+  /** Change the design; changes with the same tag (a slider drag, a canvas drag) are one undo step. */
+  const setDesign = useCallback(
+    (patch: Partial<Design>, tag?: string) => {
+      const before = designRef.current;
+      const merged = { ...before, ...patch };
+      const after = normalizeDesign(merged);
+      // normalizeDesign drops 'image' (not stored between visits); keep it while the picture is here
+      if (merged.bg === 'image') after.bg = 'image';
+      designRef.current = after;
+      historyRef.current.push({ label: 'Design', data: { kind: 'design', before, after }, bytes: 1000, tag: tag ? `d:${tag}` : undefined }, (o, n) =>
+        o.kind === 'design' && n.kind === 'design' ? { kind: 'design', before: o.before, after: n.after } : n,
+      );
+      setDesignRaw(after);
+      bump();
+      setPrefs((p) => (p.view === 'design' ? p : { ...p, view: 'design' }));
+    },
+    [setDesignRaw, setPrefs],
+  );
+  const dragTag = useRef(0);
+  /** Picking an editing tool leaves the Design view, where the mask can't be painted. */
+  const chooseTool = useCallback(
+    (t: Tool) => {
+      setTool(t);
+      if (t !== 'pan') setPrefs((p) => (p.view === 'design' ? { ...p, view: 'result' } : p));
+    },
+    [setPrefs],
+  );
+
   /* ---------- final mask = refined + edits ---------- */
   const rebuildFinal = useCallback((r: Uint8Array | null, rect?: Rect) => {
     const layer = layerRef.current;
@@ -235,10 +278,15 @@ export default function RemoveBackground() {
         snap.current = { ...snap.current, refine: r };
         setRefineRaw(r);
       } else if (s.kind === 'selection') setSelection(dir === 'undo' ? s.before : s.after);
+      else if (s.kind === 'design') {
+        const v = dir === 'undo' ? s.before : s.after;
+        designRef.current = v;
+        setDesignRaw(v);
+      }
       flash(`${dir === 'undo' ? 'Undone' : 'Redone'}: ${e.label}`);
       bump();
     },
-    [rebuildFinal, refined, setEngineRaw, setRefineRaw, flash],
+    [rebuildFinal, refined, setEngineRaw, setRefineRaw, setDesignRaw, flash],
   );
 
   /* ---------- opening images ---------- */
@@ -640,26 +688,109 @@ export default function RemoveBackground() {
       if (k === '[' || k === ']') {
         setPrefs((p) => ({ ...p, brush: { ...p.brush, size: Math.min(400, Math.max(1, Math.round(p.brush.size * (k === ']' ? 1.2 : 1 / 1.2)))) } }));
         e.preventDefault();
-      } else if (TOOL_KEYS[k] && refined) setTool(TOOL_KEYS[k]);
+      } else if (TOOL_KEYS[k] && refined) chooseTool(TOOL_KEYS[k]);
       else if (k === 'escape' && selection) setSel(null, 'Clear selection');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  /* ---------- export ---------- */
-  const doExport = async (kind: 'cutout' | 'mask' | 'background') => {
+  /* ---------- design preview (worker) ---------- */
+  const [picture, setPicture] = useState<Raster | null>(null);
+  const [designing, setDesigning] = useState(false);
+  const showDesign = prefs.view === 'design' && !!loaded;
+  const [bgImage, setBgImage] = useState<{ url: string; version: number } | null>(null);
+  const [bgLoading, setBgLoading] = useState(false);
+  const bgPickRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
     const mc = maskRef.current;
     const final = finalRef.current;
-    if (!mc || !final || !loaded) return;
+    if (!showDesign || !mc || !final) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      setDesigning(true);
+      mc.design(final, refine, design, 1400)
+        .then((r) => live && setPicture({ width: r.width, height: r.height, data: r.data }))
+        .catch((e) => !(e instanceof CancelledError) && live && setError(e.message))
+        .finally(() => live && setDesigning(false));
+    }, 30);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [showDesign, draw.version, design, refine, colours, bgImage]);
+  const openBgImage = async (file: File) => {
+    setBgLoading(true);
+    try {
+      const img = await loadImageFile(file, file.name);
+      maskRef.current?.setBackgroundImage(img.raster);
+      const url = await rasterUrl(fitThumb(img.raster));
+      setBgImage((old) => {
+        if (old) URL.revokeObjectURL(old.url);
+        return { url, version: (old?.version ?? 0) + 1 };
+      });
+      setDesign({ bg: 'image' });
+    } catch (e) {
+      setError(e instanceof ImportError ? e.message : 'That picture couldn’t be opened.');
+    } finally {
+      setBgLoading(false);
+    }
+  };
+  const clearBgImage = () => {
+    maskRef.current?.setBackgroundImage(null);
+    setBgImage((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+    if (designRef.current.bg === 'image') setDesign({ bg: 'none' });
+  };
+  // the picture lives only in memory: after a reload, "Your image" comes back as no background
+  const bgUrlRef = useRef<string | null>(null);
+  useEffect(() => {
+    bgUrlRef.current = bgImage?.url ?? null;
+  }, [bgImage]);
+  useEffect(() => () => void (bgUrlRef.current && URL.revokeObjectURL(bgUrlRef.current)), []);
+
+  /* ---------- export ---------- */
+  const FORMAT_LABEL: Record<ExportFormat, string> = { png: 'PNG', jpeg: 'JPG', webp: 'WebP' };
+  const KIND_LABEL: Record<ExportKind, string> = { cutout: 'Transparent', design: 'Design', mask: 'Mask', background: 'Background only' };
+  const makeBlob = async (kind: ExportKind, format: ExportFormat) => {
+    const mc = maskRef.current;
+    const final = finalRef.current;
+    if (!mc || !final || !loaded) throw new Error('Nothing to save yet.');
+    return mc.export(loaded.file, final, refine, scale, base?.keyHint ?? null, kind, exportMaxPixels(), {
+      format,
+      quality: prefs.quality / 100,
+      matte: design.bg === 'colour' ? design.colour : '#ffffff',
+      design: kind === 'design' ? designRef.current : null,
+    });
+  };
+  const doExport = async (kind: ExportKind) => {
+    if (!finalRef.current || !loaded) return;
+    // transparent results can't be JPG: PNG keeps the see-through parts
+    const format = prefs.format === 'jpeg' && (kind === 'cutout' || kind === 'background' || (kind === 'design' && hasTransparency(designRef.current))) ? 'png' : prefs.format;
     setExporting(kind);
     try {
-      const r = await mc.export(loaded.file, final, refine, scale, base?.keyHint ?? null, kind, exportMaxPixels());
-      const suffix = kind === 'cutout' ? '' : kind === 'mask' ? '-mask' : '-background';
-      save(r.blob, `${name || 'image'}${suffix}.png`);
-      setLastExport({ label: kind === 'cutout' ? 'Transparent PNG' : kind === 'mask' ? 'Mask' : 'Background only', width: r.width, height: r.height, bytes: r.blob.size, ms: r.ms, note: r.note });
+      const r = await makeBlob(kind, format);
+      const suffix = kind === 'cutout' ? '' : kind === 'design' ? '-design' : kind === 'mask' ? '-mask' : '-background';
+      save(r.blob, `${name || 'image'}${suffix}.${format === 'jpeg' ? 'jpg' : format}`);
+      setLastExport({ label: `${KIND_LABEL[kind]} ${FORMAT_LABEL[format]}`, width: r.width, height: r.height, bytes: r.blob.size, ms: r.ms, note: format !== prefs.format ? `Saved as PNG so the see-through parts stay see-through. ${r.note ?? ''}`.trim() : r.note });
     } catch (e) {
       setError(`Export failed: ${e instanceof Error ? e.message : 'unknown error'}`);
+    } finally {
+      setExporting(null);
+    }
+  };
+  const copyImage = async () => {
+    if (!finalRef.current || !loaded) return;
+    setExporting('copy');
+    try {
+      // the clipboard takes PNG everywhere; the promise form keeps Safari's user-gesture rule happy
+      const blob = makeBlob(designed ? 'design' : 'cutout', 'png').then((r) => r.blob);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      flash('Copied. Paste it anywhere');
+    } catch {
+      setError('This browser blocked copying images. Use Download instead.');
     } finally {
       setExporting(null);
     }
@@ -703,9 +834,9 @@ export default function RemoveBackground() {
           engine={engine}
           set={(patch, tag) => {
             setEngine(patch, tag);
-            if (patch.engine === 'box') setTool('box');
-            else if (patch.engine === 'subject') setTool('point');
-            else if (patch.engine === 'colour') setTool('sample');
+            if (patch.engine === 'box') chooseTool('box');
+            else if (patch.engine === 'subject') chooseTool('point');
+            else if (patch.engine === 'colour') chooseTool('sample');
             else if (patch.engine) setTool('pan');
           }}
           preset={preset}
@@ -716,7 +847,7 @@ export default function RemoveBackground() {
             setTool('pan');
           }}
           tool={tool}
-          setTool={setTool}
+          setTool={chooseTool}
           detected={detected}
           onRun={() => void runAi()}
           onCancel={() => aiRef.current?.cancel()}
@@ -772,7 +903,7 @@ export default function RemoveBackground() {
       content: (
         <EditPanel
           tool={tool}
-          setTool={setTool}
+          setTool={chooseTool}
           brush={prefs.brush}
           setBrush={(patch) => setPrefs((p) => ({ ...p, brush: { ...p.brush, ...patch } }))}
           selectOp={selectOp}
@@ -805,6 +936,23 @@ export default function RemoveBackground() {
       ),
     },
     {
+      id: 'design',
+      label: 'Design',
+      icon: Palette,
+      content: (
+        <DesignPanel
+          d={design}
+          set={setDesign}
+          onReset={() => setDesign({ ...DEFAULT_DESIGN })}
+          disabled={!hasResult}
+          bgImage={bgImage?.url ?? null}
+          onPickBgImage={() => bgPickRef.current?.click()}
+          onClearBgImage={clearBgImage}
+          bgLoading={bgLoading}
+        />
+      ),
+    },
+    {
       id: 'view',
       label: 'View',
       icon: Eye,
@@ -821,7 +969,29 @@ export default function RemoveBackground() {
         />
       ),
     },
-    { id: 'export', label: 'Export', icon: Download, content: <ExportPanel name={name} setName={(n) => setName(fileSafe(n) || n)} onExport={(k) => void doExport(k)} exporting={exporting} ready={hasResult} info={loaded?.info ?? null} lastExport={lastExport} /> },
+    {
+      id: 'export',
+      label: 'Export',
+      icon: Download,
+      content: (
+        <ExportPanel
+          name={name}
+          setName={(n) => setName(fileSafe(n) || n)}
+          onExport={(k) => void doExport(k)}
+          onCopy={() => void copyImage()}
+          exporting={exporting}
+          ready={hasResult}
+          designed={designed}
+          designTransparent={hasTransparency(design)}
+          format={prefs.format}
+          setFormat={(f) => setPrefs((p) => ({ ...p, format: f }))}
+          quality={prefs.quality}
+          setQuality={(q) => setPrefs((p) => ({ ...p, quality: q }))}
+          info={loaded?.info ?? null}
+          lastExport={lastExport}
+        />
+      ),
+    },
   ];
 
   const workProgress = busy ? progress : null;
@@ -841,6 +1011,17 @@ export default function RemoveBackground() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void openFile(f);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={bgPickRef}
+        type="file"
+        accept={ACCEPT}
+        className="sr-only"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void openBgImage(f);
           e.target.value = '';
         }}
       />
@@ -875,9 +1056,9 @@ export default function RemoveBackground() {
           )
         }
         actions={
-          <button type="button" onClick={() => void doExport('cutout')} disabled={!hasResult || !!exporting} className={toolbarPrimary}>
+          <button type="button" onClick={() => void doExport(designed ? 'design' : 'cutout')} disabled={!hasResult || !!exporting} className={toolbarPrimary} title={designed ? 'The finished design' : 'Transparent cut-out'}>
             <Download className="w-4 h-4" />
-            Download PNG
+            Download
           </button>
         }
         canvas={
@@ -891,6 +1072,16 @@ export default function RemoveBackground() {
                 if (f) void openFile(f);
               }}
             >
+              {showDesign && hasResult ? (
+                <DesignStage
+                  picture={picture}
+                  transparent={hasTransparency(design)}
+                  working={designing}
+                  onMove={(dx, dy) => setDesign({ offsetX: designRef.current.offsetX + dx, offsetY: designRef.current.offsetY + dy }, `move${dragTag.current}`)}
+                  onScale={(f) => setDesign({ scale: designRef.current.scale * f }, `scale${dragTag.current}`)}
+                  onEnd={() => dragTag.current++}
+                />
+              ) : (
               <Workspace
                 image={image}
                 mask={finalRef.current}
@@ -915,6 +1106,7 @@ export default function RemoveBackground() {
                 onClick={onClick}
                 onZoomChange={setZoom}
               />
+              )}
               {(error || (aiError && !busy) || (!hasResult && !busy)) && (
                 <div className="absolute left-3 right-3 top-3 z-30 max-w-md pointer-events-none [&>*]:pointer-events-auto">
                   {error ? (

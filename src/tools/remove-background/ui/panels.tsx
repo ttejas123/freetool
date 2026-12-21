@@ -1,7 +1,7 @@
 'use client';
 
 /* The Image, Refine, Edit, View and Export tabs. */
-import { Brush, Download, Eraser, Hand, Lasso, Loader2, MousePointer2, Pentagon, Pipette, RectangleHorizontal, RotateCcw, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { Brush, Copy, Download, Eraser, Hand, Lasso, Loader2, MousePointer2, Pentagon, Pipette, RectangleHorizontal, RotateCcw, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { PanelSection } from '@/components/tools/Editor';
 import { ImageCard, UploadPanel } from '@/components/tools/UploadPanel';
 import { ColourField, fieldClass } from '@/components/tools/Studio';
@@ -382,60 +382,99 @@ export const ViewPanel = ({
   </>
 );
 
-/* ---------- Export (basic; the full export dialog comes in phase 2) ---------- */
+/* ---------- Export ---------- */
+
+type Kind = 'cutout' | 'mask' | 'background' | 'design';
+type Format = 'png' | 'jpeg' | 'webp';
 
 export const ExportPanel = ({
   name,
   setName,
   onExport,
+  onCopy,
   exporting,
   ready,
+  designed,
+  designTransparent,
+  format,
+  setFormat,
+  quality,
+  setQuality,
   info,
   lastExport,
 }: {
   name: string;
   setName: (n: string) => void;
-  onExport: (kind: 'cutout' | 'mask' | 'background') => void;
+  onExport: (kind: Kind) => void;
+  onCopy: () => void;
   exporting: string | null;
   ready: boolean;
+  designed: boolean;
+  designTransparent: boolean;
+  format: Format;
+  setFormat: (f: Format) => void;
+  quality: number;
+  setQuality: (q: number) => void;
   info: SourceInfo | null;
   lastExport: { label: string; width: number; height: number; bytes: number; ms: number; note: string | null } | null;
-}) => (
-  <>
-    <PanelSection title="File name">
-      <label htmlFor="rb-name" className="sr-only">
-        File name
-      </label>
-      <input id="rb-name" value={name} onChange={(e) => setName(e.target.value)} className={cn(fieldClass, 'h-10 text-sm')} maxLength={80} />
-    </PanelSection>
-    <PanelSection title="Download PNG" hint={info && info.format !== 'sample' ? `At the original size, ${info.width}×${info.height}.` : 'At the image’s size.'}>
-      <div className="space-y-2">
-        {(
-          [
-            ['cutout', 'Transparent PNG', 'The subject with a transparent background'],
-            ['background', 'Background only', 'What was removed, with the subject cut out'],
-            ['mask', 'Mask (black & white)', 'White = kept, black = removed; for other editors'],
-          ] as const
-        ).map(([kind, label, hint]) => (
-          <button key={kind} type="button" disabled={!ready || !!exporting} onClick={() => onExport(kind)} className={cn(smallButton, 'w-full h-auto py-2 justify-between text-left')}>
-            <span>
-              <span className="block">{label}</span>
-              <span className="block text-[12px] font-normal text-gray-500 dark:text-gray-400">{hint}</span>
-            </span>
-            {exporting === kind ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          </button>
-        ))}
-      </div>
-      {lastExport && (
-        <p className="mt-3 text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">
-          {lastExport.label}: {lastExport.width}×{lastExport.height}, {size(lastExport.bytes)}, made in {lastExport.ms < 1000 ? `${Math.round(lastExport.ms)} ms` : `${(lastExport.ms / 1000).toFixed(1)} s`}.
-        </p>
-      )}
-      {lastExport?.note && (
-        <div className="mt-2">
-          <Note tone="warn">{lastExport.note}</Note>
+}) => {
+  const ext = format === 'jpeg' ? 'jpg' : format;
+  const rows: [Kind, string, string][] = [
+    ...(designed ? ([['design', 'Your design', 'Background, shadow and size from the Design tab']] as [Kind, string, string][]) : []),
+    ['cutout', 'Transparent cut-out', 'Just the subject, see-through around it'],
+    ['background', 'Background only', 'What was removed, with a hole where the subject was'],
+    ['mask', 'Mask', 'Black and white, for other editors'],
+  ];
+  return (
+    <>
+      <PanelSection title="File name">
+        <label htmlFor="rb-name" className="sr-only">
+          File name
+        </label>
+        <div className="flex items-center gap-2">
+          <input id="rb-name" value={name} onChange={(e) => setName(e.target.value)} className={cn(fieldClass, 'h-10 text-sm')} maxLength={80} />
+          <span className="text-sm text-gray-500">.{ext}</span>
         </div>
-      )}
-    </PanelSection>
-  </>
-);
+      </PanelSection>
+      <PanelSection title="Format" hint="PNG keeps see-through parts. JPG is smallest but has no transparency; WebP is small and keeps it.">
+        <div className="-my-2">
+          <Choice<Format>
+            value={format}
+            onChange={setFormat}
+            options={[
+              { value: 'png', label: 'PNG' },
+              { value: 'jpeg', label: 'JPG' },
+              { value: 'webp', label: 'WebP' },
+            ]}
+          />
+          {format !== 'png' && <Range id="rb-quality" label="Quality" value={quality} min={40} max={100} unit="%" onChange={setQuality} />}
+        </div>
+        {format === 'jpeg' && (designTransparent || !designed) && <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">See-through pictures save as PNG instead.</p>}
+      </PanelSection>
+      <PanelSection title="Download" hint={info && info.format !== 'sample' ? `Full size: ${info.width} × ${info.height}. Designs use the canvas size you picked.` : undefined}>
+        <div className="space-y-2">
+          {rows.map(([kind, label, hint]) => (
+            <button key={kind} type="button" title={hint} disabled={!ready || !!exporting} onClick={() => onExport(kind)} className={cn(smallButton, 'w-full h-11 justify-between text-left', kind === 'design' && 'border-ft-purple text-ft-purple dark:text-ft-violet')}>
+              <span>{label}</span>
+              {exporting === kind ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            </button>
+          ))}
+          <button type="button" disabled={!ready || !!exporting} onClick={onCopy} className={cn(smallButton, 'w-full h-11 justify-between text-left')}>
+            <span>Copy image</span>
+            {exporting === 'copy' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
+          </button>
+        </div>
+        {lastExport && (
+          <p className="mt-3 text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">
+            {lastExport.label}: {lastExport.width} × {lastExport.height}, {size(lastExport.bytes)}
+          </p>
+        )}
+        {lastExport?.note && (
+          <div className="mt-2">
+            <Note tone="warn">{lastExport.note}</Note>
+          </div>
+        )}
+      </PanelSection>
+    </>
+  );
+};

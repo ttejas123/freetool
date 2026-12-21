@@ -16,11 +16,12 @@ import type { Alpha, Point, Raster, Rect } from '../core/types';
 import { cutout, edgePixels, maskPixels, overlayPixels } from '../core/compose';
 import { selectionEdge } from '../core/edits';
 
-export type ViewMode = 'result' | 'original' | 'split' | 'side' | 'mask' | 'overlay' | 'edges';
+export type ViewMode = 'design' | 'result' | 'original' | 'split' | 'side' | 'mask' | 'overlay' | 'edges';
 export type Backdrop = 'checker' | 'white' | 'black' | 'custom';
 export type Tool = 'pan' | 'erase' | 'restore' | 'refine' | 'wand' | 'pick' | 'rect' | 'lasso' | 'polygon' | 'box' | 'point' | 'sample' | 'key';
 
 export const VIEW_MODES: { value: ViewMode; label: string; title: string }[] = [
+  { value: 'design', label: 'Design', title: 'The finished picture: background, shadow and size from the Design tab' },
   { value: 'result', label: 'Result', title: 'The cut-out on the chosen background' },
   { value: 'original', label: 'Original', title: 'The image as opened' },
   { value: 'split', label: 'Slider', title: 'Drag the line to compare before and after' },

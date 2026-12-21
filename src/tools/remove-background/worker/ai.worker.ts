@@ -8,7 +8,7 @@ import type { Raster, Rect } from '../core/types';
 import { resizeFloat } from '../core/filters';
 import { MODELS, aiPlan, bestMask, inputSize, normaliseOutput, samCrop, samPoints, toTensor, type ModelId } from '../ai/models';
 import { ModelError, cachedModels, clearModels, loadModel } from '../ai/fetchModel';
-import { backendFor, getSession, markCpuOnly, ortGeneration, releaseAll, tensor, webgpuAvailable, type Backend, type BackendPref } from '../ai/session';
+import { backendFor, getSession, isRuntimeStartError, markCpuOnly, ortGeneration, releaseAll, tensor, webgpuAvailable, type Backend, type BackendPref } from '../ai/session';
 import type { AiJob, AiRequest, AiResponse, AiTimings } from './protocol';
 import type { Subject } from '../core/presets';
 
@@ -166,12 +166,26 @@ const run = async (id: number, job: AiJob, pref: BackendPref) => {
   post({ type: 'result', id, mask, width: image.width, height: image.height, backend, models, timings: t, notes }, [mask.buffer]);
 };
 
-const classify = (e: unknown): { message: string; kind: 'network' | 'integrity' | 'cancelled' | 'memory' | 'unsupported' | 'storage' | 'other' } => {
+/** Is the runtime's .wasm file reachable on this site? (tells a missing deploy from a browser problem) */
+const runtimeFilesMissing = async () => {
+  try {
+    const r = await fetch(`${self.location.origin}/wasm/ort/ort-wasm-simd-threaded.wasm`, { method: 'HEAD', cache: 'no-store' });
+    return !r.ok;
+  } catch {
+    return false;
+  }
+};
+
+const classify = async (e: unknown): Promise<{ message: string; kind: 'network' | 'integrity' | 'cancelled' | 'memory' | 'unsupported' | 'storage' | 'runtime' | 'other' }> => {
   if (e instanceof ModelError) return { message: e.message, kind: e.kind };
   const text = e instanceof Error ? e.message : String(e);
   if (/memory|allocat|RangeError|Aborted\(\)|OOM/i.test(text) || e instanceof RangeError)
     return { message: 'The device ran out of memory while running the AI model. Close other tabs, or try Fast quality or a smaller image.', kind: 'memory' };
   if (typeof WebAssembly === 'undefined') return { message: 'This browser doesn’t support WebAssembly, which the AI models need. Try Chrome, Edge, Firefox or Safari.', kind: 'unsupported' };
+  if (isRuntimeStartError(e))
+    return (await runtimeFilesMissing())
+      ? { message: 'The AI engine files are missing from this site (/wasm/ort/). Run “node scripts/copy-wasm-assets.mjs” or rebuild, then press Try again.', kind: 'runtime' }
+      : { message: 'The AI engine couldn’t start in this browser. Press Try again; if it keeps failing, turn off ad or script blockers, or try Chrome or Edge.', kind: 'runtime' };
   return { message: `The AI model failed: ${text.slice(0, 200)}`, kind: 'other' };
 };
 
@@ -194,7 +208,7 @@ self.onmessage = async (ev: MessageEvent<AiRequest>) => {
     try {
       await run(m.id, m.job, m.backend);
     } catch (e) {
-      const c = classify(e);
+      const c = await classify(e);
       if (c.kind === 'memory') {
         await releaseAll();
         samCache = null;

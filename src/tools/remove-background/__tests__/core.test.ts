@@ -395,3 +395,76 @@ test('presets differ in real settings and survive a round trip', () => {
   assert.deepEqual(junk.samples, [{ x: 1, y: 0, color: '#ffffff' }]);
   assert.deepEqual(junk.subjects, []);
 });
+
+/* ---------- design (phase 2) ---------- */
+import { DEFAULT_DESIGN, alphaBounds, flatten, isDesigned, layoutDesign, normalizeDesign, renderDesign } from '../core/design';
+import type { Raster } from '../core/types';
+
+/** A red square subject (20×20 at 30,40) on a transparent 100×100 cut-out. */
+const squareCut = (): Raster => {
+  const data = new Uint8ClampedArray(100 * 100 * 4);
+  for (let y = 40; y < 60; y++)
+    for (let x = 30; x < 50; x++) {
+      const p = (y * 100 + x) * 4;
+      data[p] = 220;
+      data[p + 3] = 255;
+    }
+  return { width: 100, height: 100, data };
+};
+const at = (r: Raster, x: number, y: number) => Array.from(r.data.subarray((y * r.width + x) * 4, (y * r.width + x) * 4 + 4));
+
+test('design: settings are validated, and a plain design changes nothing', () => {
+  assert.deepEqual(normalizeDesign(null), DEFAULT_DESIGN);
+  const d = normalizeDesign({ bg: 'image', shadowOpacity: 900, colour: 'red', canvas: 'nope', scale: -5 });
+  assert.equal(d.bg, 'none', 'a background picture is not stored between visits');
+  assert.equal(d.shadowOpacity, 100);
+  assert.equal(d.colour, DEFAULT_DESIGN.colour);
+  assert.equal(d.canvas, 'original');
+  assert.equal(d.scale, 20);
+  assert.equal(isDesigned(DEFAULT_DESIGN), false);
+  const cut = squareCut();
+  const out = renderDesign({ cut, photo: null, bgImage: null, design: DEFAULT_DESIGN, scale: 1 });
+  assert.equal(out.width, 100);
+  assert.deepEqual(at(out, 35, 45), at(cut, 35, 45));
+  assert.equal(at(out, 5, 5)[3], 0);
+});
+
+test('design: colour background, fit and fixed canvases place the subject', () => {
+  const cut = squareCut();
+  assert.deepEqual(alphaBounds(cut), { x: 30, y: 40, w: 20, h: 20 });
+  const white = renderDesign({ cut, photo: null, bgImage: null, design: { ...DEFAULT_DESIGN, bg: 'colour', colour: '#ffffff' }, scale: 1 });
+  assert.deepEqual(at(white, 5, 5), [255, 255, 255, 255]);
+  assert.deepEqual(at(white, 40, 50), [220, 0, 0, 255]);
+
+  const fit = layoutDesign({ ...DEFAULT_DESIGN, canvas: 'fit', padding: 10 }, 100, 100, alphaBounds(cut));
+  assert.equal(fit.width, 24);
+  assert.equal(fit.x, 2);
+
+  const sq = layoutDesign({ ...DEFAULT_DESIGN, canvas: 'square', padding: 0 }, 100, 100, alphaBounds(cut));
+  assert.equal(sq.width, 1080);
+  assert.ok(Math.abs(sq.w - 1080) < 1e-6, 'fills the square without padding');
+  const floor = layoutDesign({ ...DEFAULT_DESIGN, canvas: 'landscape', padding: 10, align: 'bottom' }, 100, 100, alphaBounds(cut));
+  assert.ok(Math.abs(floor.y + floor.h - (1080 - 108)) < 1e-6, 'sits on the floor above the padding');
+
+  const preview = renderDesign({ cut, photo: null, bgImage: null, design: { ...DEFAULT_DESIGN, canvas: 'square' }, maxSide: 200 });
+  assert.equal(preview.width, 200);
+});
+
+test('design: shadow, outline and subject colour', () => {
+  const cut = squareCut();
+  const shadow = renderDesign({ cut, photo: null, bgImage: null, design: { ...DEFAULT_DESIGN, shadow: 'drop', shadowOpacity: 100, shadowBlur: 0, shadowX: 100, shadowY: 100 }, scale: 1 });
+  // offset = 18% of the 20 px subject ≈ 4 px down-right: a dark pixel just outside the square
+  assert.ok(at(shadow, 52, 62)[3] > 200, 'shadow outside the subject');
+  assert.deepEqual(at(shadow, 40, 50), [220, 0, 0, 255], 'subject stays on top');
+
+  const outlined = renderDesign({ cut, photo: null, bgImage: null, design: { ...DEFAULT_DESIGN, outline: 100, outlineColour: '#00ff00' }, scale: 1 });
+  assert.deepEqual(at(outlined, 50, 50).slice(0, 3), [0, 255, 0], 'ring right next to the subject');
+  assert.equal(at(outlined, 60, 50)[3], 0, 'and nothing far away');
+
+  const grey = renderDesign({ cut, photo: null, bgImage: null, design: { ...DEFAULT_DESIGN, saturation: -100 }, scale: 1 });
+  const [r, g, b] = at(grey, 40, 50);
+  assert.ok(r === g && g === b, 'colour −100 is black and white');
+
+  const flat = flatten(squareCut());
+  assert.deepEqual(at(flat, 5, 5), [255, 255, 255, 255]);
+});

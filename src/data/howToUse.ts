@@ -165,8 +165,8 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'remove-background': [
     { title: 'Add a photo', scene: 'upload', label: 'photo.jpg' },
-    { title: 'Press Remove', scene: 'run', label: 'Remove background' },
-    { title: 'Download the cut-out', scene: 'download', label: 'photo-cutout.png' },
+    { title: 'Press Remove background', scene: 'run', label: 'Remove background' },
+    { title: 'Add a new background and download', scene: 'download', label: 'photo-design.jpg' },
   ],
   'file-share': [
     { title: 'Add a file', scene: 'upload', label: 'video.mp4' },

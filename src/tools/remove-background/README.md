@@ -2,7 +2,7 @@
 
 A browser-based cut-out studio at `/remove-background/`. It runs in the site's editor shell (`components/tools/Editor`), like the SVG Tracer, and is lazy-loaded from `toolRegistry.ts`. Images never leave the device: only model files are downloaded, verified and cached.
 
-Phase 1 is done: AI removal, alpha masks, manual refinement and comparison previews. Phases 2–4 (background replacement, foreground edits, shadows, canvas, batch, product studio, stickers, projects, integrations) are not built yet, and the UI doesn't advertise them.
+Phases 1 and 2 are done: AI removal, alpha masks, manual refinement and comparison previews (1); background replacement, subject colour, shadows, outlines, canvas sizes and placement, and PNG / JPG / WebP export (2). Phases 3–4 (batch, product studio, projects, integrations) are not built yet, and the UI doesn't advertise them.
 
 ## Layout
 
@@ -19,13 +19,15 @@ core/        pure TypeScript, no DOM: runs in workers, on the page and in Node t
   edits.ts        edit layer, brush strokes, selections (rect, polygon/lasso, wand, colour)
   history.ts      undo/redo with a memory budget and step merging
   compose.ts      cut-out / mask / overlay / edge rendering, coverage
+  design.ts       phase 2: background, shadow, outline, subject colour, canvas layout, flatten for JPG
   presets.ts      engines, the 9 presets, settings validation
   upsample.ts     full-resolution mask (fast guided upsampling) and colour fixes for export
 ai/          models.ts (model table, pre/post-processing, SAM transforms), fetchModel.ts (download,
              SHA-256 check, Cache Storage), session.ts (ONNX Runtime sessions, WebGPU → WASM), ort.d.ts
 worker/      ai.worker.ts (models), mask.worker.ts (engines, refinement, export), client.ts, protocol.ts
 io/          decode.ts (file / URL import), samples.ts (sample images drawn on a canvas)
-ui/          Workspace (canvas: zoom, pan, compare, brushes, selections), RemovePanel, panels
+ui/          Workspace (canvas: zoom, pan, compare, brushes, selections), DesignStage (Design view: drag to
+             move, pinch to resize), RemovePanel, DesignPanel, panels
 __tests__/   Node tests (npm run test:remove-background)
 ```
 
@@ -135,3 +137,27 @@ Also checked end to end: model download with progress, cache reuse and auto-run,
 - [x] Undo/redo for everything, with shortcuts
 - [x] Views: result, original, slider, side by side, mask, overlay, edges; test backdrops
 - [x] Export: transparent PNG at full size, mask, background only
+
+## Phase 2: Design
+
+```
+cut-out (work size for the preview, full size for export)
+  └► renderDesign (core/design.ts, mask worker)
+       background: none / colour / gradient / blurred photo / your image (+ blur, darken)
+       shadow: drop / soft / floor (contact ellipse) / glow, from the placed subject's alpha
+       outline: true-distance ring (sticker edge)
+       subject: resized into place, brightness / contrast / colour / warmth, mirror
+  └► encode: PNG, JPG (flattened onto the background colour or white) or WebP, with quality
+```
+
+- Canvas: Original, Fit subject (+ padding), Square 1080², Portrait 1080×1350, Story 1080×1920, Landscape 1920×1080, Shop listing 2000², Thumbnail 1280×720, Custom. "On the floor" puts the subject on the bottom edge.
+- Shadow and outline sizes are relative to the placed subject, so the preview (≤ 1400 px) matches the export.
+- Design changes are undo steps; a slider drag or a canvas drag is one step. Settings are remembered between visits, except the background picture (memory only).
+- Design exports are capped at 24 MP (they hold several full-size layers). JPG of a see-through result saves as PNG instead, with a note. Safari can't write WebP: it says so instead of saving a misnamed file.
+- Copy image puts a PNG on the clipboard.
+
+### Robustness (reviewed with phase 2)
+
+- A runtime build that fails to start (missing `/wasm/ort/` files, blocked script, old browser) is never reused: the CPU path drops to the plain WASM build, the error says whether the files are missing from the site, and the AI worker is restarted so "Try again" starts clean without a reload.
+- If the browser can't reopen the original file in the worker (some HEIC / TIFF cases), export saves at the editing size with a note instead of failing.
+- `npm run dev` now copies the runtime files first, as `npm run build` always did.
