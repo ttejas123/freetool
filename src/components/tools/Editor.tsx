@@ -94,8 +94,11 @@ export const Editor = ({
   canvasClassName,
   footer,
   defaultTab,
+  fill,
 }: {
   tabs: EditorTab[];
+  /** The canvas fills the whole stage (for tools with their own zoom and pan); `aspect` is then ignored. */
+  fill?: boolean;
   /** Left side of the top bar (picture size, replay…). */
   toolbar?: React.ReactNode;
   /** Right side of the top bar (download buttons). */
@@ -161,17 +164,24 @@ export const Editor = ({
           <div className="flex flex-wrap items-center gap-2 min-w-0">{toolbar}</div>
           <div className="flex items-center gap-2">{actions}</div>
         </div>
-        <div className="flex-1 min-h-0 bg-ft-mist/70 dark:bg-white/[0.03] p-4 sm:p-6 lg:p-10 flex flex-col">
-          <div ref={ref} className="flex-1 min-h-[220px] lg:min-h-0 grid place-items-center">
-            <div
-              className={cn('relative overflow-hidden rounded-[6px] ring-1 ring-black/5', canvasClassName)}
-              style={size.w ? { width: size.w, height: size.h } : { width: '100%', aspectRatio: String(aspect) }}
-            >
-              {canvas}
-            </div>
+        {fill ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className={cn('relative h-[62vh] min-h-[320px] lg:h-auto lg:min-h-0 lg:flex-1 overflow-hidden', canvasClassName)}>{canvas}</div>
+            {footer && <div className="px-4 py-2.5 border-t border-gray-100 dark:border-white/10 text-[13px] text-gray-500 dark:text-gray-400">{footer}</div>}
           </div>
-          {footer && <div className="pt-4 text-center text-sm text-gray-500 dark:text-gray-400">{footer}</div>}
-        </div>
+        ) : (
+          <div className="flex-1 min-h-0 bg-ft-mist/70 dark:bg-white/[0.03] p-4 sm:p-6 lg:p-10 flex flex-col">
+            <div ref={ref} className="flex-1 min-h-[220px] lg:min-h-0 grid place-items-center">
+              <div
+                className={cn('relative overflow-hidden rounded-[6px] ring-1 ring-black/5', canvasClassName)}
+                style={size.w ? { width: size.w, height: size.h } : { width: '100%', aspectRatio: String(aspect) }}
+              >
+                {canvas}
+              </div>
+            </div>
+            {footer && <div className="pt-4 text-center text-sm text-gray-500 dark:text-gray-400">{footer}</div>}
+          </div>
+        )}
       </div>
 
       {/* tabs + panel (phone and tablet) */}

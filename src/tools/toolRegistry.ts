@@ -473,10 +473,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'svg-tracer',
     name: 'SVG Tracer',
-    description: 'Turn PNG and JPG images into real SVG vectors. Pick Logo, Illustration, Photo or Sketch, then fine-tune colours and detail.',
+    description: 'Turn PNG and JPG images into real SVG vectors. 15 tracing modes for logos, icons, signatures, line art, pixel art and photos, with image clean-up, before/after comparison and colour editing.',
     path: 'svg-tracer',
     category: 'Creative',
-    tags: ['svg', 'vector', 'image', 'trace', 'figma', 'raster to vector', 'outline'],
+    tags: ['svg', 'vector', 'image', 'trace', 'figma', 'raster to vector', 'outline', 'png to svg', 'jpg to svg', 'image vectorizer', 'logo vectorizer', 'signature to svg', 'centerline', 'pixel art to svg'],
     inputType: ['image'],
     outputType: ['image'],
     icon: ScanLine,
@@ -485,8 +485,11 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: ScanLine,
     faq: [
       { question: "What is an SVG tracer used for?", answer: "It converts raster images (like PNG or JPG) into vector paths (SVG). This allows you to scale the result infinitely without any loss of quality." },
-      { question: "Which images work best for tracing?", answer: "High-contrast images with clean lines, like logos or silhouettes, yield the best results. Complex photos may result in very large, complex SVG files." },
-      { question: "Can I edit the colors after tracing?", answer: "Yes, because the output is a standard SVG, you can open it in any vector editor and modify the paths and colors individually." }
+      { question: "Which tracing mode should I pick?", answer: "Open your image and the tool suggests one from its colours, edges and noise. Logo and Icon suit flat artwork, Signature and Pencil sketch suit scans and photos of paper, Centerline turns line drawings into single strokes, Pixel art keeps exact squares, and Photo keeps the most detail." },
+      { question: "What is the difference between Outline and Centerline?", answer: "Outline draws the edges of each dark shape, so a thick line becomes two strokes. Centerline thins each line down to its middle and draws one stroke, with a width that matches the original line." },
+      { question: "Can I edit the colors after tracing?", answer: "Yes. The Colours tab lists every traced colour with its path count. Change it with HEX, RGB or HSL, set opacity, hide, lock, reorder or remove it, merge similar colours, or apply a palette. Undo works on every edit, and you can export the palette as HEX, CSS variables or JSON." },
+      { question: "Why is my traced photo so large?", answer: "Photos are full of gradients and texture, which become thousands of small flat shapes. Use fewer colours, raise Minimum object area, or posterize the photo on the Adjust tab for a lighter, editable file." },
+      { question: "Is my image uploaded?", answer: "No. Decoding, preprocessing and tracing run in your browser in a background worker. SVG files you open are cleaned of scripts and external links before they are drawn." }
     ]
   },
   {

@@ -124,9 +124,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Explore your data', scene: 'result', label: 'Chart ready' },
   ],
   'svg-tracer': [
-    { title: 'Add an image', scene: 'upload', label: 'logo.png' },
-    { title: 'Pick what kind of image it is', scene: 'pick', options: ['Logo', 'Illustration', 'Photo', 'Sketch'] },
-    { title: 'Download the SVG', scene: 'download', label: 'logo.svg' },
+    { title: 'Open, paste or drop an image', scene: 'upload', label: 'logo.png' },
+    { title: 'Use the suggested mode or pick one', scene: 'pick', options: ['Logo', 'Signature', 'Centerline', 'Pixel art'] },
+    { title: 'Compare, recolour and download', scene: 'download', label: 'logo.svg' },
   ],
   'image-filter': [
     { title: 'Add an image', scene: 'upload', label: 'photo.jpg' },

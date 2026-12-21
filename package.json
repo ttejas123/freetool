@@ -8,6 +8,7 @@
     "start": "npx serve@latest out",
     "preview": "npx serve@latest out",
     "lint": "eslint .",
+    "test:svg-tracer": "node scripts/test-svg-tracer.mjs",
     "deploy:models": "node scripts/upload-models.mjs"
   },
   "dependencies": {
