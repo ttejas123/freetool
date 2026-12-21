@@ -530,10 +530,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'pattern-generator',
     name: 'Pattern Generator',
-    description: 'Create beautiful geometric patterns — hexagons, waves, diamonds and more. Export as PNG or SVG.',
+    description: '322 seamless SVG patterns in 21 collections. Customise colours, size, rotation and stroke, then export SVG, PNG, CSS or React.',
     path: 'pattern-generator',
     category: 'Creative',
-    tags: ['pattern', 'geometric', 'svg', 'design', 'background', 'texture', 'waves'],
+    tags: ['pattern', 'geometric', 'svg', 'design', 'background', 'texture', 'waves', 'seamless', 'tile', 'plaid', 'pixel'],
     inputType: ['any'],
     outputType: ['image'],
     icon: Shapes,
@@ -541,9 +541,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./pattern-generator')),
     faqIcon: Shapes,
     faq: [
-      { question: "Which pattern types are available?", answer: "We support over 10 geometric patterns including Hexagons, Waves, Diamonds, and Zig-zags. Each pattern is procedurally generated based on your settings." },
+      { question: "Which pattern types are available?", answer: "There are 322 seamless patterns in 21 collections: the original classics, triangles, squares, circles, diamonds, hexagons, stripes, waves, chevrons, zigzags, stars, abstract, Japanese-inspired, floral, Memphis, pixel art, plaid, brick, 3D illusions, organic and minimal. Every one is drawn from SVG geometry in your browser." },
       { question: "Can I use these patterns as website backgrounds?", answer: "Absolutely. We recommend exporting as SVG for web backgrounds, as it's lightweight, resolution-independent, and easy to tile using CSS." },
-      { question: "How do I customize the colors?", answer: "Pick one of 12 colour sets, or set your own pattern and background colours. The preview updates as you change them." }
+      { question: "How do I customize the colors?", answer: "Pick one of 24 palettes, or set the background and each pattern colour yourself, with opacity, invert and a transparent background. Turn on My colours in Styles to preview every pattern in your colours." },
+      { question: "Which export formats are there?", answer: "A PNG or full-size SVG at any size up to 8000 px, a seamless SVG tile, and copy-ready CSS, SVG markup, a data URI or a React component." }
     ]
   },
   {

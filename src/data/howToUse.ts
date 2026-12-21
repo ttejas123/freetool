@@ -139,9 +139,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Download your pixel art', scene: 'download', label: 'photo-pixel.png' },
   ],
   'pattern-generator': [
-    { title: 'Pick a pattern', scene: 'pick', options: ['Hexagons', 'Scales', 'Waves', 'Bricks'] },
-    { title: 'Pick colours, size and rotation', scene: 'pick', options: ['Lilac', 'Lime', 'Sky', 'Ink'] },
-    { title: 'Download PNG or SVG', scene: 'download', label: 'hexagons-pattern.svg' },
+    { title: 'Pick one of 322 patterns', scene: 'pick', options: ['Seigaiha', 'Honeycomb', 'Triangles', 'Plaid'] },
+    { title: 'Change colours and size, or press Inspire me', scene: 'run', label: 'Inspire me' },
+    { title: 'Download PNG or SVG, or copy CSS', scene: 'download', label: 'seigaiha-waves-1600x1000.png' },
   ],
   'text-particle': [
     { title: 'Type your text', scene: 'type', label: 'Hello' },

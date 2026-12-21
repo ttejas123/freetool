@@ -92,7 +92,7 @@ export const Switch = ({
   </button>
 );
 
-const sliderClass =
+export const sliderClass =
   'w-full h-1.5 rounded-full appearance-none cursor-pointer bg-transparent ' +
   '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-ft-purple [&::-webkit-slider-thumb]:border-[3px] [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:ring-1 [&::-webkit-slider-thumb]:ring-ft-purple/30 ' +
   '[&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-ft-purple [&::-moz-range-thumb]:border-[3px] [&::-moz-range-thumb]:border-white';
