@@ -1,9 +1,9 @@
 'use client';
 
 /* The Image, Refine, Edit, View and Export tabs. */
-import { useState } from 'react';
-import { Brush, Download, Eraser, Hand, ImageUp, Lasso, Link2, Loader2, MousePointer2, Pentagon, Pipette, RectangleHorizontal, RotateCcw, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { Brush, Download, Eraser, Hand, Lasso, Loader2, MousePointer2, Pentagon, Pipette, RectangleHorizontal, RotateCcw, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { PanelSection } from '@/components/tools/Editor';
+import { ImageCard, UploadPanel } from '@/components/tools/UploadPanel';
 import { ColourField, fieldClass } from '@/components/tools/Studio';
 import { Choice, Note, Range, ResetButton, Toggle, smallButton } from '@/components/tools/PanelControls';
 import { cn } from '@/lib/utils';
@@ -36,94 +36,28 @@ export const ImagePanel = ({
   onRemove: () => void;
   loading: boolean;
 }) => {
-  const [url, setUrl] = useState('');
-  return (
+  const big = workSize && info && (workSize.width !== info.width || workSize.height !== info.height);
+  return info ? (
     <>
-      {info && (
-        <PanelSection title="Details">
-          <div className="flex gap-3">
-            {thumb && (
-              <img src={thumb} alt="" className="w-20 h-20 shrink-0 rounded-lg object-contain bg-ft-mist ring-1 ring-black/5 dark:bg-white/5" />
-            )}
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[13px] min-w-0">
-              <dt className="text-gray-500">Name</dt>
-              <dd className="truncate text-ft-ink dark:text-white" title={info.name}>
-                {info.name}
-              </dd>
-              <dt className="text-gray-500">Format</dt>
-              <dd className="text-ft-ink dark:text-white">{info.formatLabel}</dd>
-              <dt className="text-gray-500">Size</dt>
-              <dd className="tabular-nums text-ft-ink dark:text-white">
-                {info.width}×{info.height}
-              </dd>
-              {info.bytes > 0 && (
-                <>
-                  <dt className="text-gray-500">File</dt>
-                  <dd className="tabular-nums text-ft-ink dark:text-white">{size(info.bytes)}</dd>
-                </>
-              )}
-              {workSize && (workSize.width !== info.width || workSize.height !== info.height) && (
-                <>
-                  <dt className="text-gray-500">Editing at</dt>
-                  <dd className="tabular-nums text-ft-ink dark:text-white">
-                    {workSize.width}×{workSize.height}
-                  </dd>
-                </>
-              )}
-            </dl>
-          </div>
-          {info.notes.map((n) => (
-            <p key={n} className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">
-              {n}
-            </p>
-          ))}
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={onPick} className={smallButton} disabled={loading}>
-              <ImageUp className="w-4 h-4" /> Replace
-            </button>
-            <button type="button" onClick={onRemove} className={smallButton}>
-              <Trash2 className="w-4 h-4" /> Remove
-            </button>
-          </div>
-        </PanelSection>
-      )}
-      <PanelSection title={info ? 'Open another image' : 'Open an image'} hint="PNG, JPG, WebP, AVIF, GIF (first frame), BMP; TIFF and HEIC where the browser supports them. Drop or paste works too.">
-        {!info && (
-          <button type="button" onClick={onPick} className={cn(smallButton, 'w-full h-11')} disabled={loading}>
-            <ImageUp className="w-4 h-4" /> Choose image
-          </button>
-        )}
-        <form
-          className={cn('flex gap-2', !info && 'mt-3')}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (url.trim()) onUrl(url);
-          }}
-        >
-          <label htmlFor="rb-url" className="sr-only">
-            Image web address
-          </label>
-          <input id="rb-url" type="url" inputMode="url" placeholder="https://…/photo.jpg" value={url} onChange={(e) => setUrl(e.target.value)} className={cn(fieldClass, 'h-10 text-sm')} />
-          <button type="submit" className={cn(smallButton, 'h-10 shrink-0')} disabled={loading || !url.trim()}>
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-            Load
-          </button>
-        </form>
-        <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">Web addresses only load when that site allows it (CORS).</p>
-      </PanelSection>
-      <PanelSection title="Or try a sample">
-        <div className="grid grid-cols-2 gap-2">
-          {SAMPLES.map((s) => (
-            <button key={s.id} type="button" onClick={() => onSample(s.id)} className={cn(smallButton, 'justify-start')} disabled={loading}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </PanelSection>
-      <PanelSection>
-        <Note>Everything runs in this browser. Images are never uploaded; only the AI model files are downloaded, once.</Note>
-      </PanelSection>
+      <ImageCard
+        thumb={thumb}
+        name={info.formatLabel === 'Sample' ? 'Sample image' : info.name}
+        width={info.width}
+        height={info.height}
+        format={info.formatLabel}
+        bytes={info.bytes}
+        notes={[...(info.formatLabel === 'Sample' ? [] : info.notes), ...(big ? [`Edited at ${workSize.width} × ${workSize.height} to stay fast; the download keeps full size.`] : [])]}
+        onReplace={onPick}
+        onRemove={onRemove}
+        loading={loading}
+      />
+      <details className="mt-6">
+        <summary className="cursor-pointer text-sm font-semibold text-ft-ink dark:text-white">Try a sample</summary>
+        <UploadPanel onPick={onPick} onUrl={onUrl} onSample={onSample} samples={SAMPLES} loading={loading} compact />
+      </details>
     </>
+  ) : (
+    <UploadPanel onPick={onPick} onUrl={onUrl} onSample={onSample} samples={SAMPLES} loading={loading} />
   );
 };
 

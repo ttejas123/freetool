@@ -19,10 +19,7 @@ export const AdjustPanel = ({ pre, setPre, background }: { pre: Preprocess; setP
   const all = [...TONE, ...CLEAN, ...EFFECTS, ...ALPHA];
   return (
     <>
-      <div className="flex items-center justify-between pb-1">
-        <p className="text-sm text-gray-500 dark:text-gray-400">Applied to a copy before tracing. Your image isn&apos;t changed.</p>
-      </div>
-      <PanelSection title="Tone" action={<ResetButton disabled={!changed(TONE)} onClick={() => reset(TONE)} />}>
+      <PanelSection title="Tone" hint="Applied to a copy before tracing. Your image isn't changed." action={<ResetButton disabled={!changed(TONE)} onClick={() => reset(TONE)} />}>
         <div className="-my-2">
           <Range id="st-exposure" label="Exposure" value={pre.exposure} min={-2} max={2} step={0.1} onChange={(v) => setPre({ exposure: v })} />
           <Range id="st-brightness" label="Brightness" value={pre.brightness} min={-100} max={100} onChange={(v) => setPre({ brightness: v })} />

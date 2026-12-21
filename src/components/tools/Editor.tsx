@@ -3,7 +3,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { PixelatedIcon } from '@/components/home/StudioSections';
 import React, { useEffect, useRef, useState } from 'react';
-import { ImagePlus, X } from 'lucide-react';
+import { ImagePlus, Info, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { rowTitle } from './Studio';
 
@@ -85,6 +85,49 @@ const useDesktop = () => {
   return desktop;
 };
 
+/** How panel hints show: as text under the title, or behind a small info icon. */
+const HintMode = React.createContext<'text' | 'info'>('text');
+export const useHintMode = () => React.useContext(HintMode);
+
+/** A small ⓘ that shows its text on hover, focus or tap. */
+export const InfoTip = ({ text, label = 'More info' }: { text: React.ReactNode; label?: string }) => {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const show = () => {
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    // keep the bubble on screen: start near the icon, slide left when it would overflow
+    setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.left - 12, window.innerWidth - 248)) });
+  };
+  const hide = () => setPos(null);
+  useEffect(() => {
+    if (!pos) return;
+    window.addEventListener('scroll', hide, true);
+    return () => window.removeEventListener('scroll', hide, true);
+  }, [pos]);
+  return (
+    <span className="inline-flex align-middle" onMouseEnter={show} onMouseLeave={hide}>
+      <button
+        ref={btn}
+        type="button"
+        aria-label={label}
+        aria-expanded={!!pos}
+        onClick={() => (pos ? hide() : show())}
+        onFocus={show}
+        onBlur={hide}
+        className="w-5 h-5 grid place-items-center rounded-full text-gray-400 hover:text-ft-ink focus-visible:text-ft-ink dark:hover:text-white"
+      >
+        <Info className="w-3.5 h-3.5" strokeWidth={2} />
+      </button>
+      {pos && (
+        <span role="tooltip" style={{ position: 'fixed', top: pos.top, left: pos.left }} className="z-50 w-60 rounded-xl border border-gray-200 dark:border-white/15 bg-white dark:bg-[#1a1a1a] px-3 py-2 text-[13px] font-normal leading-snug text-gray-600 dark:text-gray-300">
+          {text}
+        </span>
+      )}
+    </span>
+  );
+};
+
 export const Editor = ({
   tabs,
   toolbar,
@@ -95,8 +138,11 @@ export const Editor = ({
   footer,
   defaultTab,
   fill,
+  hints = 'text',
 }: {
   tabs: EditorTab[];
+  /** 'info' puts every panel hint behind a small ⓘ instead of showing the text. */
+  hints?: 'text' | 'info';
   /** The canvas fills the whole stage (for tools with their own zoom and pan); `aspect` is then ignored. */
   fill?: boolean;
   /** Left side of the top bar (picture size, replay…). */
@@ -117,6 +163,7 @@ export const Editor = ({
   const desktop = useDesktop();
 
   return (
+    <HintMode.Provider value={hints}>
     <div data-editor className="rounded-[24px] bg-white dark:bg-[#0b0b0b] border border-gray-200 dark:border-white/10 overflow-hidden lg:h-[clamp(620px,calc(100vh-150px),920px)] flex flex-col lg:flex-row">
       {/* icon bar (desktop) */}
       <nav aria-label="Editor panels" className="hidden lg:flex flex-col items-center gap-1 w-[84px] shrink-0 border-r border-gray-100 dark:border-white/10 py-3">
@@ -209,6 +256,7 @@ export const Editor = ({
         {active && !desktop && <div className="px-4 sm:px-6 pb-6 pt-2">{active.content}</div>}
       </div>
     </div>
+    </HintMode.Provider>
   );
 };
 
@@ -223,20 +271,29 @@ export const PanelSection = ({
   hint?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
-}) => (
-  <section className="py-5 first:pt-1 border-b border-gray-100 dark:border-white/10 last:border-b-0">
-    {(title || action) && (
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div>
-          {title && <h3 className={rowTitle}>{title}</h3>}
-          {hint && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{hint}</p>}
+}) => {
+  const mode = React.useContext(HintMode);
+  const tip = mode === 'info' && !!title && !!hint;
+  return (
+    <section className="py-5 first:pt-1 border-b border-gray-100 dark:border-white/10 last:border-b-0">
+      {(title || action) && (
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            {title && (
+              <h3 className={cn(rowTitle, 'flex items-center gap-1')}>
+                {title}
+                {tip && <InfoTip text={hint} label={`About ${title}`} />}
+              </h3>
+            )}
+            {hint && !tip && <p className="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{hint}</p>}
+          </div>
+          {action}
         </div>
-        {action}
-      </div>
-    )}
-    {children}
-  </section>
-);
+      )}
+      {children}
+    </section>
+  );
+};
 
 /** Small segmented control for the top bar. */
 export const ToolbarSegment = <T extends string>({
@@ -281,11 +338,14 @@ export const StageDropZone = ({
   accept = 'image/*',
   title = 'Drop an image here',
   hint = 'or click to choose one. PNG, JPG or WEBP. You can also paste with Ctrl+V.',
+  button = true,
 }: {
   onFile: (file: File) => void;
   accept?: string;
   title?: string;
   hint?: string;
+  /** Show the "Choose image" button (hide it when the panel already has Upload). */
+  button?: boolean;
 }) => {
   const [over, setOver] = useState(false);
   return (
@@ -311,7 +371,7 @@ export const StageDropZone = ({
       </span>
       <span className="text-lg font-semibold tracking-[-0.02em] text-ft-ink dark:text-white">{title}</span>
       <span className="max-w-xs text-sm text-gray-500 dark:text-gray-400">{hint}</span>
-      <span className={cn(toolbarPrimary, 'mt-1 pointer-events-none')}>Choose image</span>
+      {button && <span className={cn(toolbarPrimary, 'mt-1 pointer-events-none')}>Choose image</span>}
       <input
         type="file"
         accept={accept}

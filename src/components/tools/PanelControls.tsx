@@ -6,6 +6,7 @@ import { RotateCcw } from 'lucide-react';
 import { RangeField } from '@/components/tools/RangeField';
 import { Switch, rowTitle } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
+import { InfoTip, useHintMode } from '@/components/tools/Editor';
 
 /** Slider + number. When `why` is set the control is disabled and the reason is shown under it. */
 export const Range = ({
@@ -32,15 +33,22 @@ export const Range = ({
   hint?: string;
 }) => <RangeField id={id} label={label} value={value} min={min} max={max} step={step} unit={unit} onChange={onChange} disabled={!!why} hint={why ? `Not used: ${why}.` : hint} />;
 
-export const Toggle = ({ label, checked, onChange, why, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; why?: string; hint?: string }) => (
-  <div className={cn('py-3', why && 'opacity-45')}>
-    <div className="flex items-center justify-between gap-4">
-      <span className={cn(rowTitle, 'text-[15px]')}>{label}</span>
-      <Switch checked={checked} onChange={() => onChange(!checked)} label={label} disabled={!!why} />
+export const Toggle = ({ label, checked, onChange, why, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; why?: string; hint?: string }) => {
+  const text = why ? `Not used: ${why}.` : hint;
+  const tip = useHintMode() === 'info' && !!text;
+  return (
+    <div className={cn('py-3', why && 'opacity-45')}>
+      <div className="flex items-center justify-between gap-4">
+        <span className="flex items-center gap-1 min-w-0">
+          <span className={cn(rowTitle, 'text-[15px]')}>{label}</span>
+          {tip && <InfoTip text={text} label={`About ${label}`} />}
+        </span>
+        <Switch checked={checked} onChange={() => onChange(!checked)} label={label} disabled={!!why} />
+      </div>
+      {text && !tip && <p className="mt-1.5 text-[13px] text-gray-500 dark:text-gray-400">{text}</p>}
     </div>
-    {(why || hint) && <p className="mt-1.5 text-[13px] text-gray-500 dark:text-gray-400">{why ? `Not used: ${why}.` : hint}</p>}
-  </div>
-);
+  );
+};
 
 /** Row of choices; the selected one is highlighted. */
 export const Choice = <T extends string | number>({
@@ -57,9 +65,16 @@ export const Choice = <T extends string | number>({
   onChange: (v: T) => void;
   why?: string;
   cols?: number;
-}) => (
+}) => {
+  const tip = useHintMode() === 'info' && !!why && !!label;
+  return (
   <div className={cn('py-3', why && 'opacity-45')}>
-    {label && <p className={cn(rowTitle, 'mb-2.5 text-[15px]')}>{label}</p>}
+    {label && (
+      <p className={cn(rowTitle, 'mb-2.5 text-[15px] flex items-center gap-1')}>
+        {label}
+        {tip && <InfoTip text={`Not used: ${why}.`} label={`About ${label}`} />}
+      </p>
+    )}
     <div role="group" aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols ?? options.length}, minmax(0, 1fr))` }}>
       {options.map((o) => (
         <button
@@ -80,9 +95,10 @@ export const Choice = <T extends string | number>({
         </button>
       ))}
     </div>
-    {why && <p className="mt-1.5 text-[13px] text-gray-500 dark:text-gray-400">Not used: {why}.</p>}
+    {why && !tip && <p className="mt-1.5 text-[13px] text-gray-500 dark:text-gray-400">Not used: {why}.</p>}
   </div>
-);
+  );
+};
 
 /** "Reset" link for a panel section. */
 export const ResetButton = ({ onClick, disabled, label = 'Reset' }: { onClick: () => void; disabled?: boolean; label?: string }) => (

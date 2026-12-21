@@ -844,7 +844,7 @@ export default function RemoveBackground() {
           e.target.value = '';
         }}
       />
-      <Editor
+      <Editor hints="info"
         fill
         aspect={1}
         defaultTab={loaded ? 'remove' : 'image'}
@@ -871,7 +871,7 @@ export default function RemoveBackground() {
               )}
             </>
           ) : (
-            <span className="px-1 text-sm text-gray-500 dark:text-gray-400">Open a photo, paste one, or try a sample</span>
+            <span className="px-1 text-sm text-gray-500 dark:text-gray-400">Start with a photo</span>
           )
         }
         actions={
@@ -938,7 +938,7 @@ export default function RemoveBackground() {
           ) : (
             <div className="absolute inset-0 p-4 sm:p-6 lg:p-10 bg-ft-mist/70 dark:bg-white/[0.03]">
               <div className="relative h-full">
-                <StageDropZone accept={ACCEPT} onFile={(f) => void openFile(f)} title="Drop a photo here" hint="or click to choose one. PNG, JPG, WebP, AVIF and more. You can also paste with Ctrl+V. Nothing is uploaded." />
+                <StageDropZone accept={ACCEPT} onFile={(f) => void openFile(f)} title="Drop a photo here" hint="or click, or paste with Ctrl+V" button={false} />
               </div>
               {(error || importing) && <div className="absolute left-6 right-6 top-6 z-10 max-w-md">{error ? <Note tone="error">{error}</Note> : <Note>Opening…</Note>}</div>}
             </div>

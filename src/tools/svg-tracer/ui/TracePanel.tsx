@@ -3,7 +3,7 @@
 /* "Trace" tab: automatic settings, the 15 modes, Basic and Advanced settings, saved presets. */
 import { useState } from 'react';
 import { ChevronDown, Save, Sparkles, Trash2 } from 'lucide-react';
-import { PanelSection } from '@/components/tools/Editor';
+import { InfoTip, PanelSection } from '@/components/tools/Editor';
 import { fieldClass } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
 import type { TraceSettings } from '../core/types';
@@ -53,7 +53,7 @@ export const TracePanel = ({
   return (
     <>
       <PanelSection
-        title="Automatic settings"
+        title="Auto settings"
         action={
           <button type="button" onClick={onAuto} disabled={!analysis} className={cn(smallButton, 'h-8')}>
             <Sparkles className="w-4 h-4" /> Apply
@@ -61,19 +61,23 @@ export const TracePanel = ({
         }
       >
         {analysis ? (
-          <div className="text-[13px] text-gray-600 dark:text-gray-300">
-            <p>
-              Suggested mode: <strong className="text-ft-ink dark:text-white">{modeById(analysis.mode)?.label}</strong>
-            </p>
-            <ul className="mt-1 list-disc pl-4 space-y-0.5 text-gray-500 dark:text-gray-400">
-              {analysis.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-            <p className="mt-1.5 text-gray-400">Measured from the image&apos;s colours, edges and noise.</p>
-          </div>
+          <p className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-300">
+            Best match: <strong className="font-semibold text-ft-ink dark:text-white">{modeById(analysis.mode)?.label}</strong>
+            <InfoTip
+              label="Why this mode"
+              text={
+                <>
+                  {analysis.reasons.map((r) => (
+                    <span key={r} className="block">
+                      {r}
+                    </span>
+                  ))}
+                </>
+              }
+            />
+          </p>
         ) : (
-          <p className="text-[13px] text-gray-500 dark:text-gray-400">Open an image to get suggestions.</p>
+          <p className="text-sm text-gray-400">Open an image first.</p>
         )}
       </PanelSection>
 

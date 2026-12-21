@@ -1,7 +1,7 @@
 'use client';
 
 /* "Remove" tab: subject presets, the removal engine and its settings, AI quality and model status. */
-import { Box, Cpu, Eraser, Loader2, MousePointerClick, Pipette, Play, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
+import { Box, Eraser, Loader2, MousePointerClick, Pipette, Play, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import { PanelSection } from '@/components/tools/Editor';
 import { ColourField } from '@/components/tools/Studio';
 import { Choice, Note, Range, Toggle, smallButton } from '@/components/tools/PanelControls';
@@ -90,7 +90,7 @@ export const RemovePanel = ({
 
   return (
     <>
-      <PanelSection title="Subject" hint="Each preset sets the engine, model and edge settings for that kind of picture.">
+      <PanelSection title="Subject" hint={preset ? PRESETS.find((p) => p.id === preset)?.hint : 'Custom settings.'}>
         <div className="grid grid-cols-3 gap-1.5">
           {PRESETS.map((p) => (
             <button
@@ -108,37 +108,44 @@ export const RemovePanel = ({
             </button>
           ))}
         </div>
-        <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">{preset ? PRESETS.find((p) => p.id === preset)?.hint : 'Custom settings.'}</p>
-        {detected && detected.screen && e.engine !== 'chroma' && <div className="mt-2"><Note>The border looks like a coloured screen. The Green screen preset may work better.</Note></div>}
-        {detected && detected.flat && !detected.screen && e.engine === 'ai' && <div className="mt-2"><Note>The background is mostly one flat colour, so Logo / graphic (colour removal) may give sharper edges.</Note></div>}
+        {detected && detected.screen && e.engine !== 'chroma' && (
+          <button type="button" onClick={() => onPreset('greenscreen')} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-ft-purple hover:underline">
+            <Sparkles className="w-3.5 h-3.5" /> Looks like a green screen. Use that
+          </button>
+        )}
+        {detected && detected.flat && !detected.screen && e.engine === 'ai' && (
+          <button type="button" onClick={() => onPreset('logo')} className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-ft-purple hover:underline">
+            <Sparkles className="w-3.5 h-3.5" /> Flat background. Try Logo for sharper edges
+          </button>
+        )}
       </PanelSection>
 
-      <PanelSection title="Method">
-        <div className="grid grid-cols-1 gap-1.5" role="radiogroup" aria-label="Removal method">
+      <PanelSection title="Method" hint={ENGINES.find((x) => x.id === e.engine)?.hint}>
+        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Removal method">
           {ENGINES.map((x) => (
             <button
               key={x.id}
               type="button"
               role="radio"
               aria-checked={e.engine === x.id}
+              title={x.hint}
               onClick={() => set({ engine: x.id as EngineId })}
               className={cn(
-                'rounded-xl border px-3 py-2 text-left transition-colors',
+                'h-11 rounded-xl border px-3 text-left transition-colors',
                 e.engine === x.id ? 'border-ft-purple bg-ft-lilac dark:bg-ft-purple/20' : 'border-gray-200 hover:border-gray-900 dark:border-white/15 dark:hover:border-white',
               )}
             >
-              <span className="flex items-center justify-between gap-2 text-sm font-semibold text-ft-ink dark:text-white">
-                {x.label}
-                {x.ai && <span className="rounded-full bg-ft-mist px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-white/10 dark:text-gray-300">AI</span>}
+              <span className="flex items-center justify-between gap-1.5 text-[13px] font-semibold text-ft-ink dark:text-white">
+                <span className="truncate">{x.label}</span>
+                {x.ai && <Sparkles className="w-3.5 h-3.5 shrink-0 text-ft-purple" aria-label="AI" />}
               </span>
-              <span className="mt-0.5 block text-[13px] text-gray-500 dark:text-gray-400">{x.hint}</span>
             </button>
           ))}
         </div>
       </PanelSection>
 
       {(e.engine === 'ai' || e.engine === 'box') && (
-        <PanelSection title="AI model">
+        <PanelSection title="AI model" hint={`${aiPlan(e.family, e.quality, gpu).summary}.`}>
           <div className="-my-2">
             <Choice
               label="Subject type"
@@ -160,14 +167,12 @@ export const RemovePanel = ({
               ]}
             />
           </div>
-          <p className="text-[13px] text-gray-500 dark:text-gray-400">{aiPlan(e.family, e.quality, gpu).summary}.</p>
         </PanelSection>
       )}
 
       {e.engine === 'box' && (
-        <PanelSection title="Box">
+        <PanelSection title="Box" hint={e.box ? 'Only the area inside the box is kept.' : 'Drag on the image around the subject.'}>
           {pickTool('box', e.box ? 'Draw the box again' : 'Draw a box', <Box className="w-4 h-4" />)}
-          <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">{e.box ? 'Only the area inside the box is kept.' : 'Drag on the image around the subject.'}</p>
           {e.box && (
             <button type="button" className={cn(smallButton, 'mt-2')} onClick={() => set({ box: null })}>
               <X className="w-4 h-4" /> Clear box
@@ -177,7 +182,7 @@ export const RemovePanel = ({
       )}
 
       {e.engine === 'subject' && (
-        <PanelSection title="Subjects" hint="Click a subject to keep it (green). Right-click or Alt-click what to leave out (red). Each subject is selected separately and combined.">
+        <PanelSection title="Subjects" hint="Click a subject to keep it (green). Right-click or Alt-click what to leave out (red). Each subject is selected separately and combined. The first click takes a few seconds; later clicks are quick.">
           {pickTool('point', 'Add points', <MousePointerClick className="w-4 h-4" />)}
           <div className="mt-3 space-y-1.5">
             {(e.subjects.length ? e.subjects : [{ points: [] }]).map((s, i) => (
@@ -224,7 +229,6 @@ export const RemovePanel = ({
               <RotateCcw className="w-4 h-4" /> Last point
             </button>
           </div>
-          <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">The first click studies the whole image (a few seconds); later clicks are quick.</p>
         </PanelSection>
       )}
 
@@ -286,7 +290,7 @@ export const RemovePanel = ({
           )}
           {toDownload > 0 && !busy && (
             <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">
-              First use downloads {mb(toDownload)} of model files from Hugging Face. They are stored in this browser, so later runs work without downloading again. Your image is not sent anywhere.
+              First run downloads {mb(toDownload)} once.
             </p>
           )}
           {error && (
@@ -303,7 +307,7 @@ export const RemovePanel = ({
       )}
 
       {ai && (
-        <PanelSection title="AI engine" hint="Runs on this device. WebGPU uses the graphics card when the browser allows it; otherwise the CPU (WebAssembly).">
+        <PanelSection title="AI engine" hint={`Runs on this device. WebGPU uses the graphics card; otherwise the CPU is used. WebGPU ${webgpu === null ? 'has not been checked yet' : webgpu ? 'is available here' : 'is not available here'}.`}>
           <div className="-my-2">
             <Choice
               value={backend}
@@ -315,10 +319,6 @@ export const RemovePanel = ({
               ]}
             />
           </div>
-          <p className="text-[13px] text-gray-500 dark:text-gray-400">
-            <Cpu className="inline w-3.5 h-3.5 mr-1 -mt-0.5" />
-            WebGPU {webgpu === null ? 'not checked yet' : webgpu ? 'is available' : 'isn’t available here: the CPU is used'}.
-          </p>
           {lastRun && (
             <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[13px]">
               <dt className="text-gray-500">Last run on</dt>

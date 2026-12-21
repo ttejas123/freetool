@@ -4,6 +4,7 @@ import { memo, useState } from 'react';
 import { Lock, LockOpen } from 'lucide-react';
 import { rowTitle, sliderClass } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
+import { InfoTip, useHintMode } from '@/components/tools/Editor';
 
 /** Lock toggle (as in the original Adjust panel): locked settings are kept by "Inspire me". */
 export const LockButton = ({ locked, onLock, label }: { locked: boolean; onLock: () => void; label: string }) => (
@@ -55,6 +56,7 @@ export const RangeField = memo(function RangeField({
   onLock?: () => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const tip = useHintMode() === 'info' && !!hint;
   const pct = ((value - min) / (max - min)) * 100;
   const commit = () => {
     if (draft === null) return;
@@ -70,6 +72,7 @@ export const RangeField = memo(function RangeField({
           <label htmlFor={id} className={cn(rowTitle, 'text-[15px] truncate')}>
             {label}
           </label>
+          {tip && <InfoTip text={hint} label={`About ${label}`} />}
         </span>
         <span className="flex items-center gap-1.5">
           <input
@@ -104,7 +107,7 @@ export const RangeField = memo(function RangeField({
         className={cn(sliderClass, 'disabled:cursor-not-allowed')}
         style={{ background: `linear-gradient(to right, var(--color-ft-purple) ${pct}%, rgb(229 231 235) ${pct}%)` }}
       />
-      {hint && <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">{hint}</p>}
+      {hint && !tip && <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">{hint}</p>}
     </div>
   );
 });
