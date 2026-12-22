@@ -90,7 +90,7 @@ export const FilesPanel = ({ data, onFiles, onText, onUrl, onSample }: { data: D
                   <button type="button" onClick={() => data.setActive(d.key)} className="min-w-0 flex-1 text-left" aria-current={data.active?.key === d.key}>
                     <span className="block truncate text-sm font-semibold text-ft-ink dark:text-white">{d.name}</span>
                     <span className="block truncate text-[12px] text-gray-500 dark:text-gray-400">
-                      {d.status === 'loading' ? 'Reading…' : d.status === 'error' ? 'Could not read' : d.source ? `${formatInfo(d.source.format).name} · ${d.source.rows.toLocaleString()} rows · ${formatBytes(d.size)}` : formatBytes(d.size)}
+                      {d.status === 'loading' ? 'Reading…' : d.status === 'error' ? 'Could not read' : d.source ? `${formatInfo(d.source.format).name} · ${d.source.rows.toLocaleString()} ${d.source.rows === 1 ? 'row' : 'rows'} · ${formatBytes(d.size)}` : formatBytes(d.size)}
                     </span>
                   </button>
                   {d.status === 'loading' && <Loader2 className="w-4 h-4 animate-spin text-gray-400" aria-label="Reading" />}
@@ -538,13 +538,41 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
           )}
           {f === 'sql' && (
             <>
+              <Choice
+                label="Database"
+                value={o.dialect}
+                onChange={(v) => set({ dialect: v, sqlStatements: v === 'postgres' ? o.sqlStatements : 'insert' })}
+                options={[
+                  { value: 'postgres', label: 'PostgreSQL' },
+                  { value: 'mysql', label: 'MySQL' },
+                  { value: 'sqlite', label: 'SQLite' },
+                ]}
+              />
               <Field id="dc-table" title="Table name">
                 <input id="dc-table" value={o.table} onChange={(e) => set({ table: e.target.value })} className={inputClass} />
               </Field>
-              <Field id="dc-batch" title="Rows per INSERT" hint="Several rows per statement load faster. Some databases limit the statement size.">
-                <input id="dc-batch" type="number" min={1} max={10000} value={o.batch} onChange={(e) => set({ batch: Math.max(1, Math.min(10000, Math.floor(Number(e.target.value) || 1))) })} className={inputClass} />
+              <Field id="dc-pk" title="Primary key" hint="Left out, with a note, if the column has empty or repeated values.">
+                <SelectField id="dc-pk" value={o.primaryKey} onChange={(v) => set({ primaryKey: v })} options={[{ value: '', label: 'None' }, ...(ds?.result?.columns ?? []).map((c) => ({ value: c.name, label: c.name }))]} />
               </Field>
-              <p className="py-2 text-[13px] text-gray-500">PostgreSQL types. Review the script before you run it on a database.</p>
+              <Toggle label="NOT NULL where nothing is empty" checked={o.notNull} onChange={(v) => set({ notNull: v })} hint="Adds NOT NULL to columns that have no empty cells in this data." />
+              <Toggle label="CREATE TABLE" checked={o.createTable} onChange={(v) => set({ createTable: v })} hint="Turn off to add rows to a table that already exists." />
+              {o.dialect === 'postgres' && (
+                <Choice
+                  label="Rows as"
+                  value={o.sqlStatements}
+                  onChange={(v) => set({ sqlStatements: v })}
+                  options={[
+                    { value: 'insert', label: 'INSERT', title: 'Works in any client' },
+                    { value: 'copy', label: 'COPY', title: 'Much faster for big tables; run it with psql' },
+                  ]}
+                />
+              )}
+              {o.sqlStatements === 'insert' || o.dialect !== 'postgres' ? (
+                <Field id="dc-batch" title="Rows per INSERT" hint="Several rows per statement load faster. Some databases limit the statement size.">
+                  <input id="dc-batch" type="number" min={1} max={10000} value={o.batch} onChange={(e) => set({ batch: Math.max(1, Math.min(10000, Math.floor(Number(e.target.value) || 1))) })} className={inputClass} />
+                </Field>
+              ) : null}
+              <p className="py-2 text-[13px] text-gray-500">Nothing is run for you. Read the script before you run it on a database.</p>
             </>
           )}
           {(textOut && f !== 'markdown' && f !== 'html') || delimited ? (

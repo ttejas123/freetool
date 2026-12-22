@@ -30,7 +30,18 @@ export default function DataVisualizer() {
   const [error, setError] = useState<string | null>(null);
   // chart colours sent from the Colour Palette tool
   const [chartColors, setChartColors] = useState<string[]>([]);
-  useHandoff('data-visualizer', (h) => {
+  useHandoff('data-visualizer', async (h) => {
+    if (h.text) {
+      // a table sent from Data Converter (CSV)
+      setInput(h.text);
+      const result = await parseData(h.text);
+      if (result.error) setError(result.error);
+      else {
+        setData(result.data);
+        setColumns(result.columns);
+      }
+      return;
+    }
     if (!h.colors.length) return;
     setChartColors(h.colors);
     useToastStore.getState().addToast('Charts now use your palette from Colour Palette.', 'success');

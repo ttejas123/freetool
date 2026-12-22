@@ -286,6 +286,16 @@ export class Workspace {
         }
         return { type: 'exported', out: { bytes: w.bytes, rows: w.rows, losses: w.losses, preview, previewCut } };
       }
+      case 'convert': {
+        // one file through read, Clean, steps and write, kept nowhere (Quick mode, many at once)
+        const read = await readData(new Uint8Array(await r.file.arrayBuffer()), r.name, r.options);
+        const cleaned = applySteps(read.dataset, r.clean, new Map());
+        const done = applyOps(cleaned.dataset, null, r.ops, { get: () => undefined, limits: this.limits });
+        const w = await writeData(done.dataset, r.format, r.write);
+        const on = r.ops.filter((o) => !o.off);
+        const skipped = done.reports.flatMap((x) => (x.error ? [{ step: on.findIndex((o) => o.id === x.id) + 1, error: x.error }] : []));
+        return { type: 'converted', out: { bytes: w.bytes, rows: w.rows, losses: w.losses, previewCut: false }, skipped };
+      }
       case 'close':
         this.entries.delete(r.key);
         return { type: 'closed' };

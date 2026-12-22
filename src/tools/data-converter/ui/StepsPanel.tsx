@@ -6,7 +6,7 @@
  * point to look at the data. Formulas use our own small language (lib/data/expr), never eval.
  */
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Eye, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, Copy, Download, Eye, Plus, Trash2, Upload, X } from 'lucide-react';
 import { InfoTip } from '@/components/tools/Editor';
 import { Note, smallButton } from '@/components/tools/PanelControls';
 import { Switch, fieldClass } from '@/components/tools/Studio';
@@ -15,6 +15,10 @@ import { AGG_WORD, type Agg, type Op, type OpBody, type OpReport } from '@/lib/d
 import { FUNCTIONS } from '@/lib/data/expr';
 import type { CastTo, DateOrder } from '@/lib/data/cast';
 import { fromJsonSchema, toJsonSchema, type MapField, type MapSpec } from '@/lib/data/mapping';
+import { columnCheck, makeRecipe, parseRecipe, recipeCode, recipeText, resolveFiles, RECIPE_MAX_BYTES, type CodeLang } from '@/lib/data/recipe';
+import { tableName } from '@/lib/data/sql';
+import type { Steps } from '@/lib/data/transform';
+import { CopyAction } from '@/components/tools/TextKit';
 import type { Ds } from './useDatasets';
 
 const inputClass = cn(fieldClass, 'h-10 w-full text-sm px-3');
@@ -329,8 +333,8 @@ const readTemplates = (): Record<string, MapSpec> => {
   }
 };
 
-const download = (text: string, name: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/schema+json' }));
+const download = (text: string, name: string, type = 'application/schema+json') => {
+  const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -913,7 +917,7 @@ const StepForm = ({ op, columns, files, onChange }: { op: OpBody; columns: strin
 
 /* ---------------- the panel ---------------- */
 
-export const StepsPanel = ({ ds, files, onOps }: { ds: Ds; files: { key: string; name: string; columns: string[] }[]; onOps: (ops: Op[], stopAt?: string) => void }) => {
+export const StepsPanel = ({ ds, files, onOps, onClean }: { ds: Ds; files: { key: string; name: string; columns: string[] }[]; onOps: (ops: Op[], stopAt?: string) => void; onClean: (s: Steps) => void }) => {
   const [ops, setOps] = useState<Op[]>(ds.ops);
   const [open, setOpen] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -944,6 +948,31 @@ export const StepsPanel = ({ ds, files, onOps }: { ds: Ds; files: { key: string;
   };
   const fileName = (key: string) => files.find((f) => f.key === key)?.name ?? 'a closed file';
 
+  const [loaded, setLoaded] = useState<{ name: string; missing: string[]; files: string[]; error?: string } | null>(null);
+  const [lang, setLang] = useState<CodeLang>('sql');
+
+  const saveRecipe = () => {
+    const name = ds.name.replace(/\.[^.]+$/, '') || 'data';
+    const r = makeRecipe(`${name} steps`, result.baseColumns, ds.steps, ops, (k) => files.find((f) => f.key === k)?.name);
+    download(recipeText(r), `${name}.recipe.json`, 'application/json');
+  };
+  const loadRecipe = async (file: File) => {
+    if (file.size > RECIPE_MAX_BYTES) return setLoaded({ name: file.name, missing: [], files: [], error: 'This recipe file is too big.' });
+    try {
+      const r = parseRecipe(await file.text());
+      const keyOf = (n: string) => files.find((f) => f.name === n)?.key;
+      const steps = resolveFiles(r.steps, keyOf);
+      const unknown = [...new Set(r.steps.flatMap((o) => (o.op === 'join' ? [o.with] : o.op === 'union' ? o.with : [])).filter((n) => !keyOf(n)))];
+      onClean(r.clean);
+      push(steps, true, { at: undefined });
+      setOpen(null);
+      setLoaded({ name: r.name, missing: r.columns.length ? columnCheck(r, result.baseColumns).missing : [], files: unknown });
+    } catch (e) {
+      setLoaded({ name: file.name, missing: [], files: [], error: e instanceof Error ? e.message : 'This recipe could not be read.' });
+    }
+  };
+  const code = ops.length ? recipeCode(ops, ops.map((_, i) => before(i)), lang, tableName(ds.name, new Set())) : null;
+
   const add = (kind: Kind) => {
     const cols = before(ops.length);
     const op = { ...make(kind, cols, files), id: newId() } as Op;
@@ -965,6 +994,39 @@ export const StepsPanel = ({ ds, files, onOps }: { ds: Ds; files: { key: string;
           </optgroup>
         ))}
       </select>
+
+      <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <button type="button" className={smallButton} onClick={saveRecipe} disabled={!ops.length} title="Save these steps and the Clean settings as a recipe file">
+          <Download className="w-4 h-4" /> Save recipe
+        </button>
+        <label className={cn(smallButton, 'cursor-pointer')} title="Use steps saved from another file">
+          <Upload className="w-4 h-4" /> Load recipe
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void loadRecipe(f);
+            }}
+          />
+        </label>
+      </div>
+      {loaded && (
+        <div className="mt-2">
+          {loaded.error ? (
+            <Note tone="error">{loaded.error}</Note>
+          ) : loaded.missing.length || loaded.files.length ? (
+            <Note tone="warn">
+              Loaded “{loaded.name}”.{loaded.missing.length > 0 && ` This file has no ${loaded.missing.length === 1 ? 'column' : 'columns'} ${loaded.missing.slice(0, 5).map((m) => `“${m}”`).join(', ')}${loaded.missing.length > 5 ? ` and ${loaded.missing.length - 5} more` : ''}; steps that need ${loaded.missing.length === 1 ? 'it' : 'them'} are skipped.`}
+              {loaded.files.length > 0 && ` Open ${loaded.files.map((f) => `“${f}”`).join(', ')} to use the steps that join or append ${loaded.files.length === 1 ? 'it' : 'them'}.`}
+            </Note>
+          ) : (
+            <Note>Loaded “{loaded.name}”. Every column it needs is here.</Note>
+          )}
+        </div>
+      )}
 
       {!ops.length && <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">Steps run in order after Clean, on every row. The table shows the result, and Download saves it.</p>}
 
@@ -1044,6 +1106,29 @@ export const StepsPanel = ({ ds, files, onOps }: { ds: Ds; files: { key: string;
           );
         })}
       </ol>
+
+      {code && (
+        <details className="mt-3 rounded-2xl border border-gray-200 dark:border-white/10">
+          <summary className="cursor-pointer px-3 py-2.5 text-[14px] font-semibold text-ft-ink dark:text-white">Steps as code</summary>
+          <div className="px-3 pb-3">
+            <div className="flex items-center gap-2">
+              <div role="group" aria-label="Language" className="flex rounded-lg bg-ft-mist dark:bg-white/5 p-0.5">
+                {(['sql', 'pandas'] as const).map((l) => (
+                  <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)} className={cn('h-7 rounded-md px-2.5 text-[13px] font-medium', lang === l ? 'bg-white text-ft-ink shadow-none dark:bg-white/15 dark:text-white' : 'text-gray-500')}>
+                    {l === 'sql' ? 'DuckDB SQL' : 'pandas'}
+                  </button>
+                ))}
+              </div>
+              <span className="flex-1" />
+              <CopyAction text={code.code} primary={false} />
+            </div>
+            <p className="mt-2 text-[12.5px] text-gray-500 dark:text-gray-400">
+              {code.stoppedAt ? `The first ${code.done} of ${ops.filter((o) => !o.off).length} steps. Step ${code.stoppedAt.step} has no exact ${lang === 'sql' ? 'SQL' : 'pandas'} version, so the code stops there.` : 'Gives the same values as these steps, starting from the table after Clean.'}
+            </p>
+            <pre className="mt-2 max-h-72 overflow-auto rounded-xl bg-ft-mist dark:bg-white/5 p-3 font-mono text-[12px] leading-relaxed text-ft-ink dark:text-gray-100 whitespace-pre">{code.code}</pre>
+          </div>
+        </details>
+      )}
     </div>
   );
 };

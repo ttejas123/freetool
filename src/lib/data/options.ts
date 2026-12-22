@@ -80,6 +80,14 @@ export interface WriteOptions {
   /* SQL */
   table: string;
   batch: number;
+  dialect: 'postgres' | 'mysql' | 'sqlite';
+  /** Column for PRIMARY KEY ('' for none). Left out when its values repeat or are empty. */
+  primaryKey: string;
+  /** NOT NULL on columns with no empty cells. */
+  notNull: boolean;
+  /** INSERT statements, or a COPY script (PostgreSQL only). */
+  sqlStatements: 'insert' | 'copy';
+  createTable: boolean;
 }
 
 export const defaultWrite = (): WriteOptions => ({
@@ -104,6 +112,11 @@ export const defaultWrite = (): WriteOptions => ({
   rowGroupSize: 100_000,
   table: 'data',
   batch: 500,
+  dialect: 'postgres',
+  primaryKey: '',
+  notNull: false,
+  sqlStatements: 'insert',
+  createTable: true,
 });
 
 export interface Loss {

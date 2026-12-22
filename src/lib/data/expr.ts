@@ -517,7 +517,7 @@ export const compile = (src: string, ds: Pick<Dataset, 'columns'>): Compiled => 
       }
       case 'col': {
         const c = byName.get(n.name) ?? lower.get(n.name.toLowerCase());
-        if (!c) throw new ExprError(Object.hasOwn(FNS, n.name.toLowerCase()) ? `${n.name} is a function; add ( ) after it.` : `There is no column called “${n.name}”. Put names with spaces in [square brackets].`, n.at);
+        if (!c) throw new ExprError(Object.hasOwn(FNS, n.name.toLowerCase()) ? `${n.name} is a function; add ( ) after it.` : `There is no column called “${n.name}”.${ds.columns.some((x) => x.name.startsWith(`${n.name} `)) ? ' Put names with spaces in [square brackets].' : ''}`, n.at);
         used.add(c.name);
         const vals = c.values;
         return (r) => vals[r] ?? null;

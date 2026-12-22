@@ -26,6 +26,10 @@ import { Grid } from './ui/Grid';
 import { TreeView } from './ui/TreeView';
 import { CleanPanel, ColumnsPanel, DetailsPanel, ErrorBox, ExportPanel, FilesPanel, LossList, ReadPanel, formatBytes, type ExportState } from './ui/panels';
 import { useDatasets, type Ds } from './ui/useDatasets';
+import { poolSize, runBatch, type BatchJob } from './worker/pool';
+import { SendTo } from './ui/SendTo';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { parseRecipe, resolveFiles, type Recipe } from '@/lib/data/recipe';
 import { StepsPanel } from './ui/StepsPanel';
 import { ProfileView } from './ui/ProfileView';
 import { SqlView, type SqlResult } from './ui/SqlView';
@@ -160,7 +164,8 @@ const Filters = ({ ds, onView }: { ds: Ds; onView: (v: View) => void }) => {
   );
 };
 
-type QuickRow = { key: string; status: 'waiting' | 'working' | 'done' | 'error'; out?: Exported; error?: string };
+type QuickRow = { key: string; status: 'waiting' | 'working' | 'done' | 'error'; out?: Exported; error?: string; skipped?: { step: number; error: string }[] };
+type QuickSteps = { kind: 'own' } | { kind: 'file'; key: string } | { kind: 'recipe'; recipe: Recipe };
 
 export default function DataConverter() {
   const data = useDatasets();
@@ -182,6 +187,9 @@ export default function DataConverter() {
   const [jumpText, setJumpText] = useState('');
   const [quick, setQuick] = useState<QuickRow[]>([]);
   const [quickBusy, setQuickBusy] = useState(false);
+  const [quickSteps, setQuickSteps] = useState<QuickSteps>({ kind: 'own' });
+  const [quickErr, setQuickErr] = useState('');
+  const batchStop = useRef<AbortController | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const flash = useCallback((s: string) => {
@@ -224,6 +232,13 @@ export default function DataConverter() {
   );
 
   useFilePaste(addFiles);
+  // text sent from another tool (OCR) opens as a file
+  useHandoff('data-converter', (h) => {
+    if (!h.text) return;
+    data.add([{ file: new Blob([h.text], { type: 'text/plain' }), name: h.textName || 'data.txt' }]);
+    setMode('studio');
+    setShow('table');
+  });
   // pasting text anywhere outside a field adds it as data
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -336,37 +351,53 @@ export default function DataConverter() {
   }, [show, tree, treeNow, ds, openTree]);
 
   /* ---------- quick convert ---------- */
-  const runQuick = async () => {
-    const ready = data.list.filter((d) => d.status === 'ready');
+  const runQuick = async (only?: string[]) => {
+    const ready = data.list.filter((d) => d.status === 'ready' && (!only || only.includes(d.key)));
     if (!ready.length) return;
     setQuickBusy(true);
-    setQuick(ready.map((d) => ({ key: d.key, status: 'waiting' })));
-    const done: { name: string; bytes: Uint8Array }[] = [];
-    for (const d of ready) {
-      setQuick((q) => q.map((x) => (x.key === d.key ? { ...x, status: 'working' } : x)));
-      try {
-        const o = await runExport(d, { ...exp, onlyShown: false }, 0);
-        done.push({ name: outName(d.name, exp.format), bytes: o.bytes });
-        setQuick((q) => q.map((x) => (x.key === d.key ? { ...x, status: 'done', out: o } : x)));
-      } catch (err) {
-        if (err instanceof Cancelled) break;
-        setQuick((q) => q.map((x) => (x.key === d.key ? { ...x, status: 'error', error: err instanceof Error ? err.message : 'Could not convert.' } : x)));
-      }
-    }
+    setQuick((q) => (only ? q.map((x) => (only.includes(x.key) ? { key: x.key, status: 'waiting' } : x)) : ready.map((d) => ({ key: d.key, status: 'waiting' }))));
+    const ctrl = new AbortController();
+    batchStop.current = ctrl;
+    const from = quickSteps.kind === 'file' ? data.list.find((d) => d.key === quickSteps.key) : undefined;
+    const keyOf = (n: string) => data.list.find((d) => d.name === n)?.key;
+    const jobs: BatchJob[] = ready.map((d) => {
+      const own = quickSteps.kind === 'own' || (from && from.key === d.key);
+      const clean = quickSteps.kind === 'recipe' ? quickSteps.recipe.clean : from && !own ? from.steps : d.steps;
+      const ops = quickSteps.kind === 'recipe' ? resolveFiles(quickSteps.recipe.steps, keyOf) : from && !own ? from.ops : d.ops;
+      // edits and joins live in the page's worker: those files are written from there
+      if (own && (d.result?.edits || d.ops.some((o) => !o.off && (o.op === 'join' || o.op === 'union'))))
+        return { key: d.key, run: async () => ({ type: 'converted' as const, out: await runExport(d, { ...exp, onlyShown: false }, 0), skipped: [] }) };
+      return { key: d.key, req: { type: 'convert', file: d.file, name: d.name, options: d.options, clean, ops, format: exp.format, write: exp.options } };
+    });
+    const done = new Map<string, Uint8Array>();
+    // earlier results are kept when only failed files run again
+    for (const q of quick) if (q.status === 'done' && q.out && !only?.includes(q.key)) done.set(q.key, q.out.bytes);
+    await runBatch(
+      jobs,
+      poolSize(),
+      (key) => setQuick((q) => q.map((x) => (x.key === key ? { ...x, status: 'working' } : x))),
+      (key, r) => {
+        if (r.ok) done.set(key, r.reply.out.bytes);
+        setQuick((q) => q.map((x) => (x.key === key ? (r.ok ? { key, status: 'done', out: r.reply.out, skipped: r.reply.skipped } : { key, status: 'error', error: r.error }) : x)));
+      },
+      ctrl.signal,
+    );
     setQuickBusy(false);
-    if (done.length === 1) save(done[0].bytes, done[0].name, formatInfo(exp.format).mime);
-    else if (done.length > 1) {
-      const files: Record<string, Uint8Array> = {};
-      for (const f of done) {
+    if (ctrl.signal.aborted) return;
+    const files = data.list.filter((d) => done.has(d.key)).map((d) => ({ name: outName(d.name, exp.format), bytes: done.get(d.key)! }));
+    if (files.length === 1) save(files[0].bytes, files[0].name, formatInfo(exp.format).mime);
+    else if (files.length > 1) {
+      const zip: Record<string, Uint8Array> = {};
+      for (const f of files) {
         let n = f.name;
-        for (let k = 2; files[n]; k++) n = f.name.replace(/(\.[^.]+)$/, ` (${k})$1`);
-        files[n] = f.bytes;
+        for (let k = 2; zip[n]; k++) n = f.name.replace(/(\.[^.]+)$/, ` (${k})$1`);
+        zip[n] = f.bytes;
       }
-      save(zipSync(files, { level: 0 }), `converted-${exp.format}.zip`, 'application/zip');
+      save(zipSync(zip, { level: 0 }), `converted-${exp.format}.zip`, 'application/zip');
     }
   };
   // new files or a new format make earlier quick results stale
-  const quickTag = `${exp.format}:${JSON.stringify(exp.options)}:${data.list.map((d) => d.key).join(',')}`;
+  const quickTag = `${exp.format}:${JSON.stringify(exp.options)}:${data.list.map((d) => d.key).join(',')}:${quickSteps.kind === 'own' ? 'own' : quickSteps.kind === 'file' ? quickSteps.key : quickSteps.recipe.name}`;
   const [quickFor, setQuickFor] = useState(quickTag);
   useEffect(() => {
     if (quickFor === quickTag || quickBusy) return;
@@ -378,6 +409,7 @@ export default function DataConverter() {
   }, [quickFor, quickTag, quickBusy]);
 
   const stop = () => {
+    batchStop.current?.abort();
     data.stop();
     setWorking(false);
     setQuickBusy(false);
@@ -404,13 +436,24 @@ export default function DataConverter() {
             ds={d}
             files={data.list.filter((x) => x.key !== d.key && x.status === 'ready' && x.result).map((x) => ({ key: x.key, name: x.name, columns: x.result!.columns.map((c) => c.name) }))}
             onOps={(ops, at) => data.setOps(d.key, ops, at)}
+            onClean={(st) => data.setSteps(d.key, st)}
           />
         ) : (
           <p className="text-sm text-gray-500">Reading…</p>
         ),
       ),
     },
-    { id: 'export', label: 'Export', icon: ArrowRightLeft, content: <ExportPanel ds={mode === 'studio' ? ds : null} state={exp} onChange={setExp} out={fresh} working={working} error={freshErr} /> },
+    {
+      id: 'export',
+      label: 'Export',
+      icon: ArrowRightLeft,
+      content: (
+        <>
+          <ExportPanel ds={mode === 'studio' ? ds : null} state={exp} onChange={setExp} out={fresh} working={working} error={freshErr} />
+          {mode === 'studio' && ready && <SendTo ds={ds!} />}
+        </>
+      ),
+    },
     { id: 'details', label: 'Details', icon: Info, content: panelFor((d) => <DetailsPanel ds={d} />) },
   ];
 
@@ -463,8 +506,60 @@ export default function DataConverter() {
     </label>
   );
 
+  const withSteps = data.list.filter((d) => d.status === 'ready' && d.ops.some((o) => !o.off));
+  const failed = quick.filter((q) => q.status === 'error').map((q) => q.key);
   const quickStage = (
     <div className="absolute inset-0 overflow-auto p-4 sm:p-6">
+      <div className="mx-auto max-w-3xl mb-3 flex flex-wrap items-center gap-2">
+        <label htmlFor="dc-quick-steps" className="text-sm text-gray-600 dark:text-gray-400">
+          Steps
+        </label>
+        <select
+          id="dc-quick-steps"
+          value={quickSteps.kind === 'own' ? 'own' : quickSteps.kind === 'file' ? `file:${quickSteps.key}` : 'recipe'}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === 'own') setQuickSteps({ kind: 'own' });
+            else if (v.startsWith('file:')) setQuickSteps({ kind: 'file', key: v.slice(5) });
+          }}
+          className={cn(fieldClass, 'h-9 min-w-0 max-w-[260px] px-2.5 text-sm cursor-pointer')}
+        >
+          <option value="own">Each file's own</option>
+          {withSteps.map((d) => (
+            <option key={d.key} value={`file:${d.key}`}>
+              From {d.name} for all
+            </option>
+          ))}
+          {quickSteps.kind === 'recipe' && <option value="recipe">Recipe: {quickSteps.recipe.name}</option>}
+        </select>
+        <label className={cn(toolbarSecondary, 'h-9 cursor-pointer')}>
+          Load recipe
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              try {
+                if (f.size > 2_000_000) throw new Error('This recipe file is too big.');
+                setQuickSteps({ kind: 'recipe', recipe: parseRecipe(await f.text()) });
+                setQuickErr('');
+              } catch (err) {
+                setQuickErr(err instanceof Error ? err.message : 'This recipe could not be read.');
+              }
+            }}
+          />
+        </label>
+        <span className="flex-1" />
+        {!quickBusy && failed.length > 0 && (
+          <button type="button" className={cn(toolbarSecondary, 'h-9')} onClick={() => void runQuick(failed)}>
+            Try {failed.length === 1 ? 'the failed file' : `${failed.length} failed files`} again
+          </button>
+        )}
+      </div>
+      {quickErr && <p className="mx-auto max-w-3xl mb-3 text-[13px] text-red-700 dark:text-red-300">{quickErr}</p>}
       <ul className="mx-auto max-w-3xl space-y-2">
         {data.list.map((d) => {
           const q = quick.find((x) => x.key === d.key);
@@ -474,7 +569,7 @@ export default function DataConverter() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[15px] font-semibold text-ft-ink dark:text-white">{d.name}</p>
                   <p className="truncate text-[13px] text-gray-500 dark:text-gray-400">
-                    {d.status === 'loading' ? 'Reading…' : d.status === 'error' ? d.error : d.source ? `${formatInfo(d.source.format).name} · ${d.source.rows.toLocaleString()} rows · ${formatBytes(d.size)}` : ''}
+                    {d.status === 'loading' ? 'Reading…' : d.status === 'error' ? d.error : d.source ? `${formatInfo(d.source.format).name} · ${d.source.rows.toLocaleString()} ${d.source.rows === 1 ? 'row' : 'rows'} · ${formatBytes(d.size)}` : ''}
                   </p>
                 </div>
                 <div className="shrink-0 text-right text-[13px]">
@@ -492,6 +587,11 @@ export default function DataConverter() {
                 </button>
               </div>
               {q?.status === 'error' && <p className="mt-2 text-[13px] text-red-700 dark:text-red-300">{q.error}</p>}
+              {q?.skipped && q.skipped.length > 0 && (
+                <p className="mt-2 text-[13px] text-amber-700 dark:text-amber-300">
+                  {q.skipped.map((k) => `Step ${k.step} skipped: ${k.error}`).join(' · ')}
+                </p>
+              )}
               {q?.out && q.out.losses.length > 0 && (
                 <details className="mt-2">
                   <summary className="cursor-pointer text-[13px] font-medium text-amber-700 dark:text-amber-300">
@@ -678,11 +778,13 @@ export default function DataConverter() {
       <span role="status" aria-live="polite" className="min-w-0 truncate">
         {note ||
           (mode === 'quick'
-            ? data.list.length
+            ? quickBusy && quick.length
+              ? `Converting · ${quick.filter((q) => q.status === 'done' || q.status === 'error').length} of ${quick.length} done`
+              : data.list.length
               ? `${readyCount} of ${data.list.length} files ready · converted on your device, never uploaded`
               : 'Converted on your device. Your files are never uploaded.'
             : ready
-              ? `${ds!.result!.shown !== ds!.result!.rows ? `${ds!.result!.shown.toLocaleString()} of ` : ''}${ds!.result!.rows.toLocaleString()} rows · ${ds!.result!.columns.length} columns${ds!.result!.edits ? ` · ${ds!.result!.edits} edited` : ''}${ds!.stopAt ? ` · after step ${ds!.ops.findIndex((o) => o.id === ds!.stopAt) + 1}` : ds!.ops.some((o) => !o.off) ? ` · ${ds!.ops.filter((o) => !o.off).length} steps` : ''}`
+              ? `${ds!.result!.shown !== ds!.result!.rows ? `${ds!.result!.shown.toLocaleString()} of ` : ''}${ds!.result!.rows.toLocaleString()} ${ds!.result!.rows === 1 ? 'row' : 'rows'} · ${ds!.result!.columns.length} ${ds!.result!.columns.length === 1 ? 'column' : 'columns'}${ds!.result!.edits ? ` · ${ds!.result!.edits} edited` : ''}${ds!.stopAt ? ` · after step ${ds!.ops.findIndex((o) => o.id === ds!.stopAt) + 1}` : ds!.ops.some((o) => !o.off) ? ` · ${ds!.ops.filter((o) => !o.off).length} steps` : ''}`
               : 'Converted on your device. Your files are never uploaded.')}
       </span>
       <span className="flex items-center gap-2">
@@ -752,7 +854,7 @@ export default function DataConverter() {
                   </button>
                 </>
               ) : (
-                <button type="button" onClick={runQuick} disabled={!readyCount || quickBusy} className={toolbarPrimary}>
+                <button type="button" onClick={() => void runQuick()} disabled={!readyCount || quickBusy} className={toolbarPrimary}>
                   {quickBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileUp className="w-4 h-4 rotate-180" />}
                   {readyCount > 1 ? `Convert ${readyCount} files` : 'Convert'}
                 </button>

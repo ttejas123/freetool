@@ -92,6 +92,7 @@ export type Request =
   | { type: 'ops'; key: string; ops: Op[]; stopAt?: string }
   | { type: 'profile'; key: string }
   | { type: 'sql'; sql: string; tables: { key: string; name: string }[] }
+  | { type: 'convert'; file: Blob; name: string; options: ReadOptions; clean: Steps; ops: Op[]; format: FormatId; write: WriteOptions }
   | { type: 'close'; key: string };
 
 export type Reply =
@@ -104,6 +105,7 @@ export type Reply =
   | { type: 'exported'; out: Exported }
   | { type: 'profile'; profile: Profile }
   | { type: 'sqlResult'; bytes: Uint8Array; rows: number; columns: ColumnInfo[]; cells: (string | null)[][]; ms: number }
+  | { type: 'converted'; out: Exported; skipped: { step: number; error: string }[] }
   | { type: 'closed' };
 
 export type ToWorker = Request & { id: number };

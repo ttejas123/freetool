@@ -6,6 +6,7 @@
  *   a page in the middle (your JSON, then the result: pretty, tree, minified, TypeScript, YAML or CSV),
  *   view switch and Paste / Upload in the top bar, Download and Copy on the right.
  */
+import { useHandoff } from '@/lib/handoff/useHandoff';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightLeft, Braces, Check, ChevronDown, ChevronRight, Info, Search, Wand2 } from 'lucide-react';
 import { FixedSizeList as List } from 'react-window';
@@ -185,6 +186,9 @@ export default function JsonFormatter() {
   const setOutputGlobal = useToolStore((s) => s.setOutput);
 
   const [input, setInput] = useState('');
+  useHandoff('json-formatter', (h) => {
+    if (h.text) setInput(h.text);
+  });
   const [text, setText] = useState(''); // debounced
   const [view, setView] = useState<View>('pretty');
   const [indent, setIndent] = useState<Indent>('2');

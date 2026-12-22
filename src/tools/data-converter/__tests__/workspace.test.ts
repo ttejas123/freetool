@@ -93,3 +93,36 @@ test('joins follow the other file; profile', async () => {
   const p = await s.handle({ type: 'profile', key: 'a' });
   assert.ok(p.type === 'profile' && p.profile.columns.find((c) => c.name === 'price')!.numbers!.sum === '34');
 });
+
+test('hand-off of text data: kept within limits, names made safe', async () => {
+  const { cleanHandoff, HANDOFF_TARGETS, HANDOFF_MAX_TEXT } = await import('../../../lib/handoff/core');
+  const now = Date.now();
+  assert.equal(HANDOFF_TARGETS['data-converter'], '/data-converter/');
+  assert.equal(HANDOFF_TARGETS['sql-playground'], '/sql-playground/');
+  assert.equal(HANDOFF_TARGETS['json-formatter'], '/json-formatter/');
+  const h = cleanHandoff({ v: 1, from: 'ocr-tool', to: 'data-converter', colors: [], text: 'a\tb\n1\t2', textName: '../../etc/x.tsv', at: now }, 'data-converter', now);
+  assert.equal(h?.text, 'a\tb\n1\t2');
+  assert.equal(h?.textName, '.._.._etc_x.tsv');
+  assert.equal(cleanHandoff({ v: 1, from: 'x', to: 'json-formatter', colors: [], text: '', at: now }, 'json-formatter', now), null, 'empty text is nothing');
+  assert.equal(cleanHandoff({ v: 1, from: 'x', to: 'json-formatter', colors: [], text: 5, at: now }, 'json-formatter', now), null, 'text must be text');
+  assert.ok(HANDOFF_MAX_TEXT >= 1024 * 1024);
+  assert.equal(cleanHandoff({ v: 1, from: 'x', to: 'json-formatter', colors: [], text: '{}', at: now }, 'json-formatter', now)?.textName, 'data.txt');
+});
+
+test('convert: one file through read, Clean, steps and write, kept nowhere', async () => {
+  const s = new Workspace();
+  const r = await s.handle({
+    type: 'convert',
+    file: new Blob(['n,v\na,1\nb,2\nb,2\n']),
+    name: 'x.csv',
+    options: defaultRead(),
+    clean: { ...defaultSteps(), dedupe: true },
+    ops: [{ id: '1', op: 'calc', name: 'w', expr: 'v * 10' }, { id: '2', op: 'filter', expr: 'nope > 1' }],
+    format: 'csv',
+    write: defaultWrite(),
+  });
+  assert.ok(r.type === 'converted');
+  assert.equal(new TextDecoder().decode(r.out.bytes), 'n,v,w\na,1,10\nb,2,20\n');
+  assert.equal(r.skipped.length, 1);
+  assert.equal(r.skipped[0].step, 2);
+});

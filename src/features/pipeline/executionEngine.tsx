@@ -148,6 +148,33 @@ export async function executeNode(
       return compressed;
     }
 
+    // ── Data recipe (Data Converter): read the input table, run a saved recipe, write a text format ──
+    case 'parquet-converter': {
+      const [{ readData, writeData }, { sniffText, formatInfo, WRITABLE }, { defaultRead, defaultWrite }, { parseRecipe }, { applySteps, defaultSteps }, { applyOps }] = await Promise.all([
+        import('@/lib/data/io'),
+        import('@/lib/data/formats'),
+        import('@/lib/data/options'),
+        import('@/lib/data/recipe'),
+        import('@/lib/data/transform'),
+        import('@/lib/data/ops'),
+      ]);
+      if (!inputStr.trim()) return 'No input data.';
+      try {
+        const recipe = typeof config.recipe === 'string' && config.recipe.trim() ? parseRecipe(config.recipe) : null;
+        const from = sniffText(inputStr);
+        const read = await readData(new TextEncoder().encode(inputStr), `input.${formatInfo(from).exts[0]}`, defaultRead());
+        const cleaned = applySteps(read.dataset, recipe?.clean ?? defaultSteps(), new Map());
+        const done = applyOps(cleaned.dataset, null, recipe?.steps ?? [], { get: () => undefined, limits: (await import('@/lib/data/limits')).limits() });
+        const to = WRITABLE.find((f) => f.id === config.format && !f.binary)?.id ?? 'csv';
+        const w = await writeData(done.dataset, to, defaultWrite());
+        const skipped = done.reports.filter((r) => r.error).length;
+        const out = new TextDecoder().decode(w.bytes);
+        return skipped ? `${out}\n(${skipped} recipe ${skipped === 1 ? 'step was' : 'steps were'} skipped; open the data in Data Converter to see why.)` : out;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'The data could not be read.';
+      }
+    }
+
     // ── Defaults ──────────────────────────────────────────────────────────────
     default: {
       if (toolId === 'text-to-slug') {

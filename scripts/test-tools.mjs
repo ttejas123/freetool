@@ -29,7 +29,7 @@ const SUITES = {
   'color-palette': ['tools/color-palette/engine', 'tools/color-palette/__tests__', 'tools/image-filter/engine', 'lib/handoff'],
   'merge-pdf': ['tools/merge-pdf/engine', 'tools/merge-pdf/__tests__', 'lib/pdf'],
   'word-to-pdf': ['tools/word-to-pdf/engine', 'tools/word-to-pdf/__tests__', 'tools/merge-pdf/engine', 'lib/pdf', 'lib/handoff'],
-  'data-converter': ['lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/data/__tests__', 'tools/data-converter/worker', 'tools/data-converter/__tests__'],
+  'data-converter': ['lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/data/__tests__', 'tools/data-converter/worker', 'tools/data-converter/__tests__', 'lib/handoff'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
 const SKIP = (f) => f.endsWith('.worker.ts') || f === 'client.ts' || f === 'session.ts' || f === 'fetchModel.ts';

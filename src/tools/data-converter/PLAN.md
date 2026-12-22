@@ -172,7 +172,7 @@ Legend: R = read, W = write. "—" = not offered.
 - Schema mapping: source → target columns, names, types, defaults, required, JSON path, flatten, explode arrays, validation, templates, import/export as JSON Schema. Preview before applying.
 - SQL workspace (DuckDB): all datasets as tables, Monaco with schema autocomplete, history, cancel, export results to any writer.
 
-**Phase 3: pipelines, recipes, batch, database export, integrations**
+**Phase 3: pipelines, recipes, batch, database export, integrations** (done. The pipeline panel came with Phase 2's Steps panel. Per-file overrides in batch: each file can keep its own steps.)
 - Pipeline panel: ordered steps (add, configure, reorder, disable, duplicate, preview at each step).
 - Recipes: versioned JSON (`{ "freetool": "data-recipe", "v": 1, steps }`), validated against a schema and sanitized on import. Apply to new datasets with a column-match check. Equivalent SQL and pandas where exact.
 - Pipeline Builder: a "Data recipe" node runs a recipe on its input.

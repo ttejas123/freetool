@@ -16,6 +16,9 @@ Route: `/data-converter/` (registry id `parquet-converter`). Opens tabular and s
 | `src/lib/data/profile.ts` | Column profiles from every row: empty, unique, duplicates, number summary, histogram, top values, issues with example rows. |
 | `src/lib/data/mapping.ts` | Schema mapping (names, types, defaults, required, nested paths) and JSON Schema import and export. |
 | `src/lib/data/sql.ts` | Keeps DuckDB tables in step with the open files and runs queries, locked down first. |
+| `src/lib/data/recipe.ts` | Recipes: save, load (rebuilt field by field), column check, and DuckDB SQL or pandas code for steps that translate exactly. |
+| `worker/pool.ts` | Quick mode's batch: two extra data workers (one on devices with 4 GB or less). |
+| `ui/SendTo.tsx` | Sends the table to Data Visualizer, SQL Playground or JSON Formatter through `lib/handoff`. |
 | `worker/` | `data.worker.ts` runs a `Workspace` (all open files, steps, views and edits). `client.ts` is the page side; it falls back to the main thread when workers are unavailable. Stop terminates the worker, and the page reopens its files. |
 | `ui/` | `useDatasets` (open files), `Grid` (virtual table), `TreeView`, `StepsPanel`, `ProfileView`, `SqlView`, and the side panels. |
 | `index.tsx` | The page: Studio and Quick modes on the shared Editor. |
@@ -66,6 +69,51 @@ Used by **Keep rows that match** and **New column from a formula**.
 - Functions (listed with hints in the panel): `coalesce if_empty null_if is_empty if`, `upper lower title trim squish length left right mid replace contains starts_with ends_with concat split_part pad_left pad_right`, `text number int date to_date`, `abs round floor ceil sqrt power mod ln log10 exp sign least greatest`, `year month day weekday hour minute second add_days add_months days_between today`.
 
 Limits: 10,000 characters and 120 levels of nesting. Find and replace patterns are checked before use: no back-references, no nested repeats, 300 characters at most, and cells over 100,000 characters are skipped.
+
+## Recipes
+
+**Save recipe** (Steps panel) writes the Clean settings and every step to a JSON file:
+
+```json
+{ "freetool": "data-recipe", "v": 1, "name": "orders steps", "columns": ["id", "city", "amount"], "clean": { "trim": true, … }, "steps": [ { "op": "filter", "expr": "amount > 100" }, … ] }
+```
+
+Joins and appends name the other file by its file name; on loading, an open file with that name is used. **Load recipe** checks the version and rebuilds every field from scratch: unknown step types, wrong types and extra keys are refused or dropped, strings and lists are capped, at most 300 steps and 2 MB. It then compares `columns` with the file and names the missing ones. Steps that need a missing column are skipped and say why.
+
+A recipe can be used in Studio (Steps panel), in Quick mode for every file, and in the Pipeline Builder's Data Converter node.
+
+**Steps as code** shows DuckDB SQL or pandas for the steps. Only steps whose result is the same are translated: choosing, renaming, filters and formula columns made of columns, literals, `+ - *`, comparisons, `and`/`or`/`not`, `in`, `is null`, `case` (SQL) and a few functions, plus sort, unique values, group with count/sum/min/max, first N rows, and (pandas) duplicates without ignoring case. Division, dates, and most functions differ in rounding or meaning, so the code stops before the first step it cannot translate and says so. The SQL output is checked by running it in DuckDB against the engine's own result, and the pandas output by running it in pandas.
+
+## Quick mode
+
+Files are converted two at a time in separate workers (one at a time with 4 GB of memory or less), each read again from its original bytes, so a big file does not hold up the rest. Choose the steps to apply: each file's own, one file's for all, or a loaded recipe. Files with cell edits, or with steps that join other files, are written from the main worker so nothing is lost. Each file shows its result, its notes and any skipped steps; **Try … again** reruns only the failed files, and Stop ends every worker.
+
+## Database export
+
+SQL export writes PostgreSQL, MySQL or SQLite. Nothing is ever run against a database.
+
+| | PostgreSQL | MySQL | SQLite |
+| --- | --- | --- | --- |
+| Identifiers | `"name"` | `` `name` `` | `"name"` |
+| Text | `'it''s'` | `'it\'s'`, backslash escaped | `'it''s'` |
+| Binary | `'\x00ff'` | `X'00ff'` | `X'00ff'` |
+| Long decimals, huge integers | NUMERIC | DECIMAL up to 65 digits, else text | text (noted), to keep every digit |
+| Time zones | TIMESTAMP WITH TIME ZONE | UTC in DATETIME(6) (noted) | ISO text |
+| NaN, infinity | kept | NULL (noted) | NULL (noted) |
+
+Options: table name, primary key (left out with a note when the column has empty or repeated values), NOT NULL for columns with no empty cells, CREATE TABLE on or off, rows per INSERT, and for PostgreSQL a `COPY … FROM STDIN` script (CSV, with empty text quoted so it stays apart from NULL). Nanoseconds are cut to microseconds with a note. NUL characters are removed. PostgreSQL and SQLite scripts were run in PGlite and sqlite3 and every value came back exact.
+
+## Hand-offs
+
+Through `lib/handoff` (IndexedDB on this device, 30 minutes, 64 MB of text at most):
+- **Data Visualizer:** the table as CSV.
+- **SQL Playground:** a PostgreSQL script, opened as a new tab. It runs only when the person presses Run.
+- **JSON Formatter:** the table as JSON.
+- **From OCR:** "Open as table" sends the recognised text, with gaps of two or more spaces as column breaks, to review here. Table layout is not guaranteed; check the columns.
+
+## Pipeline Builder
+
+The Data Converter node reads CSV, TSV, JSON, YAML or XML text from its input, runs an optional recipe, and writes CSV, TSV, JSON, JSON Lines, YAML, XML, Markdown, HTML or SQL. Skipped steps are mentioned at the end of the output.
 
 ## SQL
 

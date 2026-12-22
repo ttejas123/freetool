@@ -5,6 +5,7 @@ import { SEOHelmet } from '@/components/SEOHelmet';
 import { toolRegistry } from '@/tools/toolRegistry';
 
 const Editor = React.lazy(() => import('@monaco-editor/react'));
+import { useHandoff } from '@/lib/handoff/useHandoff';
 import { PGlite } from '@electric-sql/pglite';
 
 import { 
@@ -147,6 +148,13 @@ export default function SQLPlayground() {
   const [tabs, setTabs] = useState<ResultTab[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const totalExecutions = useRef(0);
+  // a script sent from Data Converter opens as a new tab; it runs only when Run is pressed
+  useHandoff('sql-playground', (h) => {
+    if (!h.text) return;
+    const file: File = { id: `handoff-${Date.now()}`, name: h.textName || 'data.sql', content: h.text };
+    setFiles((prev) => [...prev, file]);
+    setActiveFileId(file.id);
+  });
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTerminalOpen, setIsTerminalOpen] = useState(true);

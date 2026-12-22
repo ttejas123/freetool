@@ -27,7 +27,7 @@ self.onmessage = (e: MessageEvent<ToWorker>) => {
   queue = queue.then(async () => {
     try {
       const reply = await workspace.handle(req);
-      post({ id, ok: true, reply }, reply.type === 'exported' ? [reply.out.bytes.buffer as ArrayBuffer] : reply.type === 'sqlResult' ? [reply.bytes.buffer as ArrayBuffer] : []);
+      post({ id, ok: true, reply }, reply.type === 'exported' || reply.type === 'converted' ? [reply.out.bytes.buffer as ArrayBuffer] : reply.type === 'sqlResult' ? [reply.bytes.buffer as ArrayBuffer] : []);
     } catch (err) {
       post({ id, ok: false, ...errorText(err) });
     }

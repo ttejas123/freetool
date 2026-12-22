@@ -17,6 +17,9 @@ export const HANDOFF_TARGETS = {
   'pipeline-builder': '/pipeline-builder/',
   'merge-pdf': '/merge-pdf/',
   'ocr-tool': '/ocr-tool/',
+  'data-converter': '/data-converter/',
+  'sql-playground': '/sql-playground/',
+  'json-formatter': '/json-formatter/',
 } as const;
 export type HandoffTarget = keyof typeof HANDOFF_TARGETS;
 
@@ -35,6 +38,9 @@ export interface Handoff {
   /** Optional PDF files (at most 20, each at most 200 MB), with their names. */
   files?: Blob[];
   fileNames?: string[];
+  /** Optional text data (CSV, JSON, SQL or plain text), at most 64 MB, with a file name. */
+  text?: string;
+  textName?: string;
   /** When it was left (ms since 1970). */
   at: number;
 }
@@ -45,6 +51,8 @@ export const HANDOFF_MAX_COLORS = 32;
 export const HANDOFF_MAX_IMAGE = 40 * 1024 * 1024;
 export const HANDOFF_MAX_FILES = 20;
 export const HANDOFF_MAX_FILE = 200 * 1024 * 1024;
+/** Characters of text data. */
+export const HANDOFF_MAX_TEXT = 64 * 1024 * 1024;
 
 const HEX = /^#[0-9a-f]{6}$/;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -69,7 +77,9 @@ export const cleanHandoff = (raw: unknown, to: HandoffTarget, now: number): Hand
     const n = rawNames[i];
     fileNames.push(typeof n === 'string' && n.trim() ? n.slice(0, 120) : `document-${files.length}.pdf`);
   });
-  if (!colors.length && !image && !files.length) return null;
+  const text = typeof r.text === 'string' && r.text.length > 0 && r.text.length <= HANDOFF_MAX_TEXT ? r.text : undefined;
+  const textName = text ? (typeof r.textName === 'string' && r.textName.trim() ? r.textName.replace(/[\\/]/g, '_').slice(0, 120) : 'data.txt') : undefined;
+  if (!colors.length && !image && !files.length && !text) return null;
   return {
     v: 1,
     from: r.from.slice(0, 40),
@@ -78,6 +88,7 @@ export const cleanHandoff = (raw: unknown, to: HandoffTarget, now: number): Hand
     ...(names && { names }),
     ...(image && { image, imageName: typeof r.imageName === 'string' ? r.imageName.slice(0, 120) : 'picture' }),
     ...(files.length && { files, fileNames }),
+    ...(text && { text, textName }),
     at: r.at,
   };
 };

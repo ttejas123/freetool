@@ -3,13 +3,14 @@
 import { useState, useRef, useCallback } from 'react';
 import { createWorker, type Worker } from 'tesseract.js';
 import { useFilePaste } from '@/hooks/useFilePaste';
-import { handoffFile } from '@/lib/handoff/client';
+import { handoffFile, sendHandoff } from '@/lib/handoff/client';
+import { useRouter } from 'next/navigation';
 import { useHandoff } from '@/lib/handoff/useHandoff';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
-import { Upload, Search, Trash2, FileText, Download, Loader2, Globe, Sparkles, ScanText, CheckCircle2, Eye, Activity } from 'lucide-react';
+import { Upload, Search, Trash2, FileText, Download, Loader2, Globe, Sparkles, ScanText, CheckCircle2, Eye, Activity, Table2 } from 'lucide-react';
 import { preprocessImage, type PreprocessConfig, reconstructLayout } from './utils';
 import Tesseract from 'tesseract.js';
 
@@ -39,6 +40,7 @@ const SCAN_PASSES: { name: string; config: PreprocessConfig }[] = [
 export default function OCRTool() {
   const [image, setImage] = useState<string | null>(null);
   const [text, setText] = useState<string>('');
+  const router = useRouter();
   const [confidence, setConfidence] = useState<number | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -357,6 +359,18 @@ export default function OCRTool() {
                       className="h-9 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white dark:bg-gray-800 shadow-sm border-gray-100 dark:border-gray-700"
                     >
                       <Download className="w-4 h-4 mr-2" /> Export TXT
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      title="Open in Data Converter to check and fix the columns. Gaps of two or more spaces become column breaks."
+                      onClick={async () => {
+                        const tsv = text.split(/\r?\n/).map((l) => l.trim().replace(/ {2,}/g, '\t')).filter((l) => l).join('\n');
+                        router.push(await sendHandoff({ from: 'ocr-tool', to: 'data-converter', colors: [], text: tsv, textName: 'ocr-text.tsv' }));
+                      }}
+                      className="h-9 px-4 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white dark:bg-gray-800 shadow-sm border-gray-100 dark:border-gray-700"
+                    >
+                      <Table2 className="w-4 h-4 mr-2" /> Open as table
                     </Button>
                   </>
                 )}
