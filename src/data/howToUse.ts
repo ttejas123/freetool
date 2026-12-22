@@ -99,9 +99,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Download the GIF', scene: 'download', label: 'animation.gif' },
   ],
   'merge-pdf': [
-    { title: 'Add your PDF files', scene: 'upload', label: 'report.pdf' },
-    { title: 'Put them in order', scene: 'pick', options: ['report.pdf', 'notes.pdf', 'cover.pdf', 'end.pdf'] },
-    { title: 'Download one PDF', scene: 'download', label: 'merged.pdf' },
+    { title: 'Add PDFs or images', scene: 'upload', label: 'report.pdf' },
+    { title: 'Drag pages into order', scene: 'pick', options: ['report.pdf', 'notes.pdf', 'cover.pdf', 'end.pdf'] },
+    { title: 'Create, check and download', scene: 'download', label: 'merged.pdf' },
   ],
   'word-to-pdf': [
     { title: 'Add a Word file', scene: 'upload', label: 'letter.docx' },

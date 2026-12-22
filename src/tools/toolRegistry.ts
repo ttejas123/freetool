@@ -384,10 +384,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'merge-pdf',
     name: 'Merge PDF Online',
-    description: 'Combine multiple PDF documents into one single PDF securely.',
+    description: 'Combine PDFs and images into one file. Arrange pages, add page numbers, a watermark, bookmarks and a password. Nothing is uploaded.',
     path: 'merge-pdf',
     category: 'Document',
-    tags: ['pdf', 'merge', 'document', 'combine pdf', 'join pdf'],
+    tags: ['pdf', 'merge', 'document', 'combine pdf', 'join pdf', 'interleave pdf', 'page numbers', 'pdf bookmarks', 'images to pdf', 'pdf password'],
     inputType: ['pdf'],
     outputType: ['pdf'],
     icon: Files,
@@ -395,9 +395,13 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./merge-pdf')),
     faqIcon: Files,
     faq: [
-      { question: "Is there a limit to how many PDFs I can merge?", answer: "There is no hard limit, but for the smoothest experience, we recommend keeping the total size under 100MB per merge operation." },
-      { question: "Can I reorder the pages before merging?", answer: "Yes! Use the up and down arrows next to each uploaded file to precisely arrange the documents in the order you want." },
-      { question: "Is my private document data uploaded?", answer: "No. The entire merging process is powered by 'pdf-lib' and happens in your browser's memory. Your files never touch our servers." }
+      { question: "Is there a limit to how many PDFs I can merge?", answer: "There is no set limit. Everything runs on your device, so the limit is your device's memory. Hundreds of pages merge in about a second on a modern laptop." },
+      { question: "Can I reorder, turn or delete single pages?", answer: "Yes. Every page is shown as a thumbnail. Drag pages to move them, select them to turn, duplicate or delete them, and add blank pages anywhere. Ctrl+Z undoes any change." },
+      { question: "Can I merge scanned fronts and backs?", answer: "Yes. Choose Interleave to take one page from each file in turn, and tick Last page first for a back-side scan made in reverse order. You can also take only odd or even pages, or a range such as 1-3, 8." },
+      { question: "Are bookmarks and links kept?", answer: "Bookmarks and links inside your files are kept when the pages they point to are kept. You can also add a bookmark for each section, a clickable contents page, a cover and title pages." },
+      { question: "Can I open a password-protected PDF?", answer: "Yes, after you type its password. Its pages are added as high-quality images, because the merging library cannot copy encrypted pages directly, so their text is not selectable in the result." },
+      { question: "How strong is the password protection?", answer: "The result is encrypted with AES-256, the current PDF standard. Limits on printing, copying and editing are respected by most PDF apps, but not every app enforces them." },
+      { question: "Is my private document data uploaded?", answer: "No. Your files are read, merged and encrypted in your browser with pdf-lib and PDF.js. Nothing is sent to a server." }
     ]
   },
   {

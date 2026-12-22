@@ -27,6 +27,7 @@ const SUITES = {
   'image-filter': ['tools/image-filter/engine', 'tools/image-filter/engine/filters', 'tools/image-filter/__tests__'],
   'image-to-gif': ['tools/image-to-gif/core', 'tools/image-to-gif/__tests__'],
   'color-palette': ['tools/color-palette/engine', 'tools/color-palette/__tests__', 'tools/image-filter/engine', 'lib/handoff'],
+  'merge-pdf': ['tools/merge-pdf/engine', 'tools/merge-pdf/__tests__'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
 const SKIP = (f) => f.endsWith('.worker.ts') || f === 'client.ts' || f === 'session.ts' || f === 'fetchModel.ts';
@@ -37,7 +38,10 @@ if (!SUITES[suite]) {
   process.exit(2);
 }
 
-const out = mkdtempSync(join(tmpdir(), `${suite}-tests-`));
+// inside the project (node_modules/.cache), so package imports such as pdf-lib resolve as usual
+const cache = join(src, '..', 'node_modules', '.cache');
+mkdirSync(cache, { recursive: true });
+const out = mkdtempSync(join(existsSync(cache) ? cache : tmpdir(), `${suite}-tests-`));
 const tests = [];
 for (const dir of SUITES[suite]) {
   const from = join(src, dir);
