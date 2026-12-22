@@ -40,8 +40,8 @@ export const fontCache = (doc: PDFDocument, custom: Uint8Array | null | undefine
       f =
         t.font === 'custom'
           ? (async () => {
-              // fontkit (MIT) is only loaded when a custom font is used
-              const fontkit = (await import('@pdf-lib/fontkit')).default;
+              // fontkit (MIT) is only loaded when a custom font is used; this copy subsets fonts correctly
+              const { fontkit } = await import('../../../lib/pdf/fontkit');
               doc.registerFontkit(fontkit);
               return doc.embedFont(custom!, { subset: true });
             })()

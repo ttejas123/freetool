@@ -104,9 +104,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Create, check and download', scene: 'download', label: 'merged.pdf' },
   ],
   'word-to-pdf': [
-    { title: 'Add a Word file', scene: 'upload', label: 'letter.docx' },
-    { title: 'Press Convert', scene: 'run', label: 'Convert' },
-    { title: 'Download the PDF', scene: 'download', label: 'letter.pdf' },
+    { title: 'Add Word or other documents', scene: 'upload', label: 'report.docx' },
+    { title: 'Choose page, numbers and extras', scene: 'pick', options: ['Page', 'Numbers', 'Cover'] },
+    { title: 'Convert and download', scene: 'download', label: 'report.pdf' },
   ],
   'diff-checker': [
     { title: 'Paste both versions', scene: 'paste', label: 'Hello world' },

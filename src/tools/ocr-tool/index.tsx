@@ -3,6 +3,8 @@
 import { useState, useRef, useCallback } from 'react';
 import { createWorker, type Worker } from 'tesseract.js';
 import { useFilePaste } from '@/hooks/useFilePaste';
+import { handoffFile } from '@/lib/handoff/client';
+import { useHandoff } from '@/lib/handoff/useHandoff';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -59,6 +61,12 @@ export default function OCRTool() {
       reader.readAsDataURL(file);
     }
   }, []);
+
+  // a page picture sent from another tool (for example Word to PDF), kept in this browser only
+  useHandoff('ocr-tool', (h) => {
+    const f = handoffFile(h);
+    if (f) handleFile(f);
+  });
 
   useFilePaste((files) => {
     const file = files[0];

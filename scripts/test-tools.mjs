@@ -27,7 +27,8 @@ const SUITES = {
   'image-filter': ['tools/image-filter/engine', 'tools/image-filter/engine/filters', 'tools/image-filter/__tests__'],
   'image-to-gif': ['tools/image-to-gif/core', 'tools/image-to-gif/__tests__'],
   'color-palette': ['tools/color-palette/engine', 'tools/color-palette/__tests__', 'tools/image-filter/engine', 'lib/handoff'],
-  'merge-pdf': ['tools/merge-pdf/engine', 'tools/merge-pdf/__tests__'],
+  'merge-pdf': ['tools/merge-pdf/engine', 'tools/merge-pdf/__tests__', 'lib/pdf'],
+  'word-to-pdf': ['tools/word-to-pdf/engine', 'tools/word-to-pdf/__tests__', 'tools/merge-pdf/engine', 'lib/pdf', 'lib/handoff'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
 const SKIP = (f) => f.endsWith('.worker.ts') || f === 'client.ts' || f === 'session.ts' || f === 'fetchModel.ts';
@@ -52,6 +53,8 @@ for (const dir of SUITES[suite]) {
     // "@/x" → relative path, and relative imports need explicit extensions in Node
     js = js.replace(/(from\s+['"])@\/([^'"]+)(['"])/g, (_, a, p, b) => `${a}${relative(join(src, dir), join(src, p)).replace(/\\/g, '/').replace(/^(?!\.)/, './')}${b}`);
     js = js.replace(/(from\s+['"])(\.{1,2}\/[^'"]+)(['"])/g, (_, a, p, b) => `${a}${p}.mjs${b}`);
+    // dynamic imports of project files (loaded only when needed) get the same extension
+    js = js.replace(/(import\(\s*['"])(\.{1,2}\/[^'"]+?)(['"]\s*\))/g, (_, a, p, b) => `${a}${p}.mjs${b}`);
     mkdirSync(join(out, dir), { recursive: true });
     const target = join(out, dir, f.replace(/\.ts$/, '.mjs'));
     writeFileSync(target, js);

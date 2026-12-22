@@ -161,7 +161,7 @@ export const tools: Tool[] = [
   {
     id: 'word-to-pdf',
     name: 'Word to PDF Converter',
-    description: 'Convert .doc and .docx files to PDF instantly and securely.',
+    description: 'Turn Word, OpenDocument, RTF, HTML, Markdown and text files into PDFs with real text.',
     category: 'Document',
     path: '/word-to-pdf',
     icon: FileDown,

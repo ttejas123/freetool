@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { ArrowLeft, Copy, Download, FilePlus2, Files, FileStack, Layers3, ListTree, Loader2, PanelTop, Redo2, RotateCcw, RotateCw, Settings2, Stamp, Trash2, Undo2, X } from 'lucide-react';
 import { useFilePaste } from '@/hooks/useFilePaste';
+import { handoffFiles } from '@/lib/handoff/client';
+import { useHandoff } from '@/lib/handoff/useHandoff';
 import { useToastStore } from '../../store/toastStore';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -224,6 +226,11 @@ export default function MergePdf() {
     setSections((s) => [...s, ...plan.sections]);
   };
   useFilePaste((list) => void addFiles(Array.from(list)));
+  // PDFs sent from another tool (for example Word to PDF), kept in this browser only
+  useHandoff('merge-pdf', (h) => {
+    const list = handoffFiles(h);
+    if (list.length) void addFiles(list);
+  });
 
   const unlock = async (id: string, password: string) => {
     const f = files.current.get(id);

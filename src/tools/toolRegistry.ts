@@ -407,10 +407,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'word-to-pdf',
     name: 'Word to PDF Converter',
-    description: 'Convert .doc and .docx files to PDF instantly and securely.',
+    description: 'Turn Word, OpenDocument, RTF, HTML, Markdown and text files into PDFs with real text. Edit, add page numbers, a cover, contents and a watermark, then download one PDF or a ZIP.',
     path: 'word-to-pdf',
     category: 'Document',
-    tags: ['word', 'pdf', 'convert', 'doc to pdf', 'docx', 'office'],
+    tags: ['word', 'pdf', 'convert', 'docx to pdf', 'docx', 'odt', 'rtf', 'markdown to pdf', 'html to pdf', 'office'],
     inputType: ['word'],
     outputType: ['pdf'],
     icon: FileDown,
@@ -418,9 +418,13 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./word-to-pdf')),
     faqIcon: FileDown,
     faq: [
-      { question: "How does the conversion work?", answer: "We extract the content of your Word document using 'mammoth.js' and then use 'html2pdf' to generate a clean, text-based PDF version." },
-      { question: "Can I convert complex Word files?", answer: "While we handle most common text features, very complex layouts, large images, or advanced tables may not render perfectly identical to the original Word file." },
-      { question: "Is this tool safe for confidential work?", answer: "Absolutely. Everything happens locally in your browser. Your sensitive documents never leave your machine." }
+      { question: "Which files can I convert?", answer: "Word documents (.docx, .docm, .dotx), OpenDocument text (.odt), Rich Text (.rtf), web pages (.html, .htm, .xhtml), Markdown (.md) and plain text (.txt). Old binary Word files (.doc) are not supported: open them in Word, LibreOffice or Google Docs and save as .docx first." },
+      { question: "Will the PDF look exactly like Word?", answer: "Close, but not pixel for pixel. Text, headings, lists, tables, pictures, links, headers, footers and footnotes are laid out again by our own engine. Charts, SmartArt and drawn shapes are left out, floating pictures are placed in the text, and columns become one column. The preview shows the result before you download." },
+      { question: "Is the text selectable and searchable?", answer: "Yes. The PDF has real text with fonts built in, not pictures of pages. Fonts that are not available are replaced with open fonts of the same widths where possible, such as Carlito for Calibri." },
+      { question: "Does it work with other languages?", answer: "Yes. Latin, Greek, Cyrillic, Arabic, Hebrew, Hindi and other Indian scripts, Thai and more are built in, including right-to-left text. Chinese, Japanese and Korean need a font from your device or a font file you add, which the Output tab offers when needed." },
+      { question: "Can I convert many files at once?", answer: "Yes. Add up to 50 documents and get a PDF for each in one ZIP file, or combine them into one PDF with a bookmark for each document." },
+      { question: "Can I change the document before converting?", answer: "Yes. Edit view lets you change text, styles, lists, tables, pictures and page breaks. You can also set the header and footer, text size, line spacing, paper size, orientation, margins, page numbers, a cover page, a clickable contents page and a watermark." },
+      { question: "Is my document uploaded?", answer: "No. Reading, editing and making the PDF all happen in your browser. Nothing is sent to a server. You can add a password with AES-256 encryption." }
     ]
   },
   {

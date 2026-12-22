@@ -58,6 +58,9 @@ export const takeHandoff = async (to: HandoffTarget): Promise<Handoff | null> =>
   }
 };
 
+/** Files for handed-off PDFs, so tools can open them like uploads. */
+export const handoffFiles = (h: Handoff) => (h.files ?? []).map((f, i) => new File([f], h.fileNames?.[i] || `document-${i + 1}.pdf`, { type: 'application/pdf' }));
+
 /** A File for a handed-off picture, so tools can open it like an upload. */
 export const handoffFile = (h: Handoff) => (h.image ? new File([h.image], h.imageName || 'picture', { type: h.image.type }) : null);
 

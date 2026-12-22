@@ -1,6 +1,6 @@
 /*
- * Hand-off between FreeTool tools, entirely inside this browser: one tool leaves a palette (and
- * optionally a picture) for another, which picks it up once when it opens. Nothing is uploaded.
+ * Hand-off between FreeTool tools, entirely inside this browser: one tool leaves a palette, a
+ * picture or PDF files for another, which picks them up once when it opens. Nothing is uploaded.
  * This file is the pure part (shape, validation, age limit), so it can be tested in Node; the
  * storage (IndexedDB) is in ./client.
  */
@@ -15,6 +15,8 @@ export const HANDOFF_TARGETS = {
   'pixel-art': '/pixel-art/',
   'data-visualizer': '/data-visualizer/',
   'pipeline-builder': '/pipeline-builder/',
+  'merge-pdf': '/merge-pdf/',
+  'ocr-tool': '/ocr-tool/',
 } as const;
 export type HandoffTarget = keyof typeof HANDOFF_TARGETS;
 
@@ -30,6 +32,9 @@ export interface Handoff {
   /** Optional picture (PNG, JPG or WebP), at most 40 MB. */
   image?: Blob;
   imageName?: string;
+  /** Optional PDF files (at most 20, each at most 200 MB), with their names. */
+  files?: Blob[];
+  fileNames?: string[];
   /** When it was left (ms since 1970). */
   at: number;
 }
@@ -38,6 +43,8 @@ export interface Handoff {
 export const HANDOFF_MAX_AGE = 30 * 60 * 1000;
 export const HANDOFF_MAX_COLORS = 32;
 export const HANDOFF_MAX_IMAGE = 40 * 1024 * 1024;
+export const HANDOFF_MAX_FILES = 20;
+export const HANDOFF_MAX_FILE = 200 * 1024 * 1024;
 
 const HEX = /^#[0-9a-f]{6}$/;
 const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -52,7 +59,17 @@ export const cleanHandoff = (raw: unknown, to: HandoffTarget, now: number): Hand
   const names = Array.isArray(r.names) && r.names.length === colors.length && r.names.every((n) => typeof n === 'string') ? (r.names as string[]).map((n) => n.slice(0, 60)) : undefined;
   const blob = r.image;
   const image = typeof Blob !== 'undefined' && blob instanceof Blob && IMAGE_TYPES.has(blob.type) && blob.size > 0 && blob.size <= HANDOFF_MAX_IMAGE ? blob : undefined;
-  if (!colors.length && !image) return null;
+  const rawFiles = Array.isArray(r.files) ? r.files : [];
+  const rawNames = Array.isArray(r.fileNames) ? r.fileNames : [];
+  const files: Blob[] = [];
+  const fileNames: string[] = [];
+  rawFiles.forEach((f, i) => {
+    if (files.length >= HANDOFF_MAX_FILES || typeof Blob === 'undefined' || !(f instanceof Blob) || f.type !== 'application/pdf' || !f.size || f.size > HANDOFF_MAX_FILE) return;
+    files.push(f);
+    const n = rawNames[i];
+    fileNames.push(typeof n === 'string' && n.trim() ? n.slice(0, 120) : `document-${files.length}.pdf`);
+  });
+  if (!colors.length && !image && !files.length) return null;
   return {
     v: 1,
     from: r.from.slice(0, 40),
@@ -60,6 +77,7 @@ export const cleanHandoff = (raw: unknown, to: HandoffTarget, now: number): Hand
     colors,
     ...(names && { names }),
     ...(image && { image, imageName: typeof r.imageName === 'string' ? r.imageName.slice(0, 120) : 'picture' }),
+    ...(files.length && { files, fileNames }),
     at: r.at,
   };
 };
