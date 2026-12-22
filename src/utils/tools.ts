@@ -144,8 +144,8 @@ export const tools: Tool[] = [
   },
   {
     id: 'image-to-gif',
-    name: 'Images to GIF Converter',
-    description: 'Convert multiple images into an animated GIF on the client side.',
+    name: 'GIF Maker',
+    description: 'Make GIFs from images, videos, sprite sheets or other GIFs.',
     category: 'Media',
     path: '/image-to-gif',
     icon: ImagePlay,

@@ -358,11 +358,11 @@ export const toolRegistry: RegistryTool[] = [
   },
   {
     id: 'image-to-gif',
-    name: 'Images to GIF Converter',
-    description: 'Convert multiple images into an animated GIF on the client side.',
+    name: 'GIF Maker',
+    description: 'Make GIFs from images, videos, sprite sheets or other GIFs.',
     path: 'image-to-gif',
     category: 'Media',
-    tags: ['image', 'gif', 'convert', 'animation', 'slideshow', 'video to gif'],
+    tags: ['image', 'gif', 'convert', 'animation', 'slideshow', 'video to gif', 'gif maker', 'sprite sheet', 'gif editor'],
     inputType: ['image'],
     outputType: ['image'],
     icon: ImagePlay,
@@ -370,9 +370,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./image-to-gif')),
     faqIcon: ImagePlay,
     faq: [
-      { question: "How many images can I include in a GIF?", answer: "You can include as many images as you like, but we recommend keeping it under 20 for optimal file size and loading speed in web browsers." },
-      { question: "Can I adjust the speed of the animation?", answer: "Yes, you can control the 'Delay' between frames. A higher delay makes the animation slower, while a lower delay creates a faster, smoother motion." },
-      { question: "Are my images processed securely?", answer: "Absolutely. All GIF generation happens locally in your browser using JavaScript. Your images are never uploaded to our servers, ensuring total privacy." }
+      { question: "What can I turn into a GIF?", answer: "Several images, a video clip (you pick the start and end), a sprite sheet, or an existing GIF, animated WebP or APNG that you want to edit. You can mix them in one animation." },
+      { question: "How do I change the speed?", answer: "Under Timing, set the frames per second for every frame, or the playback speed. To hold one frame longer, select it and change ‘Shows for’ on the right." },
+      { question: "How do I make the GIF smaller?", answer: "Under Export, pick Small, use fewer colours, a smaller output size, or keep every second frame. The size shown after you create the GIF is the real file size, not a guess." },
+      { question: "Are my files uploaded?", answer: "No. Everything, including the GIF encoding, runs in your browser. Your images and videos never leave your device." }
     ]
   },
   {

@@ -11,6 +11,7 @@
     "test:svg-tracer": "node scripts/test-tools.mjs svg-tracer",
     "test:remove-background": "node scripts/test-tools.mjs remove-background",
     "test:image-filter": "node scripts/test-tools.mjs image-filter",
+    "test:image-to-gif": "node scripts/test-tools.mjs image-to-gif",
     "deploy:models": "node scripts/upload-models.mjs"
   },
   "dependencies": {

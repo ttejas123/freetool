@@ -94,8 +94,8 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Copy the short link', scene: 'copy', label: 'tinyurl.com/ab12cd' },
   ],
   'image-to-gif': [
-    { title: 'Add your images', scene: 'upload', label: 'frame-1.png' },
-    { title: 'Set speed and size', scene: 'pick', options: ['Fast', 'Slow', 'Loop', 'Small'] },
+    { title: 'Add images, a video or a GIF', scene: 'upload', label: 'clip.mp4' },
+    { title: 'Arrange frames and timing', scene: 'pick', options: ['Reorder', 'Speed', 'Ping-pong', 'Loop'] },
     { title: 'Download the GIF', scene: 'download', label: 'animation.gif' },
   ],
   'merge-pdf': [
