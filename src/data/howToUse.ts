@@ -135,7 +135,7 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'image-filter': [
     { title: 'Add an image', scene: 'upload', label: 'photo.jpg' },
-    { title: 'Pick a filter, add text or stickers', scene: 'pick', options: ['Halftone', 'Duotone', 'Sketch', 'Vintage'] },
+    { title: 'Pick one of 127 filters and tune it', scene: 'pick', options: ['Film grain', 'Pencil sketch', 'Halftone', 'VHS tape'] },
     { title: 'Download it', scene: 'download', label: 'photo-filtered.png' },
   ],
   'pixel-art': [

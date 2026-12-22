@@ -139,10 +139,15 @@ export const Editor = ({
   defaultTab,
   fill,
   hints = 'text',
+  side,
+  sideLabel = 'Settings',
 }: {
   tabs: EditorTab[];
   /** 'info' puts every panel hint behind a small ⓘ instead of showing the text. */
   hints?: 'text' | 'info';
+  /** Optional right-hand panel (desktop) shown under the canvas on phones, e.g. settings of the selected item. */
+  side?: React.ReactNode;
+  sideLabel?: string;
   /** The canvas fills the whole stage (for tools with their own zoom and pan); `aspect` is then ignored. */
   fill?: boolean;
   /** Left side of the top bar (picture size, replay…). */
@@ -231,8 +236,20 @@ export const Editor = ({
         )}
       </div>
 
+      {/* right panel (desktop) */}
+      {side && desktop && (
+        <aside aria-label={sideLabel} className="hidden lg:flex flex-col w-[300px] shrink-0 border-l border-gray-100 dark:border-white/10 min-h-0">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{side}</div>
+        </aside>
+      )}
+
       {/* tabs + panel (phone and tablet) */}
       <div className="lg:hidden border-t border-gray-100 dark:border-white/10">
+        {side && !desktop && (
+          <section aria-label={sideLabel} className="px-4 sm:px-6 py-3 border-b border-gray-100 dark:border-white/10">
+            {side}
+          </section>
+        )}
         <nav aria-label="Editor panels" className="flex gap-1 overflow-x-auto px-2 py-2">
           {tabs.map((t) => {
             const on = open === t.id;

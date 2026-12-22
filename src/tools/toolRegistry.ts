@@ -500,10 +500,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'image-filter',
     name: 'Image Filter',
-    description: 'Add filters like halftone, duotone, sketch and vintage to any photo, then add text and stickers.',
+    description: '127 photo filters, from film looks and sketches to halftone, glitch and pixel art, plus curves, levels, colour balance, text and stickers.',
     path: 'image-filter',
     category: 'Creative',
-    tags: ['filter', 'halftone', 'dither', 'image', 'effects', 'photo edit', 'neon'],
+    tags: ['filter', 'photo filter', 'halftone', 'dither', 'sketch', 'vintage', 'glitch', 'curves', 'levels', 'image', 'effects', 'photo edit'],
     inputType: ['image'],
     outputType: ['image'],
     icon: Wand2,
@@ -511,9 +511,10 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./image-filter')),
     faqIcon: Wand2,
     faq: [
-      { question: "What kind of effects can I apply?", answer: "Twelve filters, including Halftone (comic dots), Duotone, Sketch, Vintage, Dither and Pixel, plus brightness, contrast, saturation and warmth. You can also add text and stickers on top." },
-      { question: "Does the filter affect image resolution?", answer: "Filters are applied to the image data itself. While effects like 'Pixelate' intentionally reduce detail for style, the actual output resolution remains consistent with your source." },
-      { question: "Is this tool free for commercial use?", answer: "All images processed here are your own property. Our tool is free to use, and we do not claim any rights to your processed images or add any watermarks." }
+      { question: "What kind of effects can I apply?", answer: "127 filters in 12 groups: photo basics, cinematic, retro and film, colour, painting, pencil and ink, halftone and print, pixel and dither, glitch, blur, distort, and texture and light. Every filter has its own settings, and you can add pro adjustments (exposure, shadows, highlights, clarity and more), curves, levels, colour balance, gradient maps, text and stickers." },
+      { question: "Does the filter change my photo's resolution?", answer: "No. The preview is made from a smaller copy so sliders stay quick, but Download runs the same filter on the full photo (up to 8192 px on the long side), and sizes in the settings scale with it, so the result looks like the preview." },
+      { question: "Is my photo uploaded?", answer: "Never. All the work happens in your browser, in a background thread on your own device. Nothing is sent to a server." },
+      { question: "Is this tool free for commercial use?", answer: "Yes. The images are yours, we add no watermark and claim no rights to them." }
     ]
   },
   {
