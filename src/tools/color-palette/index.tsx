@@ -9,7 +9,7 @@
  * All colour maths is in ./engine (CSS Color 4); nothing leaves the browser.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Code2, Dices, Download, ImageIcon, Redo2, Shuffle, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
+import { Blend, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, Redo2, Shuffle, SlidersHorizontal, Sparkles, Undo2, X } from 'lucide-react';
 import { useFilePaste } from '../../hooks/useFilePaste';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -31,6 +31,12 @@ import { ImagePanel, ImageStage, useExtractor, type StageTool } from './ui/Extra
 import { PaletteStrip, type Swatch } from './ui/PaletteStrip';
 import { Picker, type PickerMode } from './ui/Picker';
 import { PreviewComponent, type PaletteRole, type Preview } from './ui/Previews';
+import { AccessPanel, AccessStage, CvdFilter, useAccess } from './ui/Access';
+import { ComparePanel, CompareStage, useCompare } from './ui/Compare';
+import { GradientPanel, GradientStage, useGradient } from './ui/Gradient';
+import { ShadesPanel, ShadesStage, buildRows, slug, uniqueNames, useShades } from './ui/Shades';
+import { swatchColor } from './ui/Extractor';
+import { VISIONS } from './engine/cvd';
 
 type View = 'palette' | Preview;
 
@@ -262,9 +268,14 @@ export default function ColorPalette() {
   const [picked, setPicked] = useState<Color | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const ex = useExtractor();
+  const sh = useShades();
+  const ac = useAccess();
+  const gs = useGradient();
+  const cs = useCompare();
+  const STAGE_TABS = ['editor', 'image', 'shades', 'access', 'gradient', 'compare'];
   const openTab = (id: string | null) => {
     setTab(id);
-    if (id === 'editor' || id === 'image') setView('palette');
+    if (id && STAGE_TABS.includes(id)) setView('palette');
   };
   useFilePaste((files) => {
     if (!files.length) return;
@@ -299,6 +310,8 @@ export default function ColorPalette() {
     }
     return m;
   }, [roles]);
+  const shownNames = swatches.map((s) => roleLabels[s.id]?.split(' · ')[0] ?? nearestName(s.color).name);
+  const tokenNames = uniqueNames(shownNames.map(slug));
   const setRole = (r: PaletteRole, id: string) => commit(swatches, '', { ...overrides, [r]: id });
   const tinted = ROLES.filter((r) => !roles[r].id);
 
@@ -557,7 +570,12 @@ export default function ColorPalette() {
       roles={roleLabels}
     />
   );
-  const stage =
+  const shadeRows = buildRows(sh.s, swatches, tokenNames, selected, roles.primary.color);
+  const pairText = swatches.some((s) => s.id === ac.s.textId) ? ac.s.textId! : (roles.primary.id ?? selected.id);
+  const pairBg = swatches.some((s) => s.id === ac.s.bgId) ? ac.s.bgId! : (roles.background.id ?? swatches.find((s) => s.id !== pairText)!.id);
+  const simulating = ac.s.vision !== 'normal' && !(view === 'palette' && tab === 'access' && ac.s.view === 'vision');
+  const imageColors = ex.result?.swatches.map((x) => swatchColor(x.rgb)) ?? [];
+  const stage0 =
     view !== 'palette' ? (
       <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03] p-3 sm:p-8">
         <div className="relative w-full h-full">
@@ -570,11 +588,34 @@ export default function ColorPalette() {
       </div>
     ) : tab === 'image' && ex.active ? (
       <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={setPicked} />
+    ) : tab === 'shades' ? (
+      <ShadesStage rows={shadeRows} cell={sh.cell} onCell={sh.setCell} />
+    ) : tab === 'access' ? (
+      <AccessStage ac={ac} swatches={swatches} names={shownNames} onPair={(t, b) => ac.set({ textId: t, bgId: b })} />
+    ) : tab === 'gradient' ? (
+      <GradientStage gs={gs} />
+    ) : tab === 'compare' ? (
+      <CompareStage cs={cs} swatches={swatches} names={shownNames} />
     ) : (
       <div className="absolute inset-0 p-3 sm:p-6 bg-ft-mist/70 dark:bg-white/[0.03]">
         <div className="relative w-full h-full">{strip}</div>
       </div>
     );
+
+  const stage = (
+    <>
+      <CvdFilter vision={ac.s.vision} severity={ac.s.severity} />
+      <div className="absolute inset-0" style={simulating ? { filter: 'url(#ft-cvd)' } : undefined}>
+        {stage0}
+      </div>
+      {simulating && (
+        <button type="button" onClick={() => ac.set({ vision: 'normal' })} className="absolute right-3 bottom-3 z-20 h-8 rounded-full bg-white/95 dark:bg-[#1a1a1f]/95 px-3 text-[12px] font-medium text-ft-ink dark:text-white ring-1 ring-black/10 inline-flex items-center gap-1.5" title="Stop simulating">
+          <Eye className="w-3.5 h-3.5" /> {VISIONS.find((v) => v.id === ac.s.vision)!.name}
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </>
+  );
 
   const details = (
     <>
@@ -637,6 +678,10 @@ export default function ColorPalette() {
           { id: 'generate', label: 'Generate', icon: Sparkles, content: generatePanel },
           { id: 'image', label: 'Image', icon: ImageIcon, content: imagePanel },
           { id: 'editor', label: 'Editor', icon: SlidersHorizontal, content: <EditorPanel value={selected.color} onChange={(c) => setColor(selected.id, c)} /> },
+          { id: 'shades', label: 'Shades', icon: Layers, content: <ShadesPanel sh={sh} rows={shadeRows} swatches={swatches} selected={selected} onAdd={(c) => addColors([c])} onReplace={(c) => setColor(selected.id, c)} /> },
+          { id: 'access', label: 'Accessibility', icon: Eye, content: <AccessPanel ac={ac} swatches={swatches} names={shownNames} textId={pairText} bgId={pairBg} onApply={(id, c) => setColor(id, c)} /> },
+          { id: 'gradient', label: 'Gradient', icon: Blend, content: <GradientPanel gs={gs} palette={swatches.map((s) => s.color)} /> },
+          { id: 'compare', label: 'Compare', icon: GitCompareArrows, content: <ComparePanel cs={cs} swatches={swatches} names={shownNames} moods={MOODS} imageColors={imageColors} onRemove={remove} /> },
           { id: 'export', label: 'Export', icon: Code2, content: exportPanel },
         ]}
         aspect={16 / 10}

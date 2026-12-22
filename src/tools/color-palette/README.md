@@ -2,6 +2,30 @@
 
 Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures never leave the device.
 
+## Phase 2 (tonal scales, accessibility, gradients, comparison)
+
+- **Shades** (`engine/scales.ts`):
+  - 50–950 scales for every palette colour, in OKLCH. Lightness targets are fixed; chroma follows a curve and is capped to the chosen gamut (sRGB, or P3 if you allow it).
+  - Options: keep the exact colour as the nearest step (the other steps are re-spaced around it), hue shift, colourfulness, and a dark-theme version.
+  - Extra scales: neutral (tinted greys), and success, warning, error and info, which can be turned up to 15° towards your brand.
+  - Other kinds: tints, shades, tones, saturation, lightness, and even steps between two colours in any space.
+  - Copy as CSS, Tailwind 3, Tailwind 4 `@theme` (OKLCH), or JSON. Selecting a shade shows its contrast, and you can add it to the palette.
+- **Accessibility** (`engine/a11y.ts`, `engine/cvd.ts`):
+  - A contrast grid for the whole palette, and a pair checker for AA, AAA, large text and non-text (3:1).
+  - "Fix it" finds the smallest lightness change that reaches the target. Hue stays the same, chroma is kept where the gamut allows, and you choose whether the text or the background changes.
+  - Colour-vision simulation for protanopia, deuteranopia and tritanopia (Machado et al. 2009 table, any strength, applied in linear sRGB) and achromatopsia. It can run as an SVG filter over the whole canvas, previews included. Pairs that become hard to tell apart are listed.
+  - The panel says plainly that passing contrast checks does not by itself make a design accessible.
+- **Gradient studio** (`engine/gradient.ts`):
+  - Linear, radial, conic and mesh-style gradients (soft spots over a base colour), with draggable stops, centre and spots.
+  - Per-stop opacity and blending in OKLCH, OKLab, LCH, Lab, sRGB, linear sRGB, HSL or P3, with a choice of hue direction.
+  - 12 original presets, seeded random gradients, and rotate or pan animation (the CSS includes `@property`, keyframes and reduced-motion handling).
+  - Export as CSS, SVG (not conic, which SVG cannot draw) or PNG.
+  - The engine writes the in-between colours as extra stops, so the plain CSS works in every browser and the SVG and PNG match it. An `in <space>` line follows for browsers that support CSS Color 4.
+- **Compare** (`engine/compare.ts`):
+  - Views: an OKLab hue map and a lightness × chroma map, plus a distance grid (ΔE2000, ΔE76 or OKLab).
+  - Checks: near-duplicates (with Remove), similarity groups (complete linkage), and the nearest palette colour to any typed colour.
+  - A second palette (pasted text, a mood, or the picture's colours) is matched to yours one-to-one with the Hungarian algorithm, and visually similar pairs are listed.
+
 ## Phase 1 (generation, colour spaces, extraction, editor)
 
 - **Generate**: 16 styles in `engine/generate.ts`:
@@ -52,10 +76,13 @@ Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures n
 
 ## Tests
 
-`npm run test:color-palette`: 13 engine tests. They cover reference values, round trips through every space, gamut mapping, every parser form, exact format strings, the Sharma CIEDE2000 pairs, WCAG ratios, mixing, every generator (counts, gamut, determinism, locks), and extraction (shares, transparency, background, modes).
+`npm run test:color-palette`: 19 engine tests. The Phase 2 tests check scale order, anchoring and gamut; the Machado table, its in-between strengths and linear-light application; contrast fixes against WCAG; the Hungarian matching against brute force; and gradient CSS, CSS-matching geometry, SVG output and seeded randomness.
+
+Phase 1: They cover reference values, round trips through every space, gamut mapping, every parser form, exact format strings, the Sharma CIEDE2000 pairs, WCAG ratios, mixing, every generator (counts, gamut, determinism, locks), and extraction (shares, transparency, background, modes).
 
 ## Known limits and later phases
 
 - Subject-aware extraction with the Background Remover is planned for Phase 4.
-- Tonal scales, accessibility simulations, gradients and comparison come in Phase 2. Design tokens, more previews, more export formats and the library come in Phase 3.
+- Colour-vision simulation is a model; real colour vision varies. Culori applies the same Machado table to gamma-encoded sRGB, and its in-between strengths do not blend; this tool applies the table in linear light, as the paper does.
+- Design tokens, more previews, more export formats and the library come in Phase 3.
 - CMYK is an approximation. P3 colours show fully only on wide-gamut screens.
