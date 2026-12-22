@@ -9,7 +9,7 @@
  * All colour maths is in ./engine (CSS Color 4); nothing leaves the browser.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Blend, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, Redo2, Shuffle, SlidersHorizontal, Sparkles, Undo2, X } from 'lucide-react';
+import { Blend, BookOpen, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, LayoutGrid, Moon, Redo2, Shuffle, SlidersHorizontal, Sparkles, Sun, Undo2, X } from 'lucide-react';
 import { useFilePaste } from '../../hooks/useFilePaste';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -17,7 +17,6 @@ import { Choice, Toggle } from '@/components/tools/PanelControls';
 import { RangeField } from '@/components/tools/RangeField';
 import { OptionButton, fieldClass } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
-import { wcag } from './engine/contrast';
 import { formatColor, nearestName, toHex } from './engine/format';
 import { toGamut } from './engine/gamut';
 import { GENERATORS, generatePalette, getGenerator, type GeneratorId, type Season } from './engine/generate';
@@ -37,8 +36,23 @@ import { GradientPanel, GradientStage, useGradient } from './ui/Gradient';
 import { ShadesPanel, ShadesStage, buildRows, slug, uniqueNames, useShades } from './ui/Shades';
 import { swatchColor } from './ui/Extractor';
 import { VISIONS } from './engine/cvd';
+import { ExportPanel } from './ui/ExportPanel';
+import { LibraryPanel, LibraryStage, useLibrary, type AnyPalette } from './ui/Library';
+import { Showcase, type ShowcaseKind } from './ui/Showcase';
+import { SystemPanel, SystemStage, useSystem, useSystemData } from './ui/System';
 
-type View = 'palette' | Preview;
+type View = 'palette' | Preview | ShowcaseKind;
+const PREVIEWS: { value: Exclude<View, 'palette'>; label: string }[] = [
+  { value: 'website', label: 'Website' },
+  { value: 'dashboard', label: 'Dashboard' },
+  { value: 'mobile', label: 'Mobile app' },
+  { value: 'components', label: 'Buttons and forms' },
+  { value: 'cards', label: 'Cards and navigation' },
+  { value: 'charts', label: 'Charts' },
+  { value: 'type', label: 'Typography' },
+  { value: 'card', label: 'Business card' },
+  { value: 'pack', label: 'Packaging' },
+];
 
 const MAX = 16;
 const MOODS: { label: string; colors: string[] }[] = [
@@ -263,6 +277,9 @@ export default function ColorPalette() {
   /* ---------- stage, tabs ---------- */
   const [tab, setTab] = useState<string | null>('generate');
   const [view, setView] = useState<View>('palette');
+  const [lastPreview, setLastPreview] = useState<Exclude<View, 'palette'>>('website');
+  const sys = useSystem();
+  const lib = useLibrary();
   const [pickerMode, setPickerMode] = useState<PickerMode>('oklch');
   const [tool, setTool] = useState<StageTool>('pick');
   const [picked, setPicked] = useState<Color | null>(null);
@@ -272,7 +289,11 @@ export default function ColorPalette() {
   const ac = useAccess();
   const gs = useGradient();
   const cs = useCompare();
-  const STAGE_TABS = ['editor', 'image', 'shades', 'access', 'gradient', 'compare'];
+  const STAGE_TABS = ['editor', 'image', 'shades', 'access', 'gradient', 'compare', 'system', 'library'];
+  const pickColor = (c: Color) => {
+    setPicked(c);
+    lib.pushRecent([toHex(c, false)]);
+  };
   const openTab = (id: string | null) => {
     setTab(id);
     if (id && STAGE_TABS.includes(id)) setView('palette');
@@ -289,7 +310,10 @@ export default function ColorPalette() {
   };
   const copySwatch = async (id: string) => {
     const s = swatches.find((x) => x.id === id);
-    if (s && (await copyText(toHex(s.color).toUpperCase()))) flash(id);
+    if (s && (await copyText(toHex(s.color).toUpperCase()))) {
+      flash(id);
+      lib.pushRecent([toHex(s.color, false)]);
+    }
   };
 
   /* ---------- roles for the previews ---------- */
@@ -310,6 +334,13 @@ export default function ColorPalette() {
     }
     return m;
   }, [roles]);
+  const sysData = useSystemData(sys, roles.primary.color, roles.secondary.color, roles.accent.color);
+  const themeTokens = sys.theme === 'light' ? sysData.light : sysData.dark;
+  const applyLibrary = (p: AnyPalette) => {
+    const cols = p.colors.map((h) => parseColor(h)).filter((c): c is Color => !!c);
+    applyColors(cols);
+    lib.pushRecent(p.colors);
+  };
   const shownNames = swatches.map((s) => roleLabels[s.id]?.split(' · ')[0] ?? nearestName(s.color).name);
   const tokenNames = uniqueNames(shownNames.map(slug));
   const setRole = (r: PaletteRole, id: string) => commit(swatches, '', { ...overrides, [r]: id });
@@ -505,7 +536,7 @@ export default function ColorPalette() {
       onUse={(list) => applyColors(list)}
       onAdd={addColors}
       picked={picked}
-      onPicked={setPicked}
+      onPicked={pickColor}
       onAddPicked={() => picked && addColors([picked])}
       onReplacePicked={() => picked && setColor(selected.id, ok(picked))}
     />
@@ -513,47 +544,6 @@ export default function ColorPalette() {
 
   const primary = roles.primary.color;
   const background = roles.background.color;
-  const read = wcag(primary, background);
-  const exportPanel = (
-    <>
-      <PanelSection title="Copy as">
-        <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ['hex', 'HEX list'],
-              ['rgb', 'RGB'],
-              ['css', 'CSS variables'],
-              ['oklch', 'CSS OKLCH'],
-              ['tailwind', 'Tailwind'],
-            ] as const
-          ).map(([f, label]) => (
-            <button key={f} type="button" onClick={() => void copyFormat(f)} className={toolbarSecondary}>
-              {copied === f ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
-              {copied === f ? 'Copied' : label}
-            </button>
-          ))}
-        </div>
-        <pre className="mt-3 max-h-48 overflow-auto rounded-xl bg-[#23222a] p-4 text-[12px] leading-relaxed text-white/90">{formats.css()}</pre>
-      </PanelSection>
-      <PanelSection title="Easy to read?" hint="Primary colour on the background. Contrast is one part of accessibility, not all of it.">
-        <div className="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-white/10 p-4">
-          <span className="w-12 h-12 rounded-xl grid place-items-center text-lg font-bold ring-1 ring-black/5" style={{ background: toHex(background), color: toHex(primary) }}>
-            Aa
-          </span>
-          <span>
-            <span className="block text-2xl font-semibold tracking-[-0.03em] text-ft-ink dark:text-white">{read.ratio.toFixed(2)}:1</span>
-            <span className={cn('text-sm font-medium', read.aa ? 'text-[#2f7d12]' : read.aaLarge ? 'text-amber-700' : 'text-[#be123c]')}>{read.aaa ? 'Passes AAA' : read.aa ? 'Passes AA' : read.aaLarge ? 'Large text only' : 'Too low for body text'}</span>
-          </span>
-        </div>
-      </PanelSection>
-      <PanelSection title="Picture">
-        <button type="button" onClick={savePng} className={cn(toolbarPrimary, 'w-full')}>
-          <Download className="w-4 h-4" /> Download PNG
-        </button>
-      </PanelSection>
-    </>
-  );
-
   /* ---------- stage ---------- */
   const strip = (
     <PaletteStrip
@@ -579,7 +569,26 @@ export default function ColorPalette() {
     view !== 'palette' ? (
       <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03] p-3 sm:p-8">
         <div className="relative w-full h-full">
-          <PreviewComponent colors={previewColors} activePreview={view} />
+          {view === 'website' || view === 'dashboard' || view === 'mobile' ? (
+            <PreviewComponent
+              colors={
+                sys.theme === 'light'
+                  ? previewColors
+                  : (
+                      [
+                        ['primary', 'primary.default'],
+                        ['secondary', 'secondary.default'],
+                        ['accent', 'accent.default'],
+                        ['surface', 'bg.surface'],
+                        ['background', 'bg.page'],
+                      ] as const
+                    ).map(([role, k]) => ({ role, hex: toHex(sysData.dark.get(k) ?? roles[role].color) }))
+              }
+              activePreview={view}
+            />
+          ) : (
+            <Showcase kind={view} tokens={themeTokens} palette={swatches.map((s) => s.color)} text={sys.text} />
+          )}
         </div>
       </div>
     ) : tab === 'editor' ? (
@@ -587,7 +596,7 @@ export default function ColorPalette() {
         <Picker value={selected.color} onChange={(c) => setColor(selected.id, c)} mode={pickerMode} onMode={setPickerMode} />
       </div>
     ) : tab === 'image' && ex.active ? (
-      <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={setPicked} />
+      <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={pickColor} />
     ) : tab === 'shades' ? (
       <ShadesStage rows={shadeRows} cell={sh.cell} onCell={sh.setCell} />
     ) : tab === 'access' ? (
@@ -596,6 +605,10 @@ export default function ColorPalette() {
       <GradientStage gs={gs} />
     ) : tab === 'compare' ? (
       <CompareStage cs={cs} swatches={swatches} names={shownNames} />
+    ) : tab === 'system' ? (
+      <SystemStage sys={sys} data={sysData} />
+    ) : tab === 'library' ? (
+      <LibraryStage lib={lib} onApply={applyLibrary} />
     ) : (
       <div className="absolute inset-0 p-3 sm:p-6 bg-ft-mist/70 dark:bg-white/[0.03]">
         <div className="relative w-full h-full">{strip}</div>
@@ -682,7 +695,14 @@ export default function ColorPalette() {
           { id: 'access', label: 'Accessibility', icon: Eye, content: <AccessPanel ac={ac} swatches={swatches} names={shownNames} textId={pairText} bgId={pairBg} onApply={(id, c) => setColor(id, c)} /> },
           { id: 'gradient', label: 'Gradient', icon: Blend, content: <GradientPanel gs={gs} palette={swatches.map((s) => s.color)} /> },
           { id: 'compare', label: 'Compare', icon: GitCompareArrows, content: <ComparePanel cs={cs} swatches={swatches} names={shownNames} moods={MOODS} imageColors={imageColors} onRemove={remove} /> },
-          { id: 'export', label: 'Export', icon: Code2, content: exportPanel },
+          { id: 'system', label: 'System', icon: LayoutGrid, content: <SystemPanel sys={sys} data={sysData} pick={selected.color} /> },
+          { id: 'library', label: 'Library', icon: BookOpen, content: <LibraryPanel lib={lib} current={hexes.map((h) => h.slice(0, 7))} onApply={applyLibrary} onAddColor={(h) => addColors([parseColor(h)!])} /> },
+          {
+            id: 'export',
+            label: 'Export',
+            icon: Code2,
+            content: <ExportPanel data={{ names: tokenNames, colors: swatches.map((s) => s.color), title: 'FreeTool palette' }} onPng={savePng} onUse={(c) => applyColors(c)} onAdd={addColors} readable={{ fg: primary, bg: background }} swatches={swatches.map((s) => s.color)} />,
+          },
         ]}
         aspect={16 / 10}
         side={side}
@@ -691,15 +711,37 @@ export default function ColorPalette() {
           <>
             <ToolbarSegment
               label="View"
-              value={view}
-              onChange={setView}
+              value={view === 'palette' ? 'palette' : 'preview'}
+              onChange={(v) => setView(v === 'palette' ? 'palette' : lastPreview)}
               options={[
                 { value: 'palette', label: 'Palette' },
-                { value: 'website', label: 'Website' },
-                { value: 'dashboard', label: 'Dashboard' },
-                { value: 'mobile', label: 'App' },
+                { value: 'preview', label: 'Preview' },
               ]}
             />
+            {view !== 'palette' && (
+              <>
+                <select
+                  value={view}
+                  onChange={(e) => {
+                    const v = e.target.value as Exclude<View, 'palette'>;
+                    setView(v);
+                    setLastPreview(v);
+                  }}
+                  aria-label="Preview"
+                  className={cn(toolbarSecondary, 'pr-8 max-w-[11rem] appearance-none bg-[length:14px] bg-[right_10px_center] bg-no-repeat')}
+                  style={{ backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")" }}
+                >
+                  {PREVIEWS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => sys.setTheme(sys.theme === 'light' ? 'dark' : 'light')} className={cn(toolbarSecondary, 'w-10 px-0')} aria-label={sys.theme === 'light' ? 'Show dark theme' : 'Show light theme'} title={sys.theme === 'light' ? 'Dark theme' : 'Light theme'}>
+                  {sys.theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                </button>
+              </>
+            )}
             <button type="button" onClick={shuffle} className={toolbarSecondary} title="New colours: locked ones stay (Space)">
               <Shuffle className="w-4 h-4" />
               <span className="hidden 2xl:inline">Generate</span>
@@ -720,9 +762,9 @@ export default function ColorPalette() {
               {copied === 'css' ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
               <span className="hidden 2xl:inline">{copied === 'css' ? 'Copied' : 'Copy CSS'}</span>
             </button>
-            <button type="button" onClick={savePng} className={toolbarPrimary}>
+            <button type="button" onClick={savePng} className={cn(toolbarPrimary, 'max-2xl:w-10 max-2xl:px-0')} aria-label="Download PNG card" title="Download a PNG of the palette">
               <Download className="w-4 h-4" />
-              <span className="hidden sm:inline">Download</span>
+              <span className="hidden 2xl:inline">Download</span>
             </button>
           </>
         }

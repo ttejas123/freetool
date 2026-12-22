@@ -2,6 +2,27 @@
 
 Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures never leave the device.
 
+## Phase 3 (design system, previews, exports, library)
+
+- **System** (`engine/tokens.ts`):
+  - 33 suggested semantic tokens for light and dark: page, surface and subtle backgrounds; default, muted and link text; borders; primary (default, hover, active, subtle, text on it); secondary; accent; focus ring; disabled; and success, warning, error and info (default, subtle, text).
+  - Tokens are built on 50–950 scales of the palette's roles. Suggested steps are chosen so every check passes.
+  - Tokens are editable: rename (dots make groups), point at any scale step, "same as" another token (a reference), "readable text on" a token, or a custom colour. You can also add and delete tokens.
+  - 14 WCAG checks per theme, each with a fix button that moves to the nearest step that passes. Disabled colours are exempt, as in WCAG.
+  - Export as CSS custom properties (primitives, light, dark, `prefers-color-scheme` and `[data-theme]`), W3C DTCG JSON with references, Tokens Studio for Figma JSON (sets primitives, light, dark), or Tailwind 4 (`@theme`, switchable variables, `@theme inline`).
+- **Previews** (top bar → Preview, light or dark theme):
+  - The original website, dashboard and mobile app previews.
+  - New, all driven by the tokens: buttons and forms (hover, pressed, focus, disabled, error, toggles, alerts), cards and navigation, charts (line, donut, bars in palette colours), typography with live contrast figures, a business card, and packaging (a box and a pouch).
+  - Brand name, headline and card name are editable.
+- **Library** (`engine/library.ts`):
+  - 66 original palettes in 11 themes (nature, architecture, food, technology, finance, healthcare, luxury, travel, fashion, retro, seasonal), with search by name, tag or HEX.
+  - Favourites, saved palettes, collections and recent colours, all stored only in this browser under `ft-palette-library-v1`. Each can be deleted, and "Delete all my saved data" removes everything. Stored data is validated when it is loaded.
+- **Export** (`engine/exporters.ts`):
+  - Formats: HEX, CSS variables, SCSS, JavaScript, TypeScript, JSON, DTCG tokens, Tokens Studio (Figma), Tailwind 3, Tailwind 4, Flutter, Android XML, SwiftUI (Display P3 for wide colours), SVG swatches, GIMP GPL, and Adobe ASE 1.0 (binary, RGB swatches). Every text format has Copy and Download.
+  - Sheets: a PNG card, and an A4 PDF sheet made with jsPDF (MIT, already in the project) listing HEX, RGB, CMYK (marked as approximate) and OKLCH.
+  - **Import** from pasted text or a file: CSS, SCSS, JSON, JS/TS, Tailwind, tokens, Android XML, Flutter, SwiftUI, GPL, and ASE (RGB, CMYK, LAB and Gray swatches; detected by its signature). Text is only matched with patterns and is never run.
+  - **Utilities**: mix in any space, alpha-blend over a background, readable text on a colour (and the best palette colour for it), and differences (ΔE2000, ΔE76, OKLab, contrast).
+
 ## Phase 2 (tonal scales, accessibility, gradients, comparison)
 
 - **Shades** (`engine/scales.ts`):
@@ -76,7 +97,9 @@ Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures n
 
 ## Tests
 
-`npm run test:color-palette`: 19 engine tests. The Phase 2 tests check scale order, anchoring and gamut; the Machado table, its in-between strengths and linear-light application; contrast fixes against WCAG; the Hungarian matching against brute force; and gradient CSS, CSS-matching geometry, SVG output and seeded randomness.
+`npm run test:color-palette`: 24 engine tests. The Phase 3 tests check that the default tokens pass every check in both themes, plus references, loops, fixes and the CSS, DTCG, Tokens Studio and Tailwind output. They also check every export format (exact snippets, and re-import), the ASE round trip and hand-built CMYK and LAB swatches, GPL, Android, Flutter and SwiftUI import, that pasted script is never run, and that the library palettes are valid, unique and not near-copies of each other.
+
+Phase 2: The Phase 2 tests check scale order, anchoring and gamut; the Machado table, its in-between strengths and linear-light application; contrast fixes against WCAG; the Hungarian matching against brute force; and gradient CSS, CSS-matching geometry, SVG output and seeded randomness.
 
 Phase 1: They cover reference values, round trips through every space, gamut mapping, every parser form, exact format strings, the Sharma CIEDE2000 pairs, WCAG ratios, mixing, every generator (counts, gamut, determinism, locks), and extraction (shares, transparency, background, modes).
 
@@ -84,5 +107,4 @@ Phase 1: They cover reference values, round trips through every space, gamut map
 
 - Subject-aware extraction with the Background Remover is planned for Phase 4.
 - Colour-vision simulation is a model; real colour vision varies. Culori applies the same Machado table to gamma-encoded sRGB, and its in-between strengths do not blend; this tool applies the table in linear light, as the paper does.
-- Design tokens, more previews, more export formats and the library come in Phase 3.
 - CMYK is an approximation. P3 colours show fully only on wide-gamut screens.

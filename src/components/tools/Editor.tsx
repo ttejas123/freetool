@@ -181,7 +181,7 @@ export const Editor = ({
     <HintMode.Provider value={hints}>
     <div data-editor className="rounded-[24px] bg-white dark:bg-[#0b0b0b] border border-gray-200 dark:border-white/10 overflow-hidden lg:h-[clamp(620px,calc(100vh-150px),920px)] flex flex-col lg:flex-row">
       {/* icon bar (desktop) */}
-      <nav aria-label="Editor panels" className="hidden lg:flex flex-col items-center gap-1 w-[84px] shrink-0 border-r border-gray-100 dark:border-white/10 py-3">
+      <nav aria-label="Editor panels" className="hidden lg:flex flex-col items-center gap-1 w-[84px] shrink-0 border-r border-gray-100 dark:border-white/10 py-3 overflow-y-auto">
         {tabs.map((t) => {
           const on = open === t.id;
           return (
