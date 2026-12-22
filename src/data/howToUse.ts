@@ -114,9 +114,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'See what changed', scene: 'result', label: '1 word changed' },
   ],
   'parquet-converter': [
-    { title: 'Paste data or add a file', scene: 'upload', label: 'orders.xlsx' },
-    { title: 'Pick what to turn it into', scene: 'pick', options: ['CSV', 'JSON', 'Excel', 'SQL'] },
-    { title: 'Download or copy it', scene: 'download', label: 'orders.csv' },
+    { title: 'Add files, paste data or open a link', scene: 'upload', label: 'orders.parquet' },
+    { title: 'Check, clean and pick a format', scene: 'pick', options: ['CSV', 'JSON', 'Excel', 'Parquet'] },
+    { title: 'Download, with every change listed', scene: 'download', label: 'orders.csv' },
   ],
   'compression-tool': [
     { title: 'Paste text or drop a file', scene: 'paste', label: '{"items":[…]}' },

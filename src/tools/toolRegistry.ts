@@ -712,10 +712,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'parquet-converter',
     name: 'Data Converter',
-    description: 'Turn CSV, JSON, Excel or Parquet into any of 11 formats, including SQL, Markdown and YAML. Pick and rename columns and remove duplicates on the way.',
+    description: 'Open CSV, JSON, Excel, XML, YAML, Parquet or Arrow files, look through them in a fast table, clean and edit them, and save as any of 17 formats.',
     path: 'data-converter',
     category: 'Data',
-    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'convert', 'csv to json', 'json to csv', 'sql', 'yaml', 'markdown table', 'big data'],
+    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'arrow', 'feather', 'xml', 'yaml', 'convert', 'csv to json', 'json to csv', 'parquet viewer', 'csv viewer', 'sql', 'markdown table'],
     inputType: ['parquet', 'csv', 'json', 'text'],
     outputType: ['csv', 'json', 'text'],
     icon: FileCode,
@@ -723,10 +723,11 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./data-converter')),
     faqIcon: FileCode,
     faq: [
-      { question: "Which formats can it read and write?", answer: "It reads CSV, TSV, JSON, JSON Lines, Excel (.xlsx, .xls, .ods) and Parquet. It writes all of those plus Markdown, HTML, SQL, XML and YAML." },
-      { question: "Can I paste a table from Excel or Google Sheets?", answer: "Yes. Copy the cells and paste them in. They come in as tab-separated text, and it's detected automatically." },
-      { question: "What happens to nested JSON?", answer: "Nested objects become columns like address.city, so they fit a table. Turn on Nest dotted names to rebuild them when you save as JSON, YAML or XML." },
-      { question: "Can I add moving text, stickers and transitions?", answer: "Yes. Under Layers add text, shapes, emoji, pictures or a watermark, drag them on the picture, and pick how they come in, keep moving and go out. Keyframes move a layer along a path. Under Transitions pick from 31 transitions between frames. Templates give ready starting points." },
+      { question: "Which formats can it read and write?", answer: "It reads CSV, TSV, JSON, JSON Lines, XML, YAML, Excel (.xlsx, .xls, .xlsb), OpenDocument (.ods), Parquet, Arrow (file and stream) and Feather v2. It writes all of those, plus Markdown, HTML and SQL." },
+      { question: "Are big numbers, decimals and dates kept exactly?", answer: "Yes, wherever the target format can hold them. Integers beyond 2^53, long decimals, nanosecond timestamps and time zones are kept in JSON, YAML, Parquet and Arrow. When a format cannot hold something, such as a time zone in Excel, the Export panel lists exactly what changes before you download." },
+      { question: "How large a file can it open?", answer: "It depends on your device's memory. Files are read in a background worker and the table only draws the rows on screen, so files with millions of rows work on most computers. Very large files are refused with a message instead of freezing the tab. For Parquet you can read only some columns or rows." },
+      { question: "Can I convert many files at once?", answer: "Yes. Switch to Quick, add your files, pick the format and press Convert. Several files download as one ZIP." },
+      { question: "Is it safe to open CSV files in Excel afterwards?", answer: "Text that starts with = + - or @ gets a ' in front by default, so spreadsheets do not run it as a formula. You can turn this off under Export." },
       { question: "Are my files uploaded?", answer: "No. Everything is read and converted in your browser, so private data stays on your device." }
     ]
   },
