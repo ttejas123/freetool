@@ -61,3 +61,35 @@ test('a bad file gives a clear message, not data', async () => {
   const s = new Workspace();
   await assert.rejects(s.handle({ type: 'open', key: 'b', file: new Blob(['{"a": [1, 2']), name: 'x.json', options: defaultRead() }), /JSON|line/);
 });
+
+test('steps run after the clean-up; edits still work through row-keeping steps', async () => {
+  const { s } = await open();
+  const r = await s.handle({ type: 'ops', key: 'a', ops: [{ id: 'f', op: 'filter', expr: 'price > 10' }, { id: 'c', op: 'calc', name: 'double', expr: 'price * 2' }] });
+  assert.ok(r.type === 'result');
+  assert.equal(r.result.rows, 2);
+  assert.deepEqual(r.result.reports.map((x) => x.rowsOut), [2, 2]);
+  assert.ok(r.result.editable);
+  const ed = await s.handle({ type: 'edit', key: 'a', row: 1, column: 'price', text: '5' });
+  assert.ok(ed.type === 'edited' && !ed.error);
+  assert.equal(ed.result.rows, 1, 'the edited row no longer passes the filter');
+  const calc = await s.handle({ type: 'cell', key: 'a', row: 0, column: 'double' });
+  assert.ok(calc.type === 'cell' && !calc.editable, 'calculated columns are not editable');
+  const g = await s.handle({ type: 'ops', key: 'a', ops: [{ id: 'g', op: 'group', by: ['city'], aggs: [{ column: 'price', fn: 'sum' }] }] });
+  assert.ok(g.type === 'result' && !g.result.editable);
+  const stop = await s.handle({ type: 'ops', key: 'a', ops: [{ id: 'x', op: 'filter', expr: 'false' }, { id: 'y', op: 'calc', name: 'z', expr: '1' }], stopAt: 'x' });
+  assert.ok(stop.type === 'result' && stop.result.rows === 0 && stop.result.reports.length === 1);
+});
+
+test('joins follow the other file; profile', async () => {
+  const { s } = await open();
+  await s.handle({ type: 'open', key: 'b', file: new Blob(['city,country\nLondon,UK\nNew York,USA\n']), name: 'c.csv', options: defaultRead() });
+  const j = await s.handle({ type: 'ops', key: 'a', ops: [{ id: 'j', op: 'join', with: 'b', how: 'left', on: [{ left: 'city', right: 'city' }] }] });
+  assert.ok(j.type === 'result' && j.result.columns.some((c) => c.name === 'country'));
+  await s.handle({ type: 'ops', key: 'b', ops: [{ id: 'u', op: 'calc', name: 'country', expr: 'lower(country)' }] });
+  const w = await s.handle({ type: 'rows', key: 'a', start: 0, end: 3 });
+  assert.ok(w.type === 'rows');
+  const ci = 4;
+  assert.deepEqual(w.window.cells.map((c) => c[ci]), ['uk', 'usa', 'uk']);
+  const p = await s.handle({ type: 'profile', key: 'a' });
+  assert.ok(p.type === 'profile' && p.profile.columns.find((c) => c.name === 'price')!.numbers!.sum === '34');
+});

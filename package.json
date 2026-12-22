@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1015.0",
+    "@duckdb/duckdb-wasm": "1.32.0",
     "@electric-sql/pglite": "^0.4.4",
     "@faker-js/faker": "^9.9.0",
     "@ffmpeg/core": "^0.12.10",

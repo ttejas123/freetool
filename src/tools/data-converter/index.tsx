@@ -8,7 +8,7 @@
  * Everything runs in a worker on this device; files are never uploaded.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRightLeft, Columns3, FileInput, FileUp, Filter, Info, Loader2, Search, Settings2, Sparkles, Square, X } from 'lucide-react';
+import { ArrowRightLeft, Columns3, FileInput, FileUp, Filter, Info, ListOrdered, Loader2, Search, Settings2, Sparkles, Square, X } from 'lucide-react';
 import { zipSync } from 'fflate';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Editor, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -26,6 +26,9 @@ import { Grid } from './ui/Grid';
 import { TreeView } from './ui/TreeView';
 import { CleanPanel, ColumnsPanel, DetailsPanel, ErrorBox, ExportPanel, FilesPanel, LossList, ReadPanel, formatBytes, type ExportState } from './ui/panels';
 import { useDatasets, type Ds } from './ui/useDatasets';
+import { StepsPanel } from './ui/StepsPanel';
+import { ProfileView } from './ui/ProfileView';
+import { SqlView, type SqlResult } from './ui/SqlView';
 
 export const SAMPLE = `name,city,drink,price,member,joined
 Asha Rao,Pune,Cold brew,220,true,2024-03-02
@@ -164,7 +167,9 @@ export default function DataConverter() {
   const ds = data.active;
   const setOutputGlobal = useToolStore((s) => s.setOutput);
   const [mode, setMode] = useState<'studio' | 'quick'>('studio');
-  const [show, setShow] = useState<'table' | 'tree' | 'output'>('table');
+  const [show, setShow] = useState<'table' | 'tree' | 'profile' | 'sql' | 'output'>('table');
+  const [sqlResult, setSqlResult] = useState<SqlResult | null>(null);
+  const queryCount = useRef(0);
   const [tab, setTab] = useState<string | null>('files');
   const [exp, setExp] = useState<ExportState>({ format: 'json', options: defaultWrite(), onlyShown: false });
   const [out, setOut] = useState<{ tag: string; out: Exported } | null>(null);
@@ -388,6 +393,23 @@ export default function DataConverter() {
     { id: 'read', label: 'Read', icon: Settings2, content: panelFor((d) => <ReadPanel key={d.key} ds={d} onChange={(o) => data.setOptions(d.key, o)} />) },
     { id: 'columns', label: 'Columns', icon: Columns3, content: panelFor((d) => (d.result ? <ColumnsPanel ds={d} onSteps={(s) => data.setSteps(d.key, s)} /> : <p className="text-sm text-gray-500">Reading…</p>)) },
     { id: 'clean', label: 'Clean', icon: Sparkles, content: panelFor((d) => <CleanPanel ds={d} onSteps={(s) => data.setSteps(d.key, s)} onUndoEdits={() => data.undoEdits(d.key)} />) },
+    {
+      id: 'steps',
+      label: 'Steps',
+      icon: ListOrdered,
+      content: panelFor((d) =>
+        d.result ? (
+          <StepsPanel
+            key={d.key}
+            ds={d}
+            files={data.list.filter((x) => x.key !== d.key && x.status === 'ready' && x.result).map((x) => ({ key: x.key, name: x.name, columns: x.result!.columns.map((c) => c.name) }))}
+            onOps={(ops, at) => data.setOps(d.key, ops, at)}
+          />
+        ) : (
+          <p className="text-sm text-gray-500">Reading…</p>
+        ),
+      ),
+    },
     { id: 'export', label: 'Export', icon: ArrowRightLeft, content: <ExportPanel ds={mode === 'studio' ? ds : null} state={exp} onChange={setExp} out={fresh} working={working} error={freshErr} /> },
     { id: 'details', label: 'Details', icon: Info, content: panelFor((d) => <DetailsPanel ds={d} />) },
   ];
@@ -531,9 +553,34 @@ export default function DataConverter() {
     </div>
   );
 
+  const showRow = (row: number) => {
+    if (!ds) return;
+    // profile rows are positions in the data; clear search, filters and sorting so they line up
+    if (ds.view.search || ds.view.filters.length || ds.view.sort) {
+      data.setView(ds.key, { filters: [], search: '' });
+      setSearch('');
+      flash('Search, filters and sorting were cleared to show that row.');
+    }
+    setShow('table');
+    setJump({ row: row + 1, n: Date.now() });
+  };
+
   let canvas: React.ReactNode;
   if (!data.list.length) canvas = emptyStage;
   else if (mode === 'quick') canvas = quickStage;
+  else if (show === 'sql')
+    canvas = (
+      <SqlView
+        data={data}
+        result={sqlResult}
+        setResult={setSqlResult}
+        onOpen={(r) => {
+          queryCount.current += 1;
+          data.add([{ file: new Blob([r.bytes as BlobPart]), name: `query-${queryCount.current}.arrows` }]);
+          setShow('table');
+        }}
+      />
+    );
   else if (!ds) canvas = emptyStage;
   else if (ds.status === 'error' && !ds.source) canvas = <ErrorBox ds={ds} onRemove={() => data.remove(ds.key)} />;
   else if (!ready)
@@ -555,6 +602,12 @@ export default function DataConverter() {
       </div>
     );
   else if (show === 'output') canvas = outputStage;
+  else if (show === 'profile')
+    canvas = (
+      <div className="absolute inset-0 overflow-auto">
+        <ProfileView ds={ds} onRow={showRow} />
+      </div>
+    );
   else if (ds.result!.shown === 0)
     canvas = (
       <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-gray-500">
@@ -574,7 +627,7 @@ export default function DataConverter() {
       />
     );
 
-  const studioToolbar = ready && (
+  const studioToolbar = (ready || (show === 'sql' && data.list.length > 0)) && (
     <>
       <ToolbarSegment
         label="View"
@@ -586,10 +639,12 @@ export default function DataConverter() {
         options={[
           { value: 'table', label: 'Table' },
           { value: 'tree', label: 'Tree', title: 'A row with its nested values' },
+          { value: 'profile', label: 'Profile', title: 'Counts and checks for every column' },
+          { value: 'sql', label: 'SQL', title: 'Query all open files with SQL' },
           { value: 'output', label: 'Output', title: 'The converted file' },
         ]}
       />
-      {show === 'table' && (
+      {show === 'table' && ready && (
         <>
           <label className="relative">
             <span className="sr-only">Search rows</span>
@@ -627,7 +682,7 @@ export default function DataConverter() {
               ? `${readyCount} of ${data.list.length} files ready · converted on your device, never uploaded`
               : 'Converted on your device. Your files are never uploaded.'
             : ready
-              ? `${ds!.result!.shown !== ds!.result!.rows ? `${ds!.result!.shown.toLocaleString()} of ` : ''}${ds!.result!.rows.toLocaleString()} rows · ${ds!.result!.columns.length} columns${ds!.result!.edits ? ` · ${ds!.result!.edits} edited` : ''}`
+              ? `${ds!.result!.shown !== ds!.result!.rows ? `${ds!.result!.shown.toLocaleString()} of ` : ''}${ds!.result!.rows.toLocaleString()} rows · ${ds!.result!.columns.length} columns${ds!.result!.edits ? ` · ${ds!.result!.edits} edited` : ''}${ds!.stopAt ? ` · after step ${ds!.ops.findIndex((o) => o.id === ds!.stopAt) + 1}` : ds!.ops.some((o) => !o.off) ? ` · ${ds!.ops.filter((o) => !o.off).length} steps` : ''}`
               : 'Converted on your device. Your files are never uploaded.')}
       </span>
       <span className="flex items-center gap-2">

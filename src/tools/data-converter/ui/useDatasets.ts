@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { defaultRead, type ReadOptions } from '@/lib/data/options';
 import { defaultSteps, type Steps, type View } from '@/lib/data/transform';
+import type { Op } from '@/lib/data/ops';
 import { Cancelled, WorkError, cancelAll, request, workerGeneration } from '../worker/client';
 import type { ResultInfo, SourceInfo } from '../worker/protocol';
 
@@ -15,6 +16,10 @@ export interface Ds {
   file: Blob;
   options: ReadOptions;
   steps: Steps;
+  /** The step list (Steps tab). */
+  ops: Op[];
+  /** Show the data as it is after this step. */
+  stopAt?: string;
   view: View;
   status: 'loading' | 'ready' | 'error';
   error?: string;
@@ -62,13 +67,14 @@ export const useDatasets = () => {
   );
 
   const open = useCallback(
-    async (d: Pick<Ds, 'key' | 'file' | 'name' | 'options' | 'steps' | 'view'>) => {
+    async (d: Pick<Ds, 'key' | 'file' | 'name' | 'options' | 'steps' | 'view' | 'ops' | 'stopAt'>) => {
       patch(d.key, { status: 'loading', error: undefined, limit: false });
       try {
         const r = await track(request<'opened'>({ type: 'open', key: d.key, file: d.file, name: d.name, options: d.options }));
         let result = r.result;
         // steps and view are applied again (a reopened file starts from the defaults)
         result = (await request<'result'>({ type: 'steps', key: d.key, steps: d.steps })).result;
+        if (d.ops.length) result = (await request<'result'>({ type: 'ops', key: d.key, ops: d.ops, stopAt: d.stopAt })).result;
         if (d.view.filters.length || d.view.search || d.view.sort) result = (await request<'result'>({ type: 'view', key: d.key, view: d.view })).result;
         patch(d.key, (x) => ({ status: 'ready', source: r.source, result, version: x.version + 1, options: r.source.sheets && !x.options.sheet ? { ...x.options, sheet: r.source.sheets[0] } : x.options }));
       } catch (err) {
@@ -80,7 +86,7 @@ export const useDatasets = () => {
 
   const add = useCallback(
     (files: { file: Blob; name: string }[]) => {
-      const items: Ds[] = files.map(({ file, name }) => ({ key: newKey(), name, size: file.size, file, options: defaultRead(), steps: defaultSteps(), view: { filters: [], search: '' }, status: 'loading', version: 0 }));
+      const items: Ds[] = files.map(({ file, name }) => ({ key: newKey(), name, size: file.size, file, options: defaultRead(), steps: defaultSteps(), ops: [], view: { filters: [], search: '' }, status: 'loading', version: 0 }));
       if (!items.length) return;
       setList((l) => [...l, ...items]);
       setActive(items[0].key);
@@ -136,6 +142,14 @@ export const useDatasets = () => {
     [patch, run],
   );
 
+  const setOps = useCallback(
+    (key: string, ops: Op[], stopAt?: string) => {
+      patch(key, { ops, stopAt });
+      return run(key, () => request<'result'>({ type: 'ops', key, ops, stopAt }));
+    },
+    [patch, run],
+  );
+
   const setView = useCallback(
     (key: string, view: View) => {
       patch(key, { view });
@@ -172,7 +186,7 @@ export const useDatasets = () => {
     }
   }, [open, patch]);
 
-  return { list, active: list.find((d) => d.key === active) ?? null, setActive, busy: busy > 0, add, remove, clear, setOptions, setSteps, setView, edit, undoEdits, stop, track };
+  return { list, active: list.find((d) => d.key === active) ?? null, setActive, busy: busy > 0, add, remove, clear, setOptions, setSteps, setOps, setView, edit, undoEdits, stop, track };
 };
 
 export type Datasets = ReturnType<typeof useDatasets>;

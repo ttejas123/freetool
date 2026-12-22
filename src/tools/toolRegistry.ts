@@ -715,7 +715,7 @@ export const toolRegistry: RegistryTool[] = [
     description: 'Open CSV, JSON, Excel, XML, YAML, Parquet or Arrow files, look through them in a fast table, clean and edit them, and save as any of 17 formats.',
     path: 'data-converter',
     category: 'Data',
-    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'arrow', 'feather', 'xml', 'yaml', 'convert', 'csv to json', 'json to csv', 'parquet viewer', 'csv viewer', 'sql', 'markdown table'],
+    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'arrow', 'feather', 'xml', 'yaml', 'convert', 'csv to json', 'json to csv', 'parquet viewer', 'csv viewer', 'sql', 'markdown table', 'duckdb', 'data profiling', 'join csv', 'pivot'],
     inputType: ['parquet', 'csv', 'json', 'text'],
     outputType: ['csv', 'json', 'text'],
     icon: FileCode,
@@ -727,6 +727,8 @@ export const toolRegistry: RegistryTool[] = [
       { question: "Are big numbers, decimals and dates kept exactly?", answer: "Yes, wherever the target format can hold them. Integers beyond 2^53, long decimals, nanosecond timestamps and time zones are kept in JSON, YAML, Parquet and Arrow. When a format cannot hold something, such as a time zone in Excel, the Export panel lists exactly what changes before you download." },
       { question: "How large a file can it open?", answer: "It depends on your device's memory. Files are read in a background worker and the table only draws the rows on screen, so files with millions of rows work on most computers. Very large files are refused with a message instead of freezing the tab. For Parquet you can read only some columns or rows." },
       { question: "Can I convert many files at once?", answer: "Yes. Switch to Quick, add your files, pick the format and press Convert. Several files download as one ZIP." },
+      { question: "Can I filter, join or summarise data?", answer: "Yes. Under Steps you can keep rows that match a formula, add formula columns, join or append other open files, group and summarise, pivot and unpivot, fix types and more. Each step shows how many rows it changed, and you can look at the data after any step." },
+      { question: "Can I use SQL?", answer: "Yes. The SQL view runs DuckDB in your browser with every open file as a table. Queries cannot reach the internet or your other files. You can open a result as a new file and download it in any format." },
       { question: "Is it safe to open CSV files in Excel afterwards?", answer: "Text that starts with = + - or @ gets a ' in front by default, so spreadsheets do not run it as a formula. You can turn this off under Export." },
       { question: "Are my files uploaded?", answer: "No. Everything is read and converted in your browser, so private data stays on your device." }
     ]

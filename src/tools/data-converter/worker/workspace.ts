@@ -10,6 +10,12 @@ import type { ReadOptions } from '@/lib/data/options';
 import { applySteps, defaultSteps, viewRows, type Edits, type Result, type Steps, type View } from '@/lib/data/transform';
 import { isNested, isNumeric, parseForType, typeLabel, typeWord } from '@/lib/data/types';
 import { Decimal, LocalDate, TimeOfDay, Timestamp, entries, isStruct, show, type Value } from '@/lib/data/value';
+import { limits as deviceLimits } from '@/lib/data/limits';
+import { applyOps, type Op, type OpReport } from '@/lib/data/ops';
+import { profile } from '@/lib/data/profile';
+import { SqlEngine, type SqlBindings } from '@/lib/data/sql';
+import { writeArrow } from '@/lib/data/writers/arrow';
+import { defaultWrite } from '@/lib/data/options';
 import type { ColumnInfo, Reply, Request, ResultInfo, SourceInfo, TreeNode } from './protocol';
 
 interface Entry {
@@ -17,10 +23,20 @@ interface Entry {
   info: SourceInfo;
   steps: Steps;
   edits: Edits;
+  /** After reading and the basic clean-up. */
   result: Result;
+  ops: Op[];
+  stopAt?: string;
+  /** After the steps: what the table shows and exports. */
+  final: Dataset;
+  /** Final row → source row, or null when steps made new rows. */
+  finalIds: Int32Array | null;
+  reports: OpReport[];
   view: View;
   /** Output rows in table order. */
   order: Int32Array;
+  /** Bumped on every change (for SQL tables). */
+  version: number;
 }
 
 const CELL_CHARS = 300;
@@ -57,8 +73,20 @@ const node = (key: string, v: Value, depth: number): TreeNode => {
   };
 };
 
+const SQL_PREVIEW = 200;
+
+/** Steps that make or rename a column: such a column cannot be edited cell by cell. */
+const madeBy = (ops: Op[], name: string) =>
+  ops.some((o) => !o.off && ((o.op === 'calc' && o.name === name) || (o.op === 'rename' && o.to === name) || (o.op === 'merge' && o.name === name) || (o.op === 'split' && name.startsWith(o.column)) || o.op === 'map'));
+
 export class Workspace {
   private entries = new Map<string, Entry>();
+  private sql: SqlEngine | null;
+  private limits = deviceLimits();
+
+  constructor(openSql?: () => Promise<SqlBindings>) {
+    this.sql = openSql ? new SqlEngine(openSql) : null;
+  }
 
   private get(key: string): Entry {
     const e = this.entries.get(key);
@@ -70,26 +98,59 @@ export class Workspace {
     let edits = 0;
     for (const m of e.edits.values()) edits += m.size;
     return {
-      rows: e.result.dataset.rows,
-      columns: columnsOf(e.result.dataset),
+      rows: e.final.rows,
+      columns: columnsOf(e.final),
       removed: e.result.removed,
       available: e.result.available.map((a) => ({ name: a.name, type: typeLabel(a.type) })),
       shown: e.order.length,
       edits,
+      baseColumns: e.result.dataset.columns.map((c) => c.name),
+      reports: e.reports,
+      editable: e.finalIds !== null,
+      stopAt: e.stopAt,
     };
   }
 
-  private recompute(e: Entry) {
+  private runOps(e: Entry) {
+    let ops = e.ops;
+    if (e.stopAt) {
+      const k = ops.findIndex((o) => o.id === e.stopAt);
+      if (k >= 0) ops = ops.slice(0, k + 1);
+    }
+    const r = applyOps(e.result.dataset, e.result.ids, ops, { get: (key) => (key === this.keyOf(e) ? undefined : this.entries.get(key)?.final), limits: this.limits });
+    e.final = r.dataset;
+    e.finalIds = r.ids;
+    e.reports = r.reports;
+    e.version++;
+  }
+
+  private keyOf(e: Entry) {
+    for (const [k, v] of this.entries) if (v === e) return k;
+    return '';
+  }
+
+  private recompute(e: Entry, deps = true) {
     e.result = applySteps(e.source, e.steps, e.edits);
+    this.runOps(e);
     this.reorder(e);
+    if (!deps) return;
+    // files that join or append this one follow its changes (one level, so loops cannot form)
+    const key = this.keyOf(e);
+    for (const other of this.entries.values()) {
+      if (other === e) continue;
+      if (other.ops.some((o) => !o.off && ((o.op === 'join' && o.with === key) || (o.op === 'union' && o.with.includes(key))))) {
+        this.runOps(other);
+        this.reorder(other);
+      }
+    }
   }
 
   private reorder(e: Entry) {
     // sorting and filters refer to columns by name; drop those that are gone
-    const names = new Set(e.result.dataset.columns.map((c) => c.name));
+    const names = new Set(e.final.columns.map((c) => c.name));
     const view: View = { search: e.view.search, filters: e.view.filters.filter((f) => names.has(f.column)), sort: e.view.sort && names.has(e.view.sort.column) ? e.view.sort : undefined };
     e.view = view;
-    e.order = viewRows(e.result.dataset, view);
+    e.order = viewRows(e.final, view);
   }
 
   async handle(r: Request): Promise<Reply> {
@@ -110,7 +171,7 @@ export class Workspace {
           schema: ds.meta.schema,
         };
         const old = this.entries.get(r.key);
-        const e: Entry = { source: ds, info, steps: old?.steps ?? defaultSteps(), edits: new Map(), result: null as unknown as Result, view: old?.view ?? { filters: [], search: '' }, order: new Int32Array() };
+        const e: Entry = { source: ds, info, steps: old?.steps ?? defaultSteps(), edits: new Map(), result: null as unknown as Result, ops: old?.ops ?? [], stopAt: old?.stopAt, final: ds, finalIds: null, reports: [], view: old?.view ?? { filters: [], search: '' }, order: new Int32Array(), version: (old?.version ?? 0) + 1 };
         this.entries.set(r.key, e);
         this.recompute(e);
         return { type: 'opened', source: info, result: this.resultInfo(e) };
@@ -121,6 +182,35 @@ export class Workspace {
         this.recompute(e);
         return { type: 'result', result: this.resultInfo(e) };
       }
+      case 'ops': {
+        const e = this.get(r.key);
+        e.ops = r.ops;
+        e.stopAt = r.stopAt;
+        this.recompute(e);
+        return { type: 'result', result: this.resultInfo(e) };
+      }
+      case 'profile': {
+        const e = this.get(r.key);
+        return { type: 'profile', profile: profile(e.final) };
+      }
+      case 'sql': {
+        if (!this.sql) throw new DataError('SQL is not available in this browser.');
+        await this.sql.sync(
+          r.tables
+            .filter((t) => this.entries.has(t.key))
+            .map((t) => {
+              const e = this.entries.get(t.key)!;
+              return { name: t.name, version: `${t.key}:${e.version}`, dataset: () => e.final };
+            }),
+        );
+        const t0 = performance.now();
+        const ds = await this.sql.run(r.sql, this.limits);
+        const ms = Math.round(performance.now() - t0);
+        const w = writeArrow(ds, defaultWrite(), 'stream');
+        const cells: (string | null)[][] = [];
+        for (let i = 0; i < Math.min(ds.rows, SQL_PREVIEW); i++) cells.push(ds.columns.map((c) => cellText(c.values[i] ?? null)));
+        return { type: 'sqlResult', bytes: w.bytes, rows: ds.rows, columns: columnsOf(ds), cells, ms };
+      }
       case 'view': {
         const e = this.get(r.key);
         e.view = r.view;
@@ -129,7 +219,7 @@ export class Workspace {
       }
       case 'rows': {
         const e = this.get(r.key);
-        const ds = e.result.dataset;
+        const ds = e.final;
         const start = Math.max(0, r.start);
         const end = Math.min(e.order.length, r.end);
         const cells: (string | null)[][] = [];
@@ -146,7 +236,7 @@ export class Workspace {
       }
       case 'cell': {
         const e = this.get(r.key);
-        const c = e.result.dataset.columns.find((x) => x.name === r.column);
+        const c = e.final.columns.find((x) => x.name === r.column);
         if (!c) throw new DataError('That column is gone.');
         const v = c.values[r.row] ?? null;
         const editable = !isNested(c.type) && c.type.t !== 'binary' && this.sourceColumn(e, r.column) !== null;
@@ -155,11 +245,13 @@ export class Workspace {
       case 'edit': {
         const e = this.get(r.key);
         const col = this.sourceColumn(e, r.column);
+        // the edit is stored before the steps, so it is read with the column's type there
         const out = e.result.dataset.columns.find((x) => x.name === r.column);
-        if (col === null || !out) return { type: 'edited', result: this.resultInfo(e), error: 'This column cannot be edited.' };
+        if (col === null || !out || !e.finalIds) return { type: 'edited', result: this.resultInfo(e), error: 'This column cannot be edited.' };
         const v = parseForType(r.text, out.type);
         if (v === undefined) return { type: 'edited', result: this.resultInfo(e), error: `“${r.text.slice(0, 40)}” is not a ${typeWord(out.type)}. Leave it empty for no value.` };
-        const src = e.result.ids[r.row];
+        // edits are kept by source row; finalIds hold positions in the cleaned table
+        const src = e.finalIds[r.row];
         let m = e.edits.get(src);
         if (!m) e.edits.set(src, (m = new Map()));
         m.set(col, v);
@@ -174,7 +266,7 @@ export class Workspace {
       }
       case 'tree': {
         const e = this.get(r.key);
-        const ds = e.result.dataset;
+        const ds = e.final;
         const fields: [string, Value][] = ds.columns.map((c) => [c.name, c.values[r.row] ?? null]);
         const n: TreeNode = { key: `Row ${r.row + 1}`, text: `${fields.length} fields`, kind: 'struct', size: fields.length, children: fields.map(([k, v]) => node(k, v, 1)) };
         return { type: 'tree', node: n };
@@ -182,7 +274,7 @@ export class Workspace {
       case 'export': {
         const e = this.get(r.key);
         // the table's filters and sort apply only when asked
-        const ds = r.all ? e.result.dataset : { ...e.result.dataset, rows: e.order.length, columns: e.result.dataset.columns.map((c) => ({ ...c, values: Array.from(e.order, (i) => c.values[i]) })) };
+        const ds = r.all ? e.final : { ...e.final, rows: e.order.length, columns: e.final.columns.map((c) => ({ ...c, values: Array.from(e.order, (i) => c.values[i]) })) };
         const w = await writeData(ds, r.format, r.options);
         let preview: string | undefined;
         let previewCut = false;
@@ -202,6 +294,7 @@ export class Workspace {
 
   /** Column name before renaming (edits are kept by source name), or null for a column made by flattening that no longer exists. */
   private sourceColumn(e: Entry, output: string): string | null {
+    if (!e.finalIds || madeBy(e.ops, output)) return null;
     const choice = e.steps.columns.find((c) => c.keep && c.label === output);
     const name = choice ? choice.name : output;
     return e.result.available.some((a) => a.name === name) ? name : null;

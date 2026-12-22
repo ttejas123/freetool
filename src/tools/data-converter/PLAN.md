@@ -157,7 +157,7 @@ Legend: R = read, W = write. "—" = not offered.
 
 ## 7. Studio features by phase
 
-**Phase 1: core**
+**Phase 1: core** (done)
 - Format registry, typed dataset, Phase-1 readers and writers, loss warnings, compatibility matrix.
 - Import: drag-drop, many files, paste, clipboard button, URL (fetch with CORS; failures explained), detection by signature with a manual override, parse options, errors with row and line.
 - Viewer: virtual grid (sort, filter, search, resize, pin, select, edit), JSON/XML tree, schema panel, file metadata, Parquet row groups and column selection.
@@ -165,7 +165,7 @@ Legend: R = read, W = write. "—" = not offered.
 - Export options: delimiter, encoding, line endings, quoting, date and decimal format, field selection, nested handling, compression where applicable.
 - Fix the four dependency advisories.
 
-**Phase 2: clean, profile, map, SQL, relational**
+**Phase 2: clean, profile, map, SQL, relational** (done: Steps panel, Profile view, schema mapping step, SQL view. Regex safety is a pattern check before running rather than a time limit, because a running regex cannot be interrupted in JavaScript.)
 - Cleaning steps (non-destructive, each a step in the pipeline panel): nulls, trim, dedupe (exact or by key, case options), find/replace (text or safe regex with a time limit), normalise text and dates, split/merge, rename, cast with error report, filter, sort, select, calculated columns.
 - Relational: inner, left, right, full and cross joins (cross capped by output rows with a warning), union/append, group-by, pivot/unpivot, transpose, conditional columns, distinct, sampling (random with seed, first N, stratified).
 - Profiling: exact for in-memory data, marked "sampled (n rows)" otherwise. Nulls, unique, duplicates, histogram, top values, min/max/mean/median/std. Mixed types, invalid dates and malformed values shown with example rows.

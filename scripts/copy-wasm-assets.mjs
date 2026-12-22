@@ -27,6 +27,11 @@ const assetsToCopy = [
   ...['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs'].map((f) => ({
     from: `node_modules/onnxruntime-web/dist/${f}`,
     to: `ort/${f}`
+  })),
+  // DuckDB (Data Converter SQL), loaded only when someone runs a query. Git-ignored.
+  ...['duckdb-mvp.wasm', 'duckdb-eh.wasm'].map((f) => ({
+    from: `node_modules/@duckdb/duckdb-wasm/dist/${f}`,
+    to: `duckdb/${f}`
   }))
 ];
 

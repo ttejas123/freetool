@@ -28,8 +28,19 @@ These are all the packages the Data Converter ships to the browser, with exact v
 | fflate | 0.8.2 | MIT | Listing ZIP entries to detect formats; ZIP output in Quick mode |
 | @tanstack/react-virtual | 3.15.4 | MIT | Virtual table |
 | ↳ @tanstack/virtual-core | 3.22.2 | MIT | dependency |
+| @duckdb/duckdb-wasm | 1.32.0 | MIT | SQL view. Loaded only when someone runs a query |
+| ↳ duckdb-mvp.wasm, duckdb-eh.wasm | from the same package | MIT (DuckDB) | The DuckDB engine compiled to WebAssembly. Copied to `public/wasm/duckdb/` by `scripts/copy-wasm-assets.mjs` and served from this site |
+| ↳ apache-arrow (nested copy) | 17.0.0 | Apache-2.0 | dependency of DuckDB-WASM |
+| ↳ flatbuffers (nested copy) | 24.12.23 | Apache-2.0 | dependency |
+| ↳ tslib | 2.8.1 | 0BSD | dependency |
+| ↳ @swc/helpers, json-bignum, command-line-args, command-line-usage | 0.5.15, 0.0.3, 5.2.1, 7.0.4 | Apache-2.0, MIT, MIT, MIT | Listed by apache-arrow 17; only its command-line tools use the last three, which are not bundled |
+| @monaco-editor/react | 4.7.0 | MIT | SQL editor (already used by SQL Playground) |
+| ↳ @monaco-editor/loader | 1.7.0 | MIT | Loads monaco-editor 0.55.1 (MIT) from cdn.jsdelivr.net, as the site's other code editors do. Only the editor code is fetched; no data is sent |
+| ↳ state-local | 1.0.7 | MIT | dependency |
 | lucide-react | as in package.json | ISC | Icons (shared across the site) |
 
 The LZ4 frame decoder for Arrow (`src/lib/data/readers/arrowCodecs.ts`) is our own code, written from the public LZ4 frame specification.
 
-No fonts, images or WebAssembly modules beyond those listed are added by this tool. DuckDB-WASM (MIT) is planned for Phase 2 and will be listed here when it is added.
+The formula language (`src/lib/data/expr.ts`), steps (`ops.ts`), profiling (`profile.ts`) and schema mapping (`mapping.ts`) are our own code.
+
+No fonts, images or WebAssembly modules beyond those listed are added by this tool. DuckDB's extensions are never downloaded: autoloading and installing are switched off before the first query.

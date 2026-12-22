@@ -4,6 +4,8 @@ import type { FormatId } from '@/lib/data/formats';
 import type { Loss, ReadOptions, WriteOptions } from '@/lib/data/options';
 import type { ParquetInfo } from '@/lib/data/readers/parquet';
 import type { Steps, View } from '@/lib/data/transform';
+import type { Op, OpReport } from '@/lib/data/ops';
+import type { Profile } from '@/lib/data/profile';
 
 export interface ColumnInfo {
   name: string;
@@ -40,6 +42,14 @@ export interface ResultInfo {
   /** Rows after the table's search and filters. */
   shown: number;
   edits: number;
+  /** Columns before the steps (after reading and the basic clean-up). */
+  baseColumns: string[];
+  /** What each step did (in order; switched-off steps are left out). */
+  reports: OpReport[];
+  /** Cells can be edited (no step made new rows). */
+  editable: boolean;
+  /** The table shows the data as it is after this step. */
+  stopAt?: string;
 }
 
 export interface RowWindow {
@@ -79,6 +89,9 @@ export type Request =
   | { type: 'undoEdits'; key: string }
   | { type: 'tree'; key: string; row: number }
   | { type: 'export'; key: string; format: FormatId; options: WriteOptions; preview: number; all: boolean }
+  | { type: 'ops'; key: string; ops: Op[]; stopAt?: string }
+  | { type: 'profile'; key: string }
+  | { type: 'sql'; sql: string; tables: { key: string; name: string }[] }
   | { type: 'close'; key: string };
 
 export type Reply =
@@ -89,6 +102,8 @@ export type Reply =
   | { type: 'edited'; result: ResultInfo; error?: string }
   | { type: 'tree'; node: TreeNode }
   | { type: 'exported'; out: Exported }
+  | { type: 'profile'; profile: Profile }
+  | { type: 'sqlResult'; bytes: Uint8Array; rows: number; columns: ColumnInfo[]; cells: (string | null)[][]; ms: number }
   | { type: 'closed' };
 
 export type ToWorker = Request & { id: number };
