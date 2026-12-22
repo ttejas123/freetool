@@ -134,6 +134,12 @@ export interface BuildJob {
   /** A TrueType or OpenType font for text the built-in fonts cannot draw. */
   font?: Uint8Array | null;
   options: BuildOptions;
+  /**
+   * Live preview: only the final pages from..to-1 are built and kept (pages outside it are blank
+   * stand-ins, so numbers, contents and sections stay right). No bookmarks, metadata, compression
+   * or password. Missing pages of encrypted files are reported instead of failing.
+   */
+  preview?: { from: number; to: number } | { content: number };
 }
 
 export interface BuildStats {
@@ -147,6 +153,12 @@ export interface BuildStats {
   images: { checked: number; recompressed: number; saved: number };
   encrypted: boolean;
   ms: number;
+  /** Where the content pages ended up: front pages (cover + contents) and each page's final index. */
+  layout?: { front: number; finalOf: number[] };
+  /** Preview only: pages of encrypted files that still need rasterising. */
+  missing?: { src: string; index: number }[];
+  /** Preview only: the final pages that were kept. */
+  window?: { from: number; to: number };
 }
 
 export type Progress = (stage: string, done: number, total: number) => void;

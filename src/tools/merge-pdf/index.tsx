@@ -14,20 +14,24 @@ import { ArrowLeft, Copy, Download, FilePlus2, Files, FileStack, Layers3, ListTr
 import { useFilePaste } from '@/hooks/useFilePaste';
 import { useToastStore } from '../../store/toastStore';
 import { SEOHelmet } from '@/components/SEOHelmet';
-import { Editor, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { Editor, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
 import { Note } from '@/components/tools/PanelControls';
 import { cn } from '@/lib/utils';
 import { DEFAULT_OPTIONS } from './engine/defaults';
 import { naturalCompare, parseRange, planPages, rotationMap, sectionStarts, uid, type Mode, type SourcePlan } from './engine/order';
 import { A4, LETTER, type BuildOptions, type BuildSource, type BuildStats, type PageItem, type Section } from './engine/types';
-import { Cancelled, runBuild } from './worker/client';
+import { Cancelled, previewHas, runBuild, runPreview, stopPreview } from './worker/client';
 import { NeedPassword, forgetThumbs, looksEncrypted, openPdf, pageSize, rasterise } from './ui/pdf';
 import { PageGrid, type SourceView } from './ui/PageGrid';
 import { Preview } from './ui/Preview';
+import { LivePreview, type LiveShot } from './ui/LivePreview';
 import { ContentsPanel, FilesPanel, OutputPanel, PagesPanel, StampPanel, WatermarkPanel, bytes, type Src } from './ui/panels';
 
 type Snapshot = { srcs: Src[]; pages: PageItem[]; sections: Section[]; options: BuildOptions; mode: Mode };
 type Asset = { name: string; url: string; mime: string; width: number; height: number };
+type Raster = NonNullable<BuildSource['raster']>[number];
+/** Tabs whose changes show on the pages: they open the live preview. */
+const PREVIEW_TABS = ['stamps', 'watermark', 'contents', 'output'];
 interface Result {
   bytes: Uint8Array;
   stats: BuildStats;
@@ -125,6 +129,11 @@ export default function MergePdf() {
   const [future, setFuture] = useState<Snapshot[]>([]);
   const [canCompress, setCanCompress] = useState(true);
   const [over, setOver] = useState(false);
+  const [view, setView] = useState<'pages' | 'preview'>('pages');
+  const [liveAt, setLiveAt] = useState<{ content: number } | { final: number }>({ content: 0 });
+  const [shot, setShot] = useState<LiveShot | null>(null);
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
 
   const files = useRef(new Map<string, File>());
   const imageBytes = useRef(new Map<string, Uint8Array>());
@@ -135,6 +144,9 @@ export default function MergePdf() {
   const inputRef = useRef<HTMLInputElement>(null);
   const committed = useRef<Snapshot | null>(null);
   const skipCommit = useRef(false);
+  /** Pages of encrypted files drawn as JPEG, by `${source}:${page}`: shared by preview and build. */
+  const rasters = useRef(new Map<string, Raster>());
+  const liveSeq = useRef(0);
 
   useEffect(() => {
     const t = setTimeout(() => setCanCompress(typeof OffscreenCanvas !== 'undefined' && 'convertToBlob' in OffscreenCanvas.prototype), 0);
@@ -482,6 +494,47 @@ export default function MergePdf() {
 
   /* ---------- build ---------- */
 
+  /** The files a build needs. Final builds draw any missing pages of encrypted files; previews only use those already drawn. */
+  const gather = async (final: boolean, signal?: AbortSignal) => {
+    const used = new Set<string>();
+    for (const p of pages) if (p.kind !== 'blank') used.add(p.src);
+    if (options.watermark.kind === 'image' && options.watermark.image) used.add(options.watermark.image);
+    if (options.contents.cover.on && options.contents.cover.image) used.add(options.contents.cover.image);
+    const sources: BuildSource[] = [];
+    for (const id of used) {
+      const s = srcs.find((x) => x.id === id);
+      const asset = assets[id];
+      const reuse = !final && previewHas(id);
+      if (asset) {
+        sources.push({ id, name: asset.name, kind: 'image', bytes: reuse ? new Uint8Array(0) : imageBytes.current.get(id)!.slice(), mime: asset.mime, width: asset.width, height: asset.height });
+        continue;
+      }
+      if (!s) throw new Error('A file is missing. Add it again.');
+      if (s.kind === 'image') {
+        sources.push({ id, name: s.name, kind: 'image', bytes: reuse ? new Uint8Array(0) : imageBytes.current.get(id)!.slice(), mime: s.mime, width: s.width, height: s.height });
+        continue;
+      }
+      if (s.locked) {
+        const doc = docs.get(id);
+        if (!doc) throw new Error(`Open “${s.name}” with its password first.`);
+        const idx = [...new Set(pages.filter((p): p is Extract<PageItem, { kind: 'page' }> => p.kind === 'page' && p.src === id).map((p) => p.index))];
+        if (final) {
+          const todo = idx.filter((i) => !rasters.current.has(`${id}:${i}`));
+          const made = await rasterise(doc, todo, RASTER_DPI, (n) => {
+            if (signal?.aborted) throw new Cancelled();
+            setBusy({ stage: `Preparing “${s.name}” (encrypted)`, done: n, total: todo.length });
+          });
+          for (const r of made) rasters.current.set(`${id}:${r.index}`, r);
+        }
+        const raster = idx.flatMap((i) => rasters.current.get(`${id}:${i}`) ?? []);
+        sources.push({ id, name: s.name, kind: 'pdf', bytes: new Uint8Array(0), raster });
+        continue;
+      }
+      sources.push({ id, name: s.name, kind: 'pdf', bytes: reuse ? new Uint8Array(0) : new Uint8Array(await files.current.get(id)!.arrayBuffer()) });
+    }
+    return sources;
+  };
+
   const create = async () => {
     if (!pages.length || busy) return;
     setError(null);
@@ -490,39 +543,9 @@ export default function MergePdf() {
     const t0 = performance.now();
     setBusy({ stage: 'Getting files ready', done: 0, total: 1 });
     try {
-      const used = new Set<string>();
-      for (const p of pages) if (p.kind !== 'blank') used.add(p.src);
-      if (options.watermark.kind === 'image' && options.watermark.image) used.add(options.watermark.image);
-      if (options.contents.cover.on && options.contents.cover.image) used.add(options.contents.cover.image);
       if (options.watermark.kind === 'image' && !options.watermark.image) throw new Error('Choose a watermark image, or set Watermark to None.');
       if ((options.stamps.typo.font === 'custom' || (options.watermark.kind === 'text' && options.watermark.typo.font === 'custom')) && !fontBytes.current) throw new Error('Choose a font file for “Your font”.');
-      const sources: BuildSource[] = [];
-      for (const id of used) {
-        const s = srcs.find((x) => x.id === id);
-        const asset = assets[id];
-        if (asset) {
-          sources.push({ id, name: asset.name, kind: 'image', bytes: imageBytes.current.get(id)!.slice(), mime: asset.mime, width: asset.width, height: asset.height });
-          continue;
-        }
-        if (!s) throw new Error('A file is missing. Add it again.');
-        if (s.kind === 'image') {
-          sources.push({ id, name: s.name, kind: 'image', bytes: imageBytes.current.get(id)!.slice(), mime: s.mime, width: s.width, height: s.height });
-          continue;
-        }
-        if (s.locked) {
-          const doc = docs.get(id);
-          if (!doc) throw new Error(`Open “${s.name}” with its password first.`);
-          const idx = [...new Set(pages.filter((p): p is Extract<PageItem, { kind: 'page' }> => p.kind === 'page' && p.src === id).map((p) => p.index))];
-          const raster = await rasterise(doc, idx, RASTER_DPI, (n) => {
-            if (ctrl.signal.aborted) throw new Cancelled();
-            setBusy({ stage: `Preparing “${s.name}” (encrypted)`, done: n, total: idx.length });
-          });
-          sources.push({ id, name: s.name, kind: 'pdf', bytes: new Uint8Array(0), raster });
-          continue;
-        }
-        const f = files.current.get(id)!;
-        sources.push({ id, name: s.name, kind: 'pdf', bytes: new Uint8Array(await f.arrayBuffer()) });
-      }
+      const sources = await gather(true, ctrl.signal);
       const job = { pages, sections, sources, font: fontBytes.current?.slice() ?? null, options };
       const built = await runBuild(job, (stage, done, total) => setBusy({ stage, done, total }), ctrl.signal);
       const pw = options.output.password;
@@ -537,6 +560,78 @@ export default function MergePdf() {
       abort.current = null;
     }
   };
+
+  /* ---------- live preview ---------- */
+
+  /** What a final page is, in words. */
+  const describe = (final: number, layout: { front: number; finalOf: number[] }) => {
+    if (final < layout.front) return options.contents.cover.on && final === 0 ? 'Cover' : 'Contents';
+    const i = layout.finalOf.indexOf(final);
+    if (i < 0) return 'Section title page';
+    const p = pages[i];
+    if (p.kind === 'blank') return 'Blank page';
+    const name = srcs.find((x) => x.id === p.src)?.name ?? '';
+    return p.kind === 'page' ? `${name} · p${p.index + 1}` : name;
+  };
+
+  useEffect(() => {
+    if (view !== 'preview' || result || !pages.length) return;
+    const seq = ++liveSeq.current;
+    const t = setTimeout(() => {
+      setLiveBusy(true);
+      void (async () => {
+        const job = async () => ({ pages, sections, sources: await gather(false), font: fontBytes.current, options, preview: 'final' in liveAt ? { from: liveAt.final, to: liveAt.final + 1 } : liveAt });
+        let built = await runPreview(await job());
+        // pages of encrypted files are drawn the first time they are shown, then kept
+        const missing = built.stats.missing ?? [];
+        if (missing.length) {
+          for (const id of new Set(missing.map((m) => m.src))) {
+            const doc = docs.get(id);
+            if (!doc) continue;
+            const made = await rasterise(doc, missing.filter((m) => m.src === id).map((m) => m.index), RASTER_DPI);
+            for (const r of made) rasters.current.set(`${id}:${r.index}`, r);
+          }
+          if (seq !== liveSeq.current) return;
+          built = await runPreview(await job());
+        }
+        if (seq !== liveSeq.current) return;
+        const { window, layout } = built.stats;
+        setShot({ bytes: built.bytes, page: window!.from, count: built.stats.pages, what: describe(window!.from, layout!) });
+        setLiveError(null);
+      })()
+        .catch((e) => seq === liveSeq.current && setLiveError((e as Error).message || 'The preview could not be made.'))
+        .finally(() => seq === liveSeq.current && setLiveBusy(false));
+    }, 220);
+    return () => clearTimeout(t);
+    // gather and describe read the same state listed here
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, result, pages, sections, options, srcs, assets, font, liveAt, docs]);
+  useEffect(() => () => stopPreview(), []);
+
+  /** Opens the live preview, on the first selected page when there is one. */
+  const showPreview = (at?: { content: number } | { final: number }) => {
+    const first = pages.findIndex((p) => selected.has(p.uid));
+    const to = at ?? (first >= 0 ? { content: first } : null);
+    if (to) {
+      setLiveAt(to);
+      setShot(null); // do not flash the page shown last time
+    }
+    setView('preview');
+  };
+  /** Previous / next page: counts from the page last asked for, so quick clicks all count. */
+  const step = (by: -1 | 1) => {
+    if (!shot) return;
+    const from = 'final' in liveAt ? liveAt.final : shot.page;
+    setLiveAt({ final: Math.max(0, Math.min(shot.count - 1, from + by)) });
+  };
+  const onTab = (t: string | null) => {
+    setTab(t);
+    if (!t || !pages.length) return;
+    if (PREVIEW_TABS.includes(t)) {
+      if (view !== 'preview') showPreview(t === 'contents' && (options.contents.cover.on || options.contents.toc.on) ? { final: 0 } : undefined);
+    } else setView('pages');
+  };
+
   const fileName = (options.output.fileName.trim() || 'merged').replace(/[\\/:*?"<>|]+/g, '-').replace(/(\.pdf)?$/i, '.pdf');
   const download = () => {
     if (!result) return;
@@ -548,6 +643,7 @@ export default function MergePdf() {
   const back = () => {
     setResult(null);
     setTab('pages');
+    setView('pages');
   };
   useEffect(() => {
     if (!result) return;
@@ -566,6 +662,7 @@ export default function MergePdf() {
         files.current.delete(id);
         imageBytes.current.delete(id);
         forgetThumbs(`${id}:`);
+        for (const k of rasters.current.keys()) if (k.startsWith(`${id}:`)) rasters.current.delete(k);
         setDocs((d) => {
           const doc = d.get(id);
           if (!doc) return d;
@@ -624,6 +721,8 @@ export default function MergePdf() {
     ) : (
       <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-gray-500">The preview could not be shown, but the file is ready to download.</div>
     )
+  ) : pages.length && view === 'preview' ? (
+    <LivePreview shot={shot} busy={liveBusy} error={liveError} onStep={step} />
   ) : pages.length ? (
     <div
       className="absolute inset-0"
@@ -705,7 +804,7 @@ export default function MergePdf() {
         fill
         aspect={1}
         tab={tab}
-        onTab={setTab}
+        onTab={onTab}
         tabs={[
           {
             id: 'files',
@@ -787,13 +886,24 @@ export default function MergePdf() {
             </button>
           ) : (
             <>
+              {pages.length > 0 && (
+                <ToolbarSegment
+                  label="View"
+                  value={view}
+                  onChange={(v) => (v === 'preview' ? showPreview() : setView('pages'))}
+                  options={[
+                    { value: 'pages', label: 'Pages', title: 'Arrange pages' },
+                    { value: 'preview', label: 'Preview', title: 'See headers, numbers, watermarks and the cover as they will look' },
+                  ]}
+                />
+              )}
               <button type="button" onClick={undo} disabled={!past.length} className={toolbarSecondary} aria-label="Undo" title="Undo (Ctrl+Z)">
                 <Undo2 className="h-4 w-4" />
               </button>
               <button type="button" onClick={redo} disabled={!future.length} className={toolbarSecondary} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
                 <Redo2 className="h-4 w-4" />
               </button>
-              <button type="button" onClick={() => inputRef.current?.click()} className={toolbarSecondary} aria-label="Add files" title="Add PDFs or images">
+              <button type="button" onClick={() => inputRef.current?.click()} className={cn(toolbarSecondary, 'max-sm:hidden')} aria-label="Add files" title="Add PDFs or images">
                 <FilePlus2 className="h-4 w-4" />
               </button>
               {pages.length > 0 && (

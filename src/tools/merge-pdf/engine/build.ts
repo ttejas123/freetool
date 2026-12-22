@@ -118,7 +118,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
       const msg = (e as Error).message ?? '';
       throw new Error(/encrypt/i.test(msg) ? `“${s.name}” is encrypted.` : `“${s.name}” could not be read as a PDF (${msg.slice(0, 120)}).`);
     }
-    if (contents.keepBookmarks) outlines.set(id, readOutline(d));
+    if (contents.keepBookmarks && !job.preview) outlines.set(id, readOutline(d));
     prepareLinks(d);
     docs.set(id, d);
   }
@@ -127,15 +127,21 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
   const font = fontCache(out, job.font);
 
   /* 2. copy pages, once per source file, in order of appearance */
+  // the window of final pages a live preview keeps (resolved once the layout is known)
+  let preview: { from: number; to: number } | null = null;
+  const missing: { src: string; index: number }[] = [];
   const queues = new Map<string, PDFPage[]>();
-  for (const [id, d] of docs) {
-    const idx = job.pages.filter((p): p is Extract<PageItem, { kind: 'page' }> => p.kind === 'page' && p.src === id).map((p) => p.index);
-    const copies = await out.copyPages(d, idx);
-    idx.forEach((index, k) => {
-      const key = `${id}:${index}`;
-      queues.set(key, [...(queues.get(key) ?? []), copies[k]]);
-    });
-  }
+  const copy = async (want: (i: number) => boolean) => {
+    for (const [id, d] of docs) {
+      const idx = job.pages.flatMap((p, i) => (p.kind === 'page' && p.src === id && want(i) ? [p.index] : []));
+      if (!idx.length) continue;
+      const copies = await out.copyPages(d, idx);
+      idx.forEach((index, k) => {
+        const key = `${id}:${index}`;
+        queues.set(key, [...(queues.get(key) ?? []), copies[k]]);
+      });
+    }
+  };
   const images = new Map<string, Promise<PDFImage>>();
   const embed = (s: BuildSource, bytes: Uint8Array, mime: string, key = s.id) => {
     let im = images.get(key);
@@ -146,26 +152,31 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
     return im;
   };
 
-  /** Each content page, ready to add (not yet in the document). */
-  const content: { page: PDFPage; item: PageItem; src?: string; srcIndex?: number }[] = [];
-  for (const [i, item] of job.pages.entries()) {
-    if (i % 25 === 0) progress('Arranging pages', i, job.pages.length);
+  type Content = { page: PDFPage; item: PageItem; src?: string; srcIndex?: number };
+  /** One content page, ready to add (not yet in the document). */
+  const make = async (item: PageItem): Promise<Content> => {
     if (item.kind === 'page') {
       const s = src.get(item.src)!;
       if (s.raster) {
         const r = s.raster.find((x) => x.index === item.index);
-        if (!r) throw new Error(`A page of “${s.name}” could not be prepared.`);
+        if (!r) {
+          if (!preview) throw new Error(`A page of “${s.name}” could not be prepared.`);
+          missing.push({ src: s.id, index: item.index });
+          const page = PDFPage_create(out, A4);
+          page.setRotation(degrees(item.rotate % 360));
+          return { page, item, src: s.id, srcIndex: item.index };
+        }
         const im = await embed(s, r.jpeg, 'image/jpeg', `${s.id}:raster:${item.index}`);
         const page = PDFPage_create(out, [r.width, r.height]);
         page.drawImage(im, { x: 0, y: 0, width: r.width, height: r.height });
         page.setRotation(degrees(item.rotate % 360));
-        content.push({ page, item, src: s.id, srcIndex: item.index });
-        continue;
+        return { page, item, src: s.id, srcIndex: item.index };
       }
       const page = queues.get(`${item.src}:${item.index}`)!.shift()!;
       page.setRotation(degrees((((page.getRotation().angle + item.rotate) % 360) + 360) % 360));
-      content.push({ page, item, src: item.src, srcIndex: item.index });
-    } else if (item.kind === 'image') {
+      return { page, item, src: item.src, srcIndex: item.index };
+    }
+    if (item.kind === 'image') {
       const s = src.get(item.src);
       if (!s) throw new Error('An image is missing. Add it again.');
       const im = await embed(s, s.bytes, s.mime ?? 'image/png');
@@ -183,32 +194,73 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
       const k = Math.min((W - 2 * imagePages.margin) / im.width, (H - 2 * imagePages.margin) / im.height);
       page.drawImage(im, { x: (W - im.width * k) / 2, y: (H - im.height * k) / 2, width: im.width * k, height: im.height * k });
       page.setRotation(degrees(item.rotate % 360));
-      content.push({ page, item, src: s.id, srcIndex: 0 });
+      return { page, item, src: s.id, srcIndex: 0 };
+    }
+    const page = PDFPage_create(out, [item.width, item.height]);
+    page.setRotation(degrees(item.rotate % 360));
+    return { page, item };
+  };
+
+  /* 3. where every page goes: cover, contents pages, separators and content */
+  const tocEntries = contents.toc.on ? sections : [];
+  const coverN = contents.cover.on ? 1 : 0;
+  const sepAt = new Map<number, number>(); // content index → section number, where a separator goes
+  if (contents.separators) sections.forEach((s, k) => sepAt.set(s.start, k));
+  const layout = (FH: number) => {
+    const tocPages = tocPageCount(tocEntries.length, FH);
+    const front = coverN + tocPages;
+    const finalOf: number[] = [];
+    const sepFinal: number[] = [];
+    let cursor = front;
+    for (let i = 0; i < job.pages.length; i++) {
+      if (sepAt.has(i)) sepFinal[sepAt.get(i)!] = cursor++;
+      finalOf.push(cursor++);
+    }
+    return { tocPages, front, finalOf, sepFinal, count: cursor };
+  };
+
+  const content: Content[] = [];
+  let plan: ReturnType<typeof layout>;
+  if (!job.preview) {
+    await copy(() => true);
+    for (const [i, item] of job.pages.entries()) {
+      if (i % 25 === 0) progress('Arranging pages', i, job.pages.length);
+      content.push(await make(item));
+    }
+    plan = layout(visual(content[0].page).H);
+  } else {
+    // the first page sets the size of the front pages, so it is always built
+    await copy((i) => i === 0);
+    content.push(await make(job.pages[0]));
+    plan = layout(visual(content[0].page).H);
+    const ask = job.preview;
+    const last = plan.count - 1;
+    if ('content' in ask) {
+      const at = plan.finalOf[Math.max(0, Math.min(ask.content, plan.finalOf.length - 1))];
+      preview = { from: at, to: at + 1 };
     } else {
-      const page = PDFPage_create(out, [item.width, item.height]);
-      page.setRotation(degrees(item.rotate % 360));
-      content.push({ page, item });
+      const from = Math.max(0, Math.min(ask.from, last));
+      preview = { from, to: Math.max(from + 1, Math.min(ask.to, plan.count)) };
+    }
+    const win = preview;
+    const want = (i: number) => i > 0 && plan.finalOf[i] >= win.from && plan.finalOf[i] < win.to;
+    await copy(want);
+    for (let i = 1; i < job.pages.length; i++) {
+      const item = job.pages[i];
+      if (want(i)) content.push(await make(item));
+      else {
+        // a blank stand-in: removed before saving
+        const page = PDFPage_create(out, A4);
+        content.push({ page, item, src: item.kind === 'blank' ? undefined : item.src, srcIndex: item.kind === 'page' ? item.index : 0 });
+      }
     }
   }
 
-  /* 3. front pages and separators */
+  /* 4. front pages and separators */
   const first = visual(content[0].page);
   const [FW, FH] = [first.W, first.H];
-  const tocEntries = contents.toc.on ? sections : [];
-  const tocPages = tocPageCount(tocEntries.length, FH);
-  const coverN = contents.cover.on ? 1 : 0;
-  const front = coverN + tocPages;
-  const sepAt = new Map<number, number>(); // content index → section number, where a separator goes
-  if (contents.separators) sections.forEach((s, k) => sepAt.set(s.start, k));
-  // final index of each content page and each separator
-  const finalOf: number[] = [];
-  const sepFinal: number[] = [];
-  let cursor = front;
-  for (let i = 0; i < content.length; i++) {
-    if (sepAt.has(i)) sepFinal[sepAt.get(i)!] = cursor++;
-    finalOf.push(cursor++);
-  }
-  const count = cursor;
+  const { tocPages, front, finalOf, sepFinal, count } = plan;
+  const inView = (p: number) => !preview || (p >= preview.from && p < preview.to);
   const num = numbering(count, front, stamps.numbers);
 
   // add everything to the document in final order
@@ -233,7 +285,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
     all[finalOf[i]] = content[i].page;
   }
 
-  /* 4. links inside the copied pages */
+  /* 5. links inside the copied pages */
   const firstFinal = new Map<string, PDFRef>();
   content.forEach((c) => {
     if (c.src !== undefined) {
@@ -250,7 +302,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
       droppedLinks += r.dropped;
     }
 
-  /* 5. cover, contents, separators */
+  /* 6. cover, contents, separators */
   const typo = stamps.typo;
   const regular = await font({ font: typo.font, bold: false, italic: false });
   const bold = await font({ font: typo.font, bold: true, italic: false });
@@ -326,7 +378,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
     }
   });
 
-  /* 6. headers, footers, numbers, watermarks */
+  /* 7. headers, footers, numbers, watermarks */
   const inRange = (range: string) => {
     if (!range.trim()) return () => true;
     const set = new Set(parseRange(range, count));
@@ -350,6 +402,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
   const anyStamp = stamps.header.on || stamps.footer.on || stamps.numbers.on;
   for (let p = 0; p < count; p++) {
     if (p % 25 === 0) progress('Adding headers and watermarks', p, count);
+    if (!inView(p)) continue;
     const page = all[p];
     const v = visual(page);
     if (wm.kind !== 'none' && wmOn(p) && (wFont || wImg)) {
@@ -416,7 +469,16 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
     addStream(out, page, ops, false);
   }
 
-  /* 7. bookmarks */
+  if (preview) {
+    for (let p = count - 1; p >= 0; p--) if (!inView(p)) out.removePage(p);
+    const bytes = await out.save({ useObjectStreams: false, addDefaultPage: false, updateFieldAppearances: false });
+    return {
+      bytes,
+      stats: { pages: count, bytes: bytes.length, bookmarks: 0, keptBookmarks: 0, droppedBookmarks: 0, links, droppedLinks, images: { checked: 0, recompressed: 0, saved: 0 }, encrypted: false, ms: Date.now() - t0, layout: { front, finalOf }, missing, window: preview },
+    };
+  }
+
+  /* 8. bookmarks */
   let keptBookmarks = 0;
   let droppedBookmarks = 0;
   const convert = (srcId: string, items: OutlineItem[]): NewOutline[] =>
@@ -448,7 +510,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
   }
   const bookmarks = writeOutline(out, tree);
 
-  /* 8. metadata */
+  /* 9. metadata */
   const meta = output.meta;
   if (docTitle) {
     out.setTitle(docTitle, { showInWindowTitleBar: true });
@@ -465,14 +527,14 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
   out.setCreationDate(new Date());
   out.setModificationDate(new Date());
 
-  /* 9. images */
+  /* 10. images */
   let imageStats = { checked: 0, recompressed: 0, saved: 0 };
   if (output.images.on && codec) {
     await out.flush();
     imageStats = await compressImages(out, { quality: output.images.quality, maxSide: output.images.maxSide }, codec, (d, t) => progress('Compressing images', d, t));
   }
 
-  /* 10. password, save */
+  /* 11. password, save */
   progress('Saving', 0, 1);
   let bytes: Uint8Array;
   const pw = output.password;
@@ -486,7 +548,7 @@ export const buildPdf = async (job: BuildJob, codec: Codec | null, progress: Pro
   progress('Done', 1, 1);
   return {
     bytes,
-    stats: { pages: count, bytes: bytes.length, bookmarks, keptBookmarks, droppedBookmarks, links, droppedLinks, images: imageStats, encrypted, ms: Date.now() - t0 },
+    stats: { pages: count, bytes: bytes.length, bookmarks, keptBookmarks, droppedBookmarks, links, droppedLinks, images: imageStats, encrypted, ms: Date.now() - t0, layout: { front, finalOf } },
   };
 };
 

@@ -452,3 +452,59 @@ test('many pages: a 600-page merge stays quick and complete', async () => {
   assert.ok(ms < 15000, `${ms} ms`);
   console.log(`  600 pages with numbers: ${ms} ms, ${(bytes.length / 1e6).toFixed(2)} MB`);
 });
+
+test('live preview: builds only the pages in view, with the same numbers and layout as the full file', async () => {
+  const a = await docA();
+  const big = await (await makePdf('P', Array.from({ length: 40 }, () => ({})))).save();
+  const pages = [...pagesOf('a', [0, 1, 2]), ...pagesOf('p', Array.from({ length: 40 }, (_, i) => i))];
+  const sections = [
+    { at: pages[0].uid, title: 'Intro' },
+    { at: pages[3].uid, title: 'Body' },
+  ];
+  const tweak = (o: BuildOptions) => {
+    o.contents.cover.on = true;
+    o.contents.cover.title = 'Cover title';
+    o.contents.toc.on = true;
+    o.contents.separators = true;
+    o.stamps.numbers.on = true;
+    o.stamps.header = { on: true, text: '{section}', align: 'left' };
+    o.watermark.kind = 'text';
+    o.watermark.text = 'DRAFT';
+  };
+  const sources = () => [src('a', 'A.pdf', a.slice()), src('p', 'P.pdf', big.slice())];
+  const full = await buildPdf({ ...job(pages, sources(), tweak, sections) }, null);
+  const whole = await read(full.bytes);
+  // final layout: cover, contents, separator "Intro", A1–A3, separator "Body", P1…
+  assert.deepEqual(full.stats.layout?.finalOf.slice(0, 5), [3, 4, 5, 7, 8]);
+  for (const at of [0, 1, 5, 30, whole.numPages - 1]) {
+    const pv = await buildPdf({ ...job(pages, sources(), tweak, sections), preview: { from: at, to: at + 1 } }, null);
+    const one = await read(pv.bytes);
+    assert.equal(one.numPages, 1, `one page at ${at}`);
+    assert.equal(pv.stats.pages, whole.numPages, 'reports the full page count');
+    assert.equal(one.pages[0].text, whole.pages[at].text, `page ${at} matches the full build`);
+    assert.equal(Math.round(one.pages[0].w), Math.round(whole.pages[at].w));
+  }
+  // a window of several pages
+  const pv = await buildPdf({ ...job(pages, sources(), tweak, sections), preview: { from: 6, to: 9 } }, null);
+  assert.equal((await read(pv.bytes)).numPages, 3);
+  // aimed at a content page: content page 3 (P1) sits after the "Body" separator
+  const at = await buildPdf({ ...job(pages, sources(), tweak, sections), preview: { content: 3 } }, null);
+  assert.deepEqual(at.stats.window, { from: 7, to: 8 });
+  assert.equal((await read(at.bytes)).pages[0].text, whole.pages[7].text);
+  // out of range is clamped to the last page
+  const end = await buildPdf({ ...job(pages, sources(), tweak, sections), preview: { from: 999, to: 1000 } }, null);
+  assert.deepEqual(end.stats.window, { from: whole.numPages - 1, to: whole.numPages });
+});
+
+test('live preview reports pages of encrypted files that still need drawing, instead of failing', async () => {
+  const b = await (await makePdf('B', [{}, {}, {}])).save();
+  const pages = [...pagesOf('b', [0]), ...pagesOf('x', [0, 1, 2])];
+  const raster = [{ index: 0, jpeg: new Uint8Array(0), width: 612, height: 792 }].slice(1);
+  const sources = [src('b', 'B.pdf', b), src('x', 'X.pdf', new Uint8Array(0), { raster })];
+  const pv = await buildPdf({ ...job(pages, sources), preview: { from: 2, to: 4 } }, null);
+  assert.deepEqual(pv.stats.missing, [
+    { src: 'x', index: 1 },
+    { src: 'x', index: 2 },
+  ]);
+  await assert.rejects(buildPdf(job(pages, sources), null), /could not be prepared/);
+});
