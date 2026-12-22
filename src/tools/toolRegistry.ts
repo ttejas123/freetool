@@ -640,7 +640,7 @@ export const toolRegistry: RegistryTool[] = [
   },
   {
     id: 'remove-background',
-    name: 'Background Remover v2',
+    name: 'Background Remover',
     description: 'Remove a photo background with in-browser AI, fix edges by hand, then add a new background, shadow or outline, resize for Instagram or shop listings, and save as PNG, JPG or WebP.',
     path: 'remove-background',
     category: 'Creative',

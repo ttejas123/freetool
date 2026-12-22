@@ -12,8 +12,7 @@
     "test:remove-background": "node scripts/test-tools.mjs remove-background",
     "test:image-filter": "node scripts/test-tools.mjs image-filter",
     "test:image-to-gif": "node scripts/test-tools.mjs image-to-gif",
-    "test:color-palette": "node scripts/test-tools.mjs color-palette",
-    "deploy:models": "node scripts/upload-models.mjs"
+    "test:color-palette": "node scripts/test-tools.mjs color-palette"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1015.0",
