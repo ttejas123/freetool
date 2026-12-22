@@ -39,6 +39,7 @@ export const DesignPanel = ({
   onPickBgImage,
   onClearBgImage,
   bgLoading,
+  palette,
 }: {
   d: Design;
   set: (patch: Partial<Design>, tag?: string) => void;
@@ -48,6 +49,8 @@ export const DesignPanel = ({
   onPickBgImage: () => void;
   onClearBgImage: () => void;
   bgLoading: boolean;
+  /** Colours sent from the Colour Palette tool, shown first. */
+  palette?: string[];
 }) => {
   const fixed = d.canvas !== 'original' && d.canvas !== 'fit';
   const offset = d.shadow === 'drop' || d.shadow === 'soft';
@@ -93,7 +96,7 @@ export const DesignPanel = ({
         {d.bg === 'colour' && (
           <>
             <div className="mt-2 grid grid-cols-5 gap-2">
-              {SWATCHES.map((c) => (
+              {[...(palette ?? []), ...SWATCHES.filter((c) => !palette?.includes(c))].slice(0, Math.max(10, palette?.length ?? 0)).map((c) => (
                 <button
                   key={c}
                   type="button"

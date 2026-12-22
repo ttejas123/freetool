@@ -63,10 +63,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'color-palette',
     name: 'Color Palette & Image Extractor',
-    description: 'Make colour palettes from 16 styles, a seed, a colour or your photos. Lock, reorder and edit colours in HEX, RGB, HSL, OKLCH, Lab or P3, check contrast, and see them live on a website, dashboard and app.',
+    description: 'Make colour palettes from 16 styles, a colour or your photos. Edit them in any colour space, build shades and design tokens, check contrast, recolour pictures with your palette, and export to CSS, Tailwind, Figma, Swift, Flutter and more.',
     path: 'color-palette',
     category: 'Design',
-    tags: ['color', 'palette', 'design', 'ui', 'hex', 'rgb', 'hsl', 'oklch', 'lab', 'display p3', 'cmyk', 'contrast', 'accessibility', 'color picker', 'eyedropper', 'color picker from image', 'image color extractor', 'generate palette', 'pastel', 'dark mode palette'],
+    tags: ['color', 'palette', 'design', 'ui', 'hex', 'rgb', 'hsl', 'oklch', 'lab', 'display p3', 'cmyk', 'contrast', 'accessibility', 'color picker', 'eyedropper', 'color picker from image', 'image color extractor', 'generate palette', 'pastel', 'dark mode palette', 'recolor image', 'palette transfer', 'gradient map', 'design tokens', 'tailwind colors'],
     inputType: ['image'],
     outputType: ['text'],
     icon: Palette,
@@ -75,7 +75,8 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: Palette,
     faq: [
       { question: "How do I check for accessibility?", answer: "Pick a colour: the right panel shows its WCAG contrast on white, on black and with white text, with AA and AAA badges. Contrast is one part of accessibility, so also check sizes, focus states and meaning beyond colour." },
-      { question: "Can I use my palette in Figma or code?", answer: "Yes. Copy it as a HEX list, RGB, CSS variables, OKLCH CSS or Tailwind colours, copy any single colour in 13 formats, or download a PNG swatch card." },
+      { question: "Can I use my palette in Figma or code?", answer: "Yes. Export tab: CSS, SCSS, JS, TS, JSON, design tokens (DTCG), Tokens Studio for Figma, Tailwind 3 and 4, Flutter, Android, SwiftUI, SVG, GIMP and Adobe ASE, plus a PNG card and a PDF sheet. Open in another tool sends it to Image Filter, Pixel Art, SVG Tracer, Background Remover, Pattern Generator, Geo Art, Data Visualizer or Pipeline Builder." },
+      { question: "Can I recolour a photo with my palette?", answer: "Yes, in the Recolour tab: Blend in keeps shading and texture, Palette only uses just your colours (with optional dithering), and Gradient maps dark to light through the palette. Set the intensity and limit it to the subject, the background or a box. It all runs in your browser." },
       { question: "How do I keep a colour I like?", answer: "Press the lock on it (or L). Generating changes the other colours and leaves locked ones in place." },
       { question: "Can I get the same palette again?", answer: "Yes. Each palette comes from a seed. The same seed, style and number of colours always give the same palette." },
       { question: "How are colours taken from a photo?", answer: "In your browser, the picture is grouped into similar colours in the OKLab colour space, and each colour shows the real share of pixels it covers. You can pick one area, skip transparent pixels or the background, and choose vibrant, muted, light or dark colours. Pictures are never uploaded." },

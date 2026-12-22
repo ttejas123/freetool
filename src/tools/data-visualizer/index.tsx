@@ -12,6 +12,8 @@ import { DataTable } from './components/DataTable';
 import { DataCharts } from './components/DataCharts';
 import { useToolStore } from '../../store/toolStore';
 import { ToolChainer } from '../../components/ToolChainer';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { useToastStore } from '../../store/toastStore';
 
 export default function DataVisualizer() {
   const currentInput = useToolStore(state => state.currentInput);
@@ -26,6 +28,13 @@ export default function DataVisualizer() {
   const [view, setView] = useState<'table' | 'chart'>('table');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // chart colours sent from the Colour Palette tool
+  const [chartColors, setChartColors] = useState<string[]>([]);
+  useHandoff('data-visualizer', (h) => {
+    if (!h.colors.length) return;
+    setChartColors(h.colors);
+    useToastStore.getState().addToast('Charts now use your palette from Colour Palette.', 'success');
+  });
 
   const processFile = (file: File) => {
     setIsLoading(true);
@@ -223,7 +232,7 @@ export default function DataVisualizer() {
           {view === 'table' ? (
              <DataTable data={data} columns={columns} />
           ) : (
-             <DataCharts data={data} columns={columns} />
+             <DataCharts data={data} columns={columns} colors={chartColors} onResetColors={() => setChartColors([])} />
           )}
         </div>
       )}

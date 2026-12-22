@@ -47,6 +47,10 @@ engine (AI / click / box / chroma / colours) ─► base mask        (work size,
 - Hand edits are stored as `value` and `weight` per pixel: `final = refined·(1−w) + value·w`. Re-running the AI or changing settings keeps them.
 - History holds edit patches (only the changed rectangle), settings snapshots, base-mask changes and selections, within 256 MB and 120 steps. Slider drags merge into one step.
 
+## From the Colour Palette tool
+
+A picture sent from Colour Palette (Open in another tool, see `src/lib/handoff`) opens as if uploaded. The palette fills Design → Background swatches, lightest first, and the two lightest colours become the background colours. The Colour Palette tool also uses this tool's AI client (`worker/client.ts`, U²-Netp) to find a picture's subject. The hand-off stays in this browser and is read once.
+
 ## Models and licences
 
 All models are Apache-2.0. Revisions are pinned, and size and SHA-256 are checked before use.

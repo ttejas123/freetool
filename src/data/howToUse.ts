@@ -21,7 +21,7 @@ export const HOW_TO_USE: Record<string, Steps> = {
   'color-palette': [
     { title: 'Pick a style, a mood or add a photo', scene: 'pick', options: ['Pastel', 'Triad', 'Nature', 'Photo'] },
     { title: 'Generate, lock and edit the colours you like', scene: 'run', label: 'Generate' },
-    { title: 'Copy CSS or download the swatches', scene: 'copy', label: '--color-primary' },
+    { title: 'Recolour a photo, or copy CSS and tokens', scene: 'copy', label: '--color-primary' },
   ],
   'pipeline-builder': [
     { title: 'Add the tools you need', scene: 'pick', options: ['JSON', 'Base64', 'Hash', 'Slug'] },

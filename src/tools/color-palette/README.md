@@ -2,6 +2,56 @@
 
 Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures never leave the device.
 
+## Phase 4 (recolouring, other tools, subject focus)
+
+- **Recolour** tab (`engine/recolor.ts`, `ui/Recolor.tsx`). Puts the palette onto a picture that you choose, drop or paste, or onto the picture from the Image tab.
+  - **Blend in** (palette transfer): the picture's main colours (k-means in OKLab, one per palette colour) are paired with the palette by Hungarian matching. Every pixel then moves by a smooth inverse-distance blend of those pairs' differences, so texture and shading stay. A *Lightness* slider sets how far light and dark follow the palette, and lightness eases towards white and black without passing them.
+  - **Palette only** (quantisation): each pixel becomes its nearest palette colour by OKLab distance. Dithering can be none, Floyd–Steinberg, Atkinson or ordered (Bayer 8×8); the kernels and the Bayer matrix come from the Image Filter engine. *Keep shading* keeps each pixel's own lightness.
+  - **Gradient** (gradient map): brightness becomes a gradient through the palette, sorted dark to light and mixed in OKLab. The picture's 2nd–98th percentile of lightness is stretched over the whole gradient. *Light to dark* flips it.
+  - **Intensity** mixes with the original. **Where** limits the change: everywhere, the subject, the background, inside a box, or outside a box, with a soft edge.
+  - You can leave individual palette colours out.
+  - A before/after split can be dragged or moved with the arrow keys.
+  - Previews run in a worker at up to 1200 px, with one job per lane and only the newest waiting. *Download PNG* renders the full size (up to 16 MP) and keeps transparency.
+- **Subject focus** (`ui/subject.ts`) uses the Background Remover's own AI client and worker (`remove-background/worker/client.ts`) with U²-Netp (4.6 MB, Apache-2.0). It runs in the browser on the picture scaled to 1024 px.
+  - The model file is downloaded once from the pinned Hugging Face revision, checked against its SHA-256 and cached by the Background Remover's code. The picture is never uploaded.
+  - In the Image tab, *Colours from* (whole picture, subject or background) counts only those pixels. The note shows how many were skipped.
+  - In Recolour, Subject and Background limit the change.
+- **Open in another tool** (`ui/SendTo.tsx`, `src/lib/handoff/`). The palette, with names, and where useful a picture, is left in this browser's IndexedDB. The other tool picks it up once when it opens.
+  - Hand-offs are validated: only `#rrggbb` colours (at most 32), PNG/JPG/WebP pictures up to 40 MB, and nothing older than 30 minutes. They are deleted once read.
+  - What each tool receives:
+
+  | Tool | What it receives |
+  | --- | --- |
+  | Image Filter | The picture; the palette becomes its gradient map (dark to light, turned on) |
+  | Pixel Art | The picture; the palette becomes a "Your palette" option and is selected |
+  | SVG Tracer | The picture is traced; the palette goes onto the first trace (darkest to darkest) and stays through later traces |
+  | Background Remover | The picture; the palette fills Design → Background swatches, and the two lightest colours become the background colours |
+  | Pattern Generator | The lightest colour becomes the background and the rest the pattern colours |
+  | Geo Art | The lightest colour becomes the page and the rest the tiles |
+  | Data Visualizer | Chart colours (bars, lines, pie slices), with "Default colours" to undo |
+  | Pipeline Builder | A new Colour Palette step with the colours (and names) as input. The step finds colours in any text and writes CSS, SCSS, JSON, DTCG, Tailwind 3/4, HEX, SwiftUI, Flutter, Android XML or GIMP palette |
+
+  The Export tab sends the palette, plus the Image tab's picture for tools that use one. The Recolour tab sends the recoloured picture to the four picture tools.
+
+### Performance
+
+Measured in Node on an Apple M4 with a 5-colour palette:
+
+| Job | 1200 × 800 preview | 12 MP |
+| --- | --- | --- |
+| Blend in, typical picture | 48 ms | 149 ms |
+| Blend in, worst case (every pixel a different colour) | 146 ms | 1.1 s |
+| Palette only | 25 ms | 88 ms |
+| Palette only, Floyd–Steinberg | 56 ms | 0.52 s |
+| Gradient | 32 ms | 0.33 s |
+| Extraction (512 px) | 4 ms | – |
+
+Why it is fast:
+- *Blend in* works out the colour move on a 33³ RGB grid and blends it per pixel (trilinear). Each pixel's own OKLab and the gamut mapping stay exact; the grid adds at most 3 levels of error against an exact per-pixel calculation, 0.5 on average (tested).
+- Results are also cached per exact colour.
+- *Palette only* uses a 64³ nearest-colour table.
+- sRGB encoding uses a 65536-step table that is exact to the byte.
+
 ## Phase 3 (design system, previews, exports, library)
 
 - **System** (`engine/tokens.ts`):
@@ -74,12 +124,36 @@ Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures n
   - `parse.ts`: parses every CSS colour syntax, and also `hsv()` and `cmyk()`. `findColors()` pulls colours out of pasted CSS or theme text with a regex and never runs the text.
   - `format.ts`, `difference.ts` (ΔE76, CIEDE2000, ΔEOK), `contrast.ts` (WCAG 2), `mix.ts` (premultiplied, with hue modes), `random.ts` (seeded mulberry32).
   - `generate.ts`, `extract.ts`: extraction uses a 5-bit histogram, then weighted k-means++ in OKLab with a fixed seed, then cluster merging.
-- `worker/`: extraction runs in a module Web Worker with transferred pixel buffers, and falls back to the main thread.
-- `ui/`: `PaletteStrip`, `Picker`, `EditorPanel`, `ColorDetails`, `Extractor`, and `Previews` (moved from the old file).
+  - Phase 2: `scales.ts`, `cvd.ts`, `a11y.ts`, `compare.ts`, `gradient.ts`. Phase 3: `tokens.ts`, `exporters.ts`, `library.ts`. Phase 4: `recolor.ts`, which uses the Image Filter engine's `Img` type, error-diffusion kernels, Bayer matrix and blur.
+  - `extract.ts` also takes an optional keep-mask (`focusKeep`) for subject or background focus.
+- `worker/`: extraction (`extract.worker.ts`, `client.ts`) and recolouring (`recolor.worker.ts`, `recolorClient.ts`, `recolor.ts`) run in module Web Workers with transferred buffers, and fall back to the main thread.
+- `ui/`: `PaletteStrip`, `Picker`, `EditorPanel`, `ColorDetails`, `Extractor`, `Previews`, `Shades`, `Access`, `Gradient`, `Compare`, `System`, `Showcase`, `Library`, `ExportPanel`, `Recolor`, `SendTo`, and `subject.ts` (the Background Remover's AI client, shared by the Image and Recolour tabs, one job at a time).
+- `src/lib/handoff/`: `core.ts` (shape, validation, age limit, helpers; tested in Node), `client.ts` (IndexedDB storage, receive-once), and `useHandoff.ts` (React hook for receiving tools).
+
+```
+Image / Recolour tab ──► worker (extract / recolour) ──► stage
+        │                       ▲
+        └── subject.ts ──► Background Remover AI worker (U²-Netp) ──► mask
+Export / Recolour ──► SendTo ──► IndexedDB hand-off ──► other tool (useHandoff, read once)
+```
 
 ## Licences
 
-- This tool adds **no new dependencies**.
+- This tool adds **no new dependencies** in any phase. Everything it uses was already in the project. Exact installed versions:
+
+  | Package | Version | Licence | Used for |
+  | --- | --- | --- | --- |
+  | next | 15.5.15 | MIT | app, routing (`useRouter` for hand-offs) |
+  | react, react-dom | 19.2.4 | MIT | UI |
+  | lucide-react | 0.577.0 | ISC | icons |
+  | jspdf | 4.2.1 | MIT | PDF sheet (loaded on demand) |
+  | onnxruntime-web | 1.21.0 | MIT | subject finder, through the Background Remover's worker |
+  | zustand | 5.0.12 | MIT | toasts and Pipeline Builder store (receiving tools) |
+  | reactflow | 11.11.4 | MIT | Pipeline Builder (receiving tool) |
+  | recharts | 3.8.0 | MIT | Data Visualizer (receiving tool) |
+  | U²-Netp model | revision 7112208 | Apache-2.0 (U-2-Net, Qin et al.); ONNX export from rembg (MIT) | subject finder, 4.6 MB, SHA-256 checked |
+
+- No paid APIs, commercial SDKs, or GPL/AGPL code. No palettes were copied from proprietary collections; the 66 library palettes are original.
 - It no longer uses chroma-js; the package stays in the project because the QR generator uses it.
 - Culori 4.0.2 (MIT) and Color.js 0.5.2 (MIT) were evaluated and used **only outside the project**, to cross-check the engine. 2000 random colours, half of them in P3, gave these maximum differences:
 
@@ -89,22 +163,44 @@ Route: `/color-palette/` (unchanged). Everything runs in the browser; pictures n
   | P3 | 1.4e-15 |
   | HSL, HWB, HSV | ~1e-14 |
   | Lab, LCH | 5e-5 (Culori's older Bradford matrix) |
-  | WCAG contrast | 9e-15 |
+  | WCAG contrast vs Culori | 9e-15 |
   | Gamut mapping vs Color.js `css` method | 1.7e-14 |
   | CIEDE2000 on equal Lab values | 1.6e-13 |
 
   Culori computes ΔE2000 from D65 Lab; this tool uses D50 Lab, as Color.js and CSS do.
 
+  Color.js takes contrast luminance from its full-precision XYZ matrix. This tool follows the WCAG text (0.2126 / 0.7152 / 0.0722), as Culori does, so Color.js ratios differ by up to about 2e-4. The Phase 4 tests pin this.
+
 ## Tests
 
-`npm run test:color-palette`: 24 engine tests. The Phase 3 tests check that the default tokens pass every check in both themes, plus references, loops, fixes and the CSS, DTCG, Tokens Studio and Tailwind output. They also check every export format (exact snippets, and re-import), the ASE round trip and hand-built CMYK and LAB swatches, GPL, Android, Flutter and SwiftUI import, that pasted script is never run, and that the library palettes are valid, unique and not near-copies of each other.
+`npm run test:color-palette`: 30 engine tests.
+
+Phase 4: The Phase 4 tests cover:
+- Colour maths against values from Color.js, a separate CSS Color 4 implementation (OKLCH, Lab, P3, HSL, CIEDE2000, contrast), on 16 random colours and 8 pairs.
+- An exact round trip, bytes → OKLab → bytes, on a grid of sRGB colours.
+- Wide-gamut colours: P3 detection, CSS gamut mapping against Color.js, and exports that keep P3 and re-import within one step.
+- Extraction consistency: repeat runs, shuffled pixel order, double size, and subject/background masks, including with an area selected.
+- Recolouring:
+  - Palette only gives only palette colours with every dither, and keeps alpha and transparent pixels.
+  - Dithering keeps the mean.
+  - Keep shading keeps lightness.
+  - The gradient ends and its lightness order are correct.
+  - Transfer pairing, the grid against an exact calculation, and lightness easing.
+  - Intensity, box, invert, feather, and subject-mask resampling.
+- Hand-off validation: wrong tool, expired, from the future, bad colours, script strings, size and type of pictures, and names.
+
+Phase 3: The Phase 3 tests check that the default tokens pass every check in both themes, plus references, loops, fixes and the CSS, DTCG, Tokens Studio and Tailwind output. They also check every export format (exact snippets, and re-import), the ASE round trip and hand-built CMYK and LAB swatches, GPL, Android, Flutter and SwiftUI import, that pasted script is never run, and that the library palettes are valid, unique and not near-copies of each other.
 
 Phase 2: The Phase 2 tests check scale order, anchoring and gamut; the Machado table, its in-between strengths and linear-light application; contrast fixes against WCAG; the Hungarian matching against brute force; and gradient CSS, CSS-matching geometry, SVG output and seeded randomness.
 
 Phase 1: They cover reference values, round trips through every space, gamut mapping, every parser form, exact format strings, the Sharma CIEDE2000 pairs, WCAG ratios, mixing, every generator (counts, gamut, determinism, locks), and extraction (shares, transparency, background, modes).
 
-## Known limits and later phases
+## Known limits
 
-- Subject-aware extraction with the Background Remover is planned for Phase 4.
+- Passing contrast checks does not by itself make a product accessible; the tool says so where it shows them.
+- The subject finder downloads a 4.6 MB model the first time it is used (then it is cached). It finds the main subject of a photo; for flat graphics or screenshots, its result may be small or empty, and the tool says so.
+- Recolouring works in sRGB. Wide-gamut (P3) palette colours are gamut-mapped to sRGB for pictures, and downloads are 8-bit sRGB PNGs. Pictures over 16 MP are saved at 16 MP.
+- *Blend in* uses as many main colours from the picture as there are palette colours, so a 2-colour palette on a busy photo gives a broad change. Palette only or Gradient are better for exact colours.
+- A hand-off lives in this browser only. It is lost if storage is blocked (some private modes): the tool says so, and Export still works. Tools that receive one keep their own state afterwards.
 - Colour-vision simulation is a model; real colour vision varies. Culori applies the same Machado table to gamma-encoded sRGB, and its in-between strengths do not blend; this tool applies the table in linear light, as the paper does.
 - CMYK is an approximation. P3 colours show fully only on wide-gamut screens.

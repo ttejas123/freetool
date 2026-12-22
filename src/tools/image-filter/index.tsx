@@ -3,6 +3,9 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { Copy, Download, Eye, ImageUp, Loader2, Palette, Redo2, SlidersHorizontal, Smile, Spline, Trash2, Type, Undo2, Wand2 } from 'lucide-react';
 import { useFilePaste } from '@/hooks/useFilePaste';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { byLightness, handoffFile } from '@/lib/handoff/client';
+import { useToastStore } from '../../store/toastStore';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, PanelSection, StageDropZone, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
 import { ResetButton } from '@/components/tools/PanelControls';
@@ -166,6 +169,18 @@ export default function ImageFilter() {
     im.src = url;
   }, []);
   useFilePaste((files) => files[0] && open(files[0]));
+  // a palette (and maybe a picture) sent from the Colour Palette tool: the palette becomes the
+  // gradient map, dark to light
+  useHandoff('image-filter', (h) => {
+    const f = handoffFile(h);
+    if (f) open(f);
+    if (h.colors.length >= 2) {
+      const dark = byLightness(h.colors).reverse();
+      const stops = dark.map((color, i) => ({ pos: i / (dark.length - 1), color }));
+      setEdit((e) => ({ ...e, adjust: { ...e.adjust, gradient: { on: true, amount: 100, stops } } }));
+    }
+    useToastStore.getState().addToast(h.colors.length >= 2 ? 'Your palette is on as a gradient map (Adjust → Gradient map).' : 'Your picture from Colour Palette is here.', 'success');
+  });
   useEffect(() => {
     const set = urls.current;
     return () => set.forEach((u) => URL.revokeObjectURL(u));

@@ -7,6 +7,9 @@ import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, PanelSection, StageDropZone, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
 import { Switch, SliderRow, rowTitle } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { handoffFile } from '@/lib/handoff/client';
+import { useToastStore } from '../../store/toastStore';
 
 /*
  * Photo to pixel art, in the Canva-style editor:
@@ -45,8 +48,12 @@ type Options = {
   brightness: number;
   contrast: number;
   saturation: number;
+  /** "Your palette" (palette id "mine"), sent from the Colour Palette tool. */
+  custom: Rgb[] | null;
 };
-const DEFAULTS: Options = { block: 8, palette: 'original', dither: false, levels: 16, grid: false, brightness: 0, contrast: 0, saturation: 0 };
+const DEFAULTS: Options = { block: 8, palette: 'original', dither: false, levels: 16, grid: false, brightness: 0, contrast: 0, saturation: 0, custom: null };
+/** The palettes to show: "Your palette" first when there is one. */
+const palettesFor = (o: Options) => (o.custom ? [{ id: 'mine', label: 'Your palette', colors: o.custom }, ...PALETTES] : PALETTES);
 const MAX_SIDE = 512;
 
 const nearest = (r: number, g: number, b: number, pal: Rgb[]): Rgb => {
@@ -103,7 +110,7 @@ const pixelate = (img: HTMLImageElement, o: Options) => {
   }
 
   // colours: snap to the palette (or to fewer steps), optionally spreading the error (Floyd–Steinberg)
-  const pal = PALETTES.find((p) => p.id === o.palette)?.colors ?? null;
+  const pal = palettesFor(o).find((p) => p.id === o.palette)?.colors ?? null;
   const step = 255 / (o.levels - 1);
   const snap = (r: number, g: number, b: number): Rgb => {
     if (pal) return nearest(r, g, b, pal);
@@ -209,6 +216,13 @@ export default function PixelArt() {
     im.src = url;
   }, []);
   useFilePaste((files) => files[0] && open(files[0]));
+  // a palette (and maybe a picture) sent from the Colour Palette tool
+  useHandoff('pixel-art', (h) => {
+    if (h.colors.length) setO((prev) => ({ ...prev, custom: h.colors.map(hex), palette: 'mine' }));
+    const f = handoffFile(h);
+    if (f) open(f);
+    useToastStore.getState().addToast(f ? 'Your picture and palette from Colour Palette are here.' : 'Your palette from Colour Palette is selected.', 'success');
+  });
 
   const remove = () => {
     if (src) URL.revokeObjectURL(src);
@@ -240,7 +254,7 @@ export default function PixelArt() {
     a.click();
   };
 
-  const palette = PALETTES.find((p) => p.id === o.palette);
+  const palette = palettesFor(o).find((p) => p.id === o.palette);
   const aspect = img ? img.naturalWidth / img.naturalHeight : 4 / 3;
 
   /* ---------- panels ---------- */
@@ -269,7 +283,7 @@ export default function PixelArt() {
     <>
       <PanelSection title="Palette" hint="Snap every pixel to a set of colours">
         <div className="grid grid-cols-2 gap-2">
-          {PALETTES.map((p) => {
+          {palettesFor(o).map((p) => {
             const on = o.palette === p.id;
             return (
               <button

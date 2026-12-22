@@ -12,10 +12,11 @@ import { Choice, Note, Toggle } from '@/components/tools/PanelControls';
 import { RangeField } from '@/components/tools/RangeField';
 import { cn } from '@/lib/utils';
 import { deltaE2000 } from '../engine/difference';
-import { DEFAULT_EXTRACT, type ExtractMode, type ExtractOptions, type ExtractResult } from '../engine/extract';
+import { DEFAULT_EXTRACT, type ExtractMode, type ExtractOptions, type ExtractResult, type Focus } from '../engine/extract';
 import { toHex } from '../engine/format';
 import { color, convert, type Color } from '../engine/spaces';
 import { extractFromImage, type Region } from '../worker/client';
+import { useSubjects } from './subject';
 
 export interface Picture {
   id: string;
@@ -42,6 +43,9 @@ export const useExtractor = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
+  const [focus, setFocus] = useState<Focus>('all');
+  const subjects = useSubjects();
+  const { masks, find } = subjects;
   const run = useRef(0);
   const live = useRef<Picture[]>([]);
   live.current = pictures;
@@ -90,6 +94,7 @@ export const useExtractor = () => {
     if (!p) return;
     URL.revokeObjectURL(p.url);
     p.bitmap.close();
+    subjects.forget(id);
     const rest = pictures.filter((x) => x.id !== id);
     setPictures(rest);
     setResults((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== id)));
@@ -108,8 +113,11 @@ export const useExtractor = () => {
       try {
         // the shown picture first, so its colours appear quickly
         const order = [...pictures].sort((a, b) => (a.id === activeId ? -1 : b.id === activeId ? 1 : 0));
+        // subject focus: find each picture's subject (once); until it is found, the whole picture counts
+        if (focus !== 'all') order.forEach((p) => !masks[p.id] && find(p.id, p.bitmap));
         for (const p of order) {
-          next[p.id] = await extractFromImage(p.bitmap, size, regions[p.id] ?? null, options);
+          const m = focus !== 'all' ? masks[p.id] : undefined;
+          next[p.id] = await extractFromImage(p.bitmap, size, regions[p.id] ?? null, options, m ? focus : 'all', m ?? null);
           if (me !== run.current) return;
           setResults((r) => ({ ...r, [p.id]: next[p.id] }));
         }
@@ -121,7 +129,7 @@ export const useExtractor = () => {
       }
     }, 120);
     return () => clearTimeout(t);
-  }, [pictures, options, size, regions, activeId]);
+  }, [pictures, options, size, regions, activeId, focus, masks, find]);
 
   const active = pictures.find((p) => p.id === activeId) ?? null;
   return {
@@ -140,6 +148,9 @@ export const useExtractor = () => {
     result: active ? results[active.id] : undefined,
     busy,
     error: [error, readError].filter(Boolean).join(' ') || null,
+    focus,
+    setFocus,
+    subjects,
   };
 };
 export type Extractor = ReturnType<typeof useExtractor>;
@@ -412,7 +423,8 @@ export const ImagePanel = ({ ex, onUse, onAdd, picked, onPicked, onAddPicked, on
               <p className="mt-2 text-[12px] text-gray-500 dark:text-gray-400">
                 {r.counted.toLocaleString()} of {r.total.toLocaleString()} sampled pixels counted
                 {r.transparent ? `, ${r.transparent.toLocaleString()} transparent skipped` : ''}
-                {r.background ? `, ${r.background.toLocaleString()} background skipped` : ''}.
+                {r.background ? `, ${r.background.toLocaleString()} background skipped` : ''}
+                {r.outside ? `, ${r.outside.toLocaleString()} outside the ${ex.focus === 'subject' ? 'subject' : 'background'} skipped` : ''}.
               </p>
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button type="button" disabled={!colours.length} onClick={() => onUse(colours)} className={cn(toolbarPrimary, 'h-10 px-3')}>
@@ -459,6 +471,7 @@ export const ImagePanel = ({ ex, onUse, onAdd, picked, onPicked, onAddPicked, on
 
       {ex.active && (
         <PanelSection title="Options">
+          <FocusChoice ex={ex} />
           <RangeField id="ex-count" label="Colours" value={ex.options.count} min={2} max={16} onChange={(v) => ex.setOptions((o) => ({ ...o, count: v }))} />
           <Choice label="Kind" value={ex.options.mode} options={MODES} cols={3} onChange={(v) => ex.setOptions((o) => ({ ...o, mode: v }))} />
           <RangeField id="ex-tol" label="Merge similar colours" value={Math.round(ex.options.tolerance * 200) / 2} min={0} max={12} step={0.5} hint="Colours closer than this are joined into one. 0 keeps every cluster." onChange={(v) => ex.setOptions((o) => ({ ...o, tolerance: v / 100 }))} />
@@ -503,5 +516,36 @@ export const ImagePanel = ({ ex, onUse, onAdd, picked, onPicked, onAddPicked, on
         </PanelSection>
       )}
     </>
+  );
+};
+
+const FOCUS: { value: Focus; label: string }[] = [
+  { value: 'all', label: 'Everything' },
+  { value: 'subject', label: 'Subject' },
+  { value: 'background', label: 'Background' },
+];
+
+/** Colours from the whole picture, only its subject, or only the background (AI, in the browser). */
+const FocusChoice = ({ ex }: { ex: Extractor }) => {
+  const st = ex.active ? ex.subjects.status[ex.active.id] : undefined;
+  return (
+    <div className="mb-1">
+      <Choice label="Colours from" value={ex.focus} options={FOCUS} cols={2} onChange={ex.setFocus} />
+      {ex.focus !== 'all' && st && (
+        <div className="-mt-1 mb-2" aria-live="polite">
+          {st.state === 'error' ? (
+            <Note tone="error">{st.note}</Note>
+          ) : (
+            <p className="text-[13px] text-gray-500 dark:text-gray-400">{st.note}</p>
+          )}
+          {st.state === 'working' && st.progress > 0 && st.progress < 1 && (
+            <div className="mt-1.5 h-1 rounded-full bg-gray-100 dark:bg-white/10 overflow-hidden">
+              <div className="h-full bg-ft-purple" style={{ width: `${Math.round(st.progress * 100)}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      {ex.focus !== 'all' && !st && <p className="-mt-1 mb-2 text-[13px] text-gray-500 dark:text-gray-400">The subject is found by the Background Remover’s AI, here in your browser.</p>}
+    </div>
   );
 };

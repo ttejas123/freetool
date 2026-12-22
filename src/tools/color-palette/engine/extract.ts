@@ -36,8 +36,36 @@ export interface ExtractResult {
   counted: number;
   transparent: number;
   background: number;
+  /** Pixels left out because they are outside the chosen focus (subject or background). */
+  outside: number;
   notes: string[];
 }
+
+/** A subject mask for the whole picture, 0–255 (from the Background Remover's AI). */
+export interface FocusMask {
+  data: Uint8Array;
+  width: number;
+  height: number;
+}
+export type Focus = 'all' | 'subject' | 'background';
+
+/**
+ * Which sampled pixels to keep for a focus: 1 = keep. `region` is the part of the picture that was
+ * sampled (fractions), so mask positions line up with an area selection too.
+ */
+export const focusKeep = (w: number, h: number, mask: FocusMask, focus: Exclude<Focus, 'all'>, region: { x: number; y: number; w: number; h: number } | null) => {
+  const r = region ?? { x: 0, y: 0, w: 1, h: 1 };
+  const keep = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const my = Math.min(mask.height - 1, Math.floor((r.y + ((y + 0.5) / h) * r.h) * mask.height));
+    for (let x = 0; x < w; x++) {
+      const mx = Math.min(mask.width - 1, Math.floor((r.x + ((x + 0.5) / w) * r.w) * mask.width));
+      const m = mask.data[my * mask.width + mx];
+      keep[y * w + x] = (focus === 'subject' ? m >= 128 : m < 128) ? 1 : 0;
+    }
+  }
+  return keep;
+};
 
 const srgbToOklab = (r: number, g: number, b: number) => convert(color('srgb', [r / 255, g / 255, b / 255]), 'oklab').coords;
 const dist2 = (a: ArrayLike<number>, ai: number, b: ArrayLike<number>, bi: number) => {
@@ -79,7 +107,8 @@ const borderColours = (d: Uint8ClampedArray, w: number, h: number, alphaMin: num
 
 const BG_DISTANCE = 0.06;
 
-export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: ExtractOptions): ExtractResult => {
+/** `keep` (one per pixel, 0 = leave out) limits counting to a focus such as the subject. */
+export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: ExtractOptions, keep?: Uint8Array | null): ExtractResult => {
   const total = w * h;
   const notes: string[] = [];
   let bg = o.excludeBackground ? borderColours(d, w, h, o.alphaMin) : [];
@@ -91,7 +120,12 @@ export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: Ex
     let transparent = 0;
     let background = 0;
     let counted = 0;
+    let outside = 0;
     for (let i = 0; i < d.length; i += 4) {
+      if (keep && !keep[i >> 2]) {
+        outside++;
+        continue;
+      }
       if (d[i + 3] < o.alphaMin) {
         transparent++;
         continue;
@@ -110,7 +144,7 @@ export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: Ex
       sums[key * 3 + 2] += d[i + 2];
       counted++;
     }
-    return { counts, sums, transparent, background, counted };
+    return { counts, sums, transparent, background, counted, outside };
   };
   let hist = build();
   if (bg.length && hist.counted < 0.08 * (total - hist.transparent)) {
@@ -120,7 +154,7 @@ export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: Ex
     hist = build();
   }
   const { counts, sums, counted } = hist;
-  if (!counted) return { swatches: [], total, counted, transparent: hist.transparent, background: hist.background, notes: [...notes, 'No pixels left to measure (all transparent or left out).'] };
+  if (!counted) return { swatches: [], total, counted, transparent: hist.transparent, background: hist.background, outside: hist.outside, notes: [...notes, 'No pixels left to measure (all transparent or left out).'] };
 
   // one weighted point per used histogram bin, at the exact mean colour of its pixels
   const used: number[] = [];
@@ -184,7 +218,7 @@ export const extractPalette = (d: Uint8ClampedArray, w: number, h: number, o: Ex
       const s = toGamut(color('oklab', c.p), 'srgb').coords;
       return { rgb: s.map((v) => Math.round(v * 255)) as [number, number, number], oklab: c.p, share: c.n / counted, pixels: c.n };
     });
-  return { swatches, total, counted, transparent: hist.transparent, background: hist.background, notes };
+  return { swatches, total, counted, transparent: hist.transparent, background: hist.background, outside: hist.outside, notes };
 };
 
 /** Weighted k-means with a k-means++ start and a fixed seed (same input → same result). */

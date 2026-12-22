@@ -35,6 +35,37 @@ function ZipConfigPanel({ id, config }: { id: string; config: Record<string, any
   );
 }
 
+// ── Output format for the colour-palette node ──────────────────────────────────
+const PALETTE_FORMATS = [
+  ['css', 'CSS variables'],
+  ['scss', 'SCSS'],
+  ['json', 'JSON'],
+  ['dtcg', 'Design tokens (DTCG)'],
+  ['tw4', 'Tailwind 4'],
+  ['tw3', 'Tailwind 3'],
+  ['hex', 'HEX list'],
+  ['swift', 'SwiftUI'],
+  ['flutter', 'Flutter'],
+  ['android', 'Android XML'],
+  ['gpl', 'GIMP palette'],
+] as const;
+function PaletteConfigPanel({ id, config }: { id: string; config: Record<string, any> }) {
+  const updateNodeData = usePipelineStore(s => s.updateNodeData);
+  return (
+    <div className="mb-3 space-y-1.5">
+      <label htmlFor={`${id}-format`} className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Output format</label>
+      <select
+        id={`${id}-format`}
+        value={config.format ?? 'css'}
+        onChange={(e) => updateNodeData(id, { config: { ...config, format: e.target.value } })}
+        className="w-full h-8 text-xs px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+      >
+        {PALETTE_FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
+}
+
 // ── Output preview helper ─────────────────────────────────────────────────────
 function OutputPreview({ output, toolId }: { output: any; toolId: string }) {
   if (toolId === 'qr-generator' && Array.isArray(output)) {
@@ -148,7 +179,7 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
         <div className="mb-3">
           <textarea
             className="w-full h-16 text-xs p-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 resize-none focus:outline-none focus:ring-1 focus:ring-brand-500"
-            placeholder="Enter input here (one URL per line)..."
+                        placeholder={tool.id === 'color-palette' ? 'Paste colours or CSS, JSON, tokens…' : 'Enter input here (one URL per line)...'}
             value={input || ''}
             onChange={(e) => updateNodeData(id, { input: e.target.value })}
             disabled={isRunning}
@@ -160,6 +191,7 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
       {tool.id === 'download-zip' && (
         <ZipConfigPanel id={id} config={config} />
       )}
+      {tool.id === 'color-palette' && <PaletteConfigPanel id={id} config={config} />}
 
       {/* Output preview */}
       {isSuccess && output && (

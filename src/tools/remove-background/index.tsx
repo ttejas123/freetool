@@ -19,6 +19,9 @@ import { Editor, StageDropZone, toolbarPrimary, toolbarSecondary } from '@/compo
 import { SelectField } from '@/components/tools/Studio';
 import { Note } from '@/components/tools/PanelControls';
 import { cn } from '@/lib/utils';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { byLightness, handoffFile } from '@/lib/handoff/client';
+import { useToastStore } from '../../store/toastStore';
 import type { Alpha, Point, Raster, Rect } from './core/types';
 import { DEFAULT_REFINE, normalizeRefine, touchesColour, type Refine } from './core/refine';
 import { DEFAULT_ENGINE, ENGINES, PRESETS, applyPreset, matchPreset, normalizeEngine, presetById, type EngineSettings, type PresetId } from './core/presets';
@@ -369,6 +372,19 @@ export default function RemoveBackground() {
     },
     [adoptImage],
   );
+  // a picture and palette sent from the Colour Palette tool: the palette fills the background
+  // swatches (lightest first) and the two lightest colours become the background colours
+  const [sentPalette, setSentPalette] = useState<string[] | null>(null);
+  useHandoff('remove-background', (h) => {
+    if (h.colors.length) {
+      const light = byLightness(h.colors);
+      setSentPalette(light);
+      setDesign({ colour: light[0], colour2: light[Math.min(1, light.length - 1)] });
+    }
+    const f = handoffFile(h);
+    if (f) void openFile(f);
+    useToastStore.getState().addToast(f ? 'Your picture from Colour Palette is here. Your colours are in Design → Background.' : 'Your colours are in Design → Background.', 'success');
+  });
   useFilePaste(
     useCallback(
       (files: File[]) => {
@@ -948,6 +964,7 @@ export default function RemoveBackground() {
           bgImage={bgImage?.url ?? null}
           onPickBgImage={() => bgPickRef.current?.click()}
           onClearBgImage={clearBgImage}
+          palette={sentPalette ?? undefined}
           bgLoading={bgLoading}
         />
       ),

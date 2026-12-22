@@ -44,6 +44,10 @@ __tests__/   Node tests (npm run test:svg-tracer)
 
 Each mode in `core/modes.ts` is a full settings set plus the preprocessing it needs (for example, Signature uses an adaptive threshold with a 41 px window and leaves out the background; Artistic blurs first and fits loosely). A test checks that no two modes are identical. `unsupported()` returns, for each setting, the reason it doesn't apply to the current engine; the panels disable that control and show the reason.
 
+## From the Colour Palette tool
+
+A picture sent from Colour Palette (Open in another tool, see `src/lib/handoff`) is traced, and the palette goes onto the first trace with `applyPalette`, darkest to darkest. Later traces keep those colours, as with any colour edit. The hand-off stays in this browser and is read once.
+
 ## Dependencies and licences
 
 **No new dependencies.** The engines evaluated:

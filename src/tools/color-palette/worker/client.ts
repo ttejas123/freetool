@@ -2,7 +2,7 @@
  * Reads pixels from a picture (optionally one area, at a chosen sampling size) and runs the
  * extraction in a Web Worker. Falls back to the main thread if workers are unavailable.
  */
-import { extractPalette, type ExtractOptions, type ExtractResult } from '../engine/extract';
+import { extractPalette, focusKeep, type ExtractOptions, type ExtractResult, type Focus, type FocusMask } from '../engine/extract';
 
 export interface Region {
   /** Fractions of the picture, 0–1. */
@@ -59,20 +59,21 @@ export const samplePixels = (src: ImageBitmap, size: number, region: Region | nu
   return { data: ctx.getImageData(0, 0, w, h).data, width: w, height: h };
 };
 
-export const extractFromImage = async (src: ImageBitmap, size: number, region: Region | null, options: ExtractOptions): Promise<ExtractResult> => {
+export const extractFromImage = async (src: ImageBitmap, size: number, region: Region | null, options: ExtractOptions, focus: Focus = 'all', mask: FocusMask | null = null): Promise<ExtractResult> => {
   const { data, width, height } = samplePixels(src, size, region);
+  const keep = focus !== 'all' && mask ? focusKeep(width, height, mask, focus, region) : null;
   const w = getWorker();
-  if (!w) return extractPalette(data, width, height, options);
+  if (!w) return extractPalette(data, width, height, options, keep);
   try {
     return await new Promise<ExtractResult>((resolve, reject) => {
       const id = nextId++;
       waiting.set(id, { resolve, reject });
-      w.postMessage({ id, data, width, height, options }, [data.buffer]);
+      w.postMessage({ id, data, width, height, options, keep }, keep ? [data.buffer, keep.buffer] : [data.buffer]);
     });
   } catch (e) {
     if ((e as Error).message !== 'worker') throw e;
     // the worker died: do it here instead (pixels were transferred, so read them again)
     const again = samplePixels(src, size, region);
-    return extractPalette(again.data, again.width, again.height, options);
+    return extractPalette(again.data, again.width, again.height, options, focus !== 'all' && mask ? focusKeep(again.width, again.height, mask, focus, region) : null);
   }
 };

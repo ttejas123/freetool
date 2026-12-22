@@ -9,7 +9,7 @@
  * All colour maths is in ./engine (CSS Color 4); nothing leaves the browser.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Blend, BookOpen, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, LayoutGrid, Moon, Redo2, Shuffle, SlidersHorizontal, Sparkles, Sun, Undo2, X } from 'lucide-react';
+import { Blend, BookOpen, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, LayoutGrid, Moon, Paintbrush, Redo2, Shuffle, SlidersHorizontal, Sparkles, Sun, Undo2, X } from 'lucide-react';
 import { useFilePaste } from '../../hooks/useFilePaste';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -40,6 +40,8 @@ import { ExportPanel } from './ui/ExportPanel';
 import { LibraryPanel, LibraryStage, useLibrary, type AnyPalette } from './ui/Library';
 import { Showcase, type ShowcaseKind } from './ui/Showcase';
 import { SystemPanel, SystemStage, useSystem, useSystemData } from './ui/System';
+import { RecolorPanel, RecolorStage, useRecolor } from './ui/Recolor';
+import { SendTo } from './ui/SendTo';
 
 type View = 'palette' | Preview | ShowcaseKind;
 const PREVIEWS: { value: Exclude<View, 'palette'>; label: string }[] = [
@@ -289,7 +291,8 @@ export default function ColorPalette() {
   const ac = useAccess();
   const gs = useGradient();
   const cs = useCompare();
-  const STAGE_TABS = ['editor', 'image', 'shades', 'access', 'gradient', 'compare', 'system', 'library'];
+  const recolorFile = useRef<HTMLInputElement>(null);
+  const STAGE_TABS = ['editor', 'image', 'recolor', 'shades', 'access', 'gradient', 'compare', 'system', 'library'];
   const pickColor = (c: Color) => {
     setPicked(c);
     lib.pushRecent([toHex(c, false)]);
@@ -298,11 +301,6 @@ export default function ColorPalette() {
     setTab(id);
     if (id && STAGE_TABS.includes(id)) setView('palette');
   };
-  useFilePaste((files) => {
-    if (!files.length) return;
-    void ex.add(files);
-    openTab('image');
-  });
 
   const flash = (key: string) => {
     setCopied(key);
@@ -348,6 +346,26 @@ export default function ColorPalette() {
 
   /* ---------- export ---------- */
   const hexes = swatches.map((s) => toHex(s.color));
+  // a stable palette for recolouring (only changes when a colour does)
+  const paletteKey = hexes.map((h) => h.slice(0, 7).toLowerCase()).join(',');
+  const rc = useRecolor(paletteKey);
+  useFilePaste((files) => {
+    if (!files.length) return;
+    // pasting on the Recolour tab opens the picture there; anywhere else it goes to Image
+    if (tab === 'recolor') return void rc.open(files[0]);
+    void ex.add(files);
+    openTab('image');
+  });
+  /** The Image tab's picture as a file, for tools that use one (PNG if the browser can't pass the original type on). */
+  const sendPicture = async () => {
+    const p = ex.active;
+    if (!p) return null;
+    const blob = await fetch(p.url).then((r) => r.blob());
+    if (['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) return { blob, name: p.name };
+    const c = new OffscreenCanvas(p.bitmap.width, p.bitmap.height);
+    c.getContext('2d')!.drawImage(p.bitmap, 0, 0);
+    return { blob: await c.convertToBlob({ type: 'image/png' }), name: p.name.replace(/\.[^.]+$/, '') + '.png' };
+  };
   const roleValue = (r: PaletteRole) => (roles[r].id ? `var(--color-${at(roles[r].id!) + 1})` : toHex(roles[r].color));
   const formats = {
     hex: () => hexes.join(', '),
@@ -597,6 +615,17 @@ export default function ColorPalette() {
       </div>
     ) : tab === 'image' && ex.active ? (
       <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={pickColor} />
+    ) : tab === 'recolor' ? (
+      <div
+        className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03]"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void rc.open(e.dataTransfer.files[0]);
+        }}
+      >
+        <RecolorStage rc={rc} onOpen={() => recolorFile.current?.click()} />
+      </div>
     ) : tab === 'shades' ? (
       <ShadesStage rows={shadeRows} cell={sh.cell} onCell={sh.setCell} />
     ) : tab === 'access' ? (
@@ -691,6 +720,26 @@ export default function ColorPalette() {
           { id: 'generate', label: 'Generate', icon: Sparkles, content: generatePanel },
           { id: 'image', label: 'Image', icon: ImageIcon, content: imagePanel },
           { id: 'editor', label: 'Editor', icon: SlidersHorizontal, content: <EditorPanel value={selected.color} onChange={(c) => setColor(selected.id, c)} /> },
+          {
+            id: 'recolor',
+            label: 'Recolour',
+            icon: Paintbrush,
+            content: (
+              <>
+                <RecolorPanel rc={rc} imagePicture={ex.active} fileRef={recolorFile} />
+                <input
+                  ref={recolorFile}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void rc.open(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </>
+            ),
+          },
           { id: 'shades', label: 'Shades', icon: Layers, content: <ShadesPanel sh={sh} rows={shadeRows} swatches={swatches} selected={selected} onAdd={(c) => addColors([c])} onReplace={(c) => setColor(selected.id, c)} /> },
           { id: 'access', label: 'Accessibility', icon: Eye, content: <AccessPanel ac={ac} swatches={swatches} names={shownNames} textId={pairText} bgId={pairBg} onApply={(id, c) => setColor(id, c)} /> },
           { id: 'gradient', label: 'Gradient', icon: Blend, content: <GradientPanel gs={gs} palette={swatches.map((s) => s.color)} /> },
@@ -701,7 +750,14 @@ export default function ColorPalette() {
             id: 'export',
             label: 'Export',
             icon: Code2,
-            content: <ExportPanel data={{ names: tokenNames, colors: swatches.map((s) => s.color), title: 'FreeTool palette' }} onPng={savePng} onUse={(c) => applyColors(c)} onAdd={addColors} readable={{ fg: primary, bg: background }} swatches={swatches.map((s) => s.color)} />,
+            content: (
+              <>
+                <ExportPanel data={{ names: tokenNames, colors: swatches.map((s) => s.color), title: 'FreeTool palette' }} onPng={savePng} onUse={(c) => applyColors(c)} onAdd={addColors} readable={{ fg: primary, bg: background }} swatches={swatches.map((s) => s.color)} />
+                <PanelSection title="Open in another tool" hint={ex.active ? 'Your palette, and the picture from the Image tab for tools that use one, go to the tool inside this browser. Nothing is uploaded.' : 'Your palette goes to the tool inside this browser. Nothing is uploaded.'}>
+                  <SendTo colors={hexes.map((h) => h.slice(0, 7).toLowerCase())} names={tokenNames} picture={ex.active ? sendPicture : null} />
+                </PanelSection>
+              </>
+            ),
           },
         ]}
         aspect={16 / 10}

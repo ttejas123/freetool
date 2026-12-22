@@ -15,6 +15,9 @@ import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, PanelSection, StageDropZone, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
 import { ColourField, SelectField } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { handoffFile } from '@/lib/handoff/client';
+import { useToastStore } from '../../store/toastStore';
 import type { Preprocess, Raster, SwatchInfo, TraceResult, TraceSettings } from './core/types';
 import { DEFAULT_PREPROCESS, changedSteps, cropRaster, flipRaster, normalizePreprocess, resizeRaster, rotateRaster } from './core/preprocess';
 import { MODES, matchMode, modeById, normalizeSettings, preprocessFor, settingsFor, type ModeId } from './core/modes';
@@ -315,7 +318,11 @@ export default function SvgTracer() {
         .then((res) => {
           if (!live) return;
           setResult(res);
-          setDoc(docFromResult(res, outSize, s.engine === 'pixel', docRef.current?.layers));
+          const made = docFromResult(res, outSize, s.engine === 'pixel', docRef.current?.layers);
+          // a palette from the Colour Palette tool goes onto the first trace (later traces keep it)
+          const pal = pendingPalette.current;
+          pendingPalette.current = null;
+          setDoc(pal ? { ...made, layers: applyPalette(made.layers, pal) } : made);
           setHistory({ past: [], future: [], tag: '', at: 0 });
           setError(null);
         })
@@ -347,6 +354,7 @@ export default function SvgTracer() {
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
+  const pendingPalette = useRef<string[] | null>(null);
   const edit = useCallback((fn: (layers: DocLayer[]) => DocLayer[], tag = '') => {
     const d = docRef.current;
     if (!d) return;
@@ -362,6 +370,15 @@ export default function SvgTracer() {
     setHistory(nh);
     setDoc(docRef.current);
   }, []);
+  useHandoff('svg-tracer', (h) => {
+    const f = handoffFile(h);
+    if (h.colors.length) {
+      if (docRef.current) edit((l) => applyPalette(l, h.colors));
+      else pendingPalette.current = h.colors;
+    }
+    if (f) void openFile(f);
+    useToastStore.getState().addToast(f ? 'Tracing your picture in your palette from Colour Palette.' : 'Open a picture: it will be traced in your palette.', 'success');
+  });
   const step = useCallback((dir: -1 | 1) => {
     const d = docRef.current;
     const h = historyRef.current;

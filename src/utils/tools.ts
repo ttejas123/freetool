@@ -97,7 +97,7 @@ export const tools: Tool[] = [
   {
     id: 'color-palette',
     name: 'Color Palette',
-    description: 'Make colour palettes from 16 styles, a colour or your photos, and edit them in any colour space.',
+    description: 'Make colour palettes from styles, a colour or your photos, build design tokens and recolour pictures.',
     category: 'Design',
     path: '/color-palette',
     icon: Palette,

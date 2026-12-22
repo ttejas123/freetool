@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { byLightness } from '@/lib/handoff/core';
+import { useToastStore } from '../../store/toastStore';
 import { Download, LayoutGrid, Palette, Shapes, Shuffle, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -422,6 +425,14 @@ export default function GeoArt() {
     setO((prev) => ({ ...prev, ...patch }));
     setStyleName(null);
   };
+  // a palette sent from the Colour Palette tool: the lightest colour is the page, the rest are tiles
+  useHandoff('geo-art', (h) => {
+    if (!h.colors.length) return;
+    const page = byLightness(h.colors)[0];
+    const tiles = h.colors.filter((c) => c !== page).slice(0, 5);
+    editOptions({ colors: [page, ...(tiles.length ? tiles : [page])], mix: tiles.length > 2 });
+    useToastStore.getState().addToast('Your palette from Colour Palette is applied.', 'success');
+  });
   const shuffle = () => change(makeArt(shapes, newSeed()));
   const undo = () => {
     if (!history.length) return;

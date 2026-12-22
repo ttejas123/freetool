@@ -62,6 +62,10 @@ How requests are handled:
 - The adjusted photo is cached. Changing only the filter's settings does not redo the adjustments.
 - If the worker can't start or crashes, the client switches to the main thread and replays the sources.
 
+## From the Colour Palette tool
+
+A palette sent from Colour Palette (Open in another tool, see `src/lib/handoff`) turns on the gradient map with the palette from dark to light. A picture sent with it opens as if uploaded. The hand-off stays in this browser and is read once.
+
 ## Licences
 
 Phase 1 adds **no new dependencies**. All processing is original code in this folder. The UI uses packages the site already has:

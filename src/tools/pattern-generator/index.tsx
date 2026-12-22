@@ -12,6 +12,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { byLightness, fitColors } from '@/lib/handoff/core';
+import { useToastStore } from '../../store/toastStore';
 import { ChevronLeft, ChevronRight, ClipboardCopy, Dices, Download, FileDown, Grid3x3, Heart, Maximize2, Palette, SlidersHorizontal } from 'lucide-react';
 import { SEOHelmet } from '@/components/SEOHelmet';
 import { Editor, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
@@ -136,6 +139,14 @@ export default function PatternGenerator() {
   const repeat = repeatSize(def, config);
 
   const update = useCallback((patch: Partial<PatternConfig>) => setSaved((prev) => ({ ...prev, config: { ...prev.config, ...patch } })), [setSaved]);
+  // a palette sent from the Colour Palette tool: the lightest colour is the background
+  useHandoff('pattern-generator', (h) => {
+    if (!h.colors.length) return;
+    const bg = byLightness(h.colors)[0];
+    const rest = h.colors.filter((c) => c !== bg);
+    update({ background: bg, colors: fitColors(rest.length ? rest : [bg], 5) });
+    useToastStore.getState().addToast('Your palette from Colour Palette is applied.', 'success');
+  });
   const setPref = useCallback(<K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v })), [setPrefs]);
 
   const locksRef = useRef(locks);
