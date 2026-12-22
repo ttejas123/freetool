@@ -230,10 +230,14 @@ export const sampleAnimation = async (): Promise<Imported> => {
 
 export type Fit = 'contain' | 'cover' | 'stretch';
 
+/** A background: 'transparent', a colour, or a function that paints one (gradient, picture). */
+export type Paint = string | ((ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, W: number, H: number) => void);
+
 /** Draws an asset into a W×H context using the fit mode and background. */
-export const drawFrame = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, a: Asset, W: number, H: number, fit: Fit, background: string) => {
+export const drawFrame = (ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, a: Asset, W: number, H: number, fit: Fit, background: Paint) => {
   ctx.clearRect(0, 0, W, H);
-  if (background !== 'transparent') {
+  if (typeof background === 'function') background(ctx, W, H);
+  else if (background !== 'transparent') {
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, W, H);
   }

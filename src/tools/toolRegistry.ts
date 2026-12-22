@@ -292,6 +292,7 @@ export const toolRegistry: RegistryTool[] = [
       { question: "Which hash should I use?", answer: "SHA-256. MD5 and SHA-1 are fine for quick file checks but are not safe for security." },
       { question: "Can I check a downloaded file?", answer: "Yes. Add the file, open Verify and paste the hash from the website. It tells you if they match." },
       { question: "What is HMAC?", answer: "A hash signed with a secret key. APIs and webhooks use it to prove a message is real. Open Secret key to make one." },
+      { question: "Can I add moving text, stickers and transitions?", answer: "Yes. Under Layers add text, shapes, emoji, pictures or a watermark, drag them on the picture, and pick how they come in, keep moving and go out. Keyframes move a layer along a path. Under Transitions pick from 31 transitions between frames. Templates give ready starting points." },
       { question: "Are my files uploaded?", answer: "No. Hashing runs in your browser; your text and files never leave your device." }
     ]
   },
@@ -359,10 +360,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'image-to-gif',
     name: 'GIF Maker',
-    description: 'Make GIFs from images, videos, sprite sheets or other GIFs.',
+    description: 'Make GIFs from images, videos, text or other GIFs, with moving text and transitions.',
     path: 'image-to-gif',
     category: 'Media',
-    tags: ['image', 'gif', 'convert', 'animation', 'slideshow', 'video to gif', 'gif maker', 'sprite sheet', 'gif editor'],
+    tags: ['image', 'gif', 'convert', 'animation', 'slideshow', 'video to gif', 'gif maker', 'sprite sheet', 'gif editor', 'text to gif', 'transitions'],
     inputType: ['image'],
     outputType: ['image'],
     icon: ImagePlay,
@@ -373,6 +374,7 @@ export const toolRegistry: RegistryTool[] = [
       { question: "What can I turn into a GIF?", answer: "Several images, a video clip (you pick the start and end), a sprite sheet, or an existing GIF, animated WebP or APNG that you want to edit. You can mix them in one animation." },
       { question: "How do I change the speed?", answer: "Under Timing, set the frames per second for every frame, or the playback speed. To hold one frame longer, select it and change ‘Shows for’ on the right." },
       { question: "How do I make the GIF smaller?", answer: "Under Export, pick Small, use fewer colours, a smaller output size, or keep every second frame. The size shown after you create the GIF is the real file size, not a guess." },
+      { question: "Can I add moving text, stickers and transitions?", answer: "Yes. Under Layers add text, shapes, emoji, pictures or a watermark, drag them on the picture, and pick how they come in, keep moving and go out. Keyframes move a layer along a path. Under Transitions pick from 31 transitions between frames. Templates give ready starting points." },
       { question: "Are my files uploaded?", answer: "No. Everything, including the GIF encoding, runs in your browser. Your images and videos never leave your device." }
     ]
   },
@@ -710,6 +712,7 @@ export const toolRegistry: RegistryTool[] = [
       { question: "Which formats can it read and write?", answer: "It reads CSV, TSV, JSON, JSON Lines, Excel (.xlsx, .xls, .ods) and Parquet. It writes all of those plus Markdown, HTML, SQL, XML and YAML." },
       { question: "Can I paste a table from Excel or Google Sheets?", answer: "Yes. Copy the cells and paste them in. They come in as tab-separated text, and it's detected automatically." },
       { question: "What happens to nested JSON?", answer: "Nested objects become columns like address.city, so they fit a table. Turn on Nest dotted names to rebuild them when you save as JSON, YAML or XML." },
+      { question: "Can I add moving text, stickers and transitions?", answer: "Yes. Under Layers add text, shapes, emoji, pictures or a watermark, drag them on the picture, and pick how they come in, keep moving and go out. Keyframes move a layer along a path. Under Transitions pick from 31 transitions between frames. Templates give ready starting points." },
       { question: "Are my files uploaded?", answer: "No. Everything is read and converted in your browser, so private data stays on your device." }
     ]
   },

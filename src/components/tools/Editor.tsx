@@ -141,6 +141,8 @@ export const Editor = ({
   hints = 'text',
   side,
   sideLabel = 'Settings',
+  tab,
+  onTab,
 }: {
   tabs: EditorTab[];
   /** 'info' puts every panel hint behind a small ⓘ instead of showing the text. */
@@ -161,8 +163,16 @@ export const Editor = ({
   canvasClassName?: string;
   footer?: React.ReactNode;
   defaultTab?: string;
+  /** Optional: control which panel is open (null = closed). */
+  tab?: string | null;
+  onTab?: (id: string | null) => void;
 }) => {
-  const [open, setOpen] = useState<string | null>(defaultTab ?? tabs[0]?.id ?? null);
+  const [own, setOwn] = useState<string | null>(defaultTab ?? tabs[0]?.id ?? null);
+  const open = tab !== undefined ? tab : own;
+  const setOpen = (id: string | null) => {
+    if (tab === undefined) setOwn(id);
+    onTab?.(id);
+  };
   const active = tabs.find((t) => t.id === open);
   const { ref, size } = useFit(aspect);
   const desktop = useDesktop();

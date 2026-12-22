@@ -5,13 +5,15 @@
  * reorder the selected frames (mouse or touch), a time ruler to scrub, and card zoom.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Copy, FlipHorizontal2, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowRightLeft, Copy, FlipHorizontal2, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { transitionName, type Transition } from '../core/transitions';
 
 export interface TimelineFrame {
   id: string;
   asset: string;
   duration: number;
+  transition?: Transition;
 }
 
 const iconBtn = 'w-8 h-8 grid place-items-center rounded-lg text-gray-600 dark:text-gray-300 hover:bg-ft-mist dark:hover:bg-white/10 disabled:opacity-40 disabled:pointer-events-none';
@@ -29,6 +31,7 @@ export const Timeline = ({
   onDelete,
   onReverse,
   onAdd,
+  onTransition,
 }: {
   frames: TimelineFrame[];
   thumbs: Record<string, string>;
@@ -42,6 +45,8 @@ export const Timeline = ({
   onDelete: () => void;
   onReverse: () => void;
   onAdd: () => void;
+  /** Clicked a transition marker (after frame i). */
+  onTransition?: (i: number) => void;
 }) => {
   const [zoom, setZoom] = useState(84);
   const strip = useRef<HTMLDivElement>(null);
@@ -136,7 +141,7 @@ export const Timeline = ({
       <div className="flex items-center gap-1 px-2 sm:px-3 pt-2">
         <span className="mr-auto pl-1 text-[13px] text-gray-500 dark:text-gray-400 tabular-nums">
           {selected.size > 1 ? `${selected.size} selected · ` : ''}
-          {frames.length} frames · {fmt(total)}
+          {frames.length} frame{frames.length === 1 ? '' : 's'} · {fmt(total)}
         </span>
         <button type="button" className={iconBtn} onClick={onDuplicate} disabled={!selected.size} title="Duplicate (Ctrl+D)" aria-label="Duplicate selected frames">
           <Copy className="w-4 h-4" />
@@ -210,6 +215,19 @@ export const Timeline = ({
                   <span>{fmt(f.duration)}</span>
                 </span>
               </div>
+              {f.transition && (
+                <span className="relative w-0 -mx-1 self-center z-10" style={{ marginTop: -26 }}>
+                  <button
+                    type="button"
+                    onClick={() => onTransition?.(i)}
+                    title={`${i === frames.length - 1 ? 'Back to the first frame' : 'Transition'}: ${transitionName(f.transition.kind)}, ${(f.transition.ms / 1000).toFixed(1)} s`}
+                    aria-label={`Transition after frame ${i + 1}: ${transitionName(f.transition.kind)}`}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-ft-purple text-white grid place-items-center ring-2 ring-white dark:ring-[#0b0b0b] hover:scale-110 transition-transform"
+                  >
+                    <ArrowRightLeft className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
             </React.Fragment>
           );
         })}

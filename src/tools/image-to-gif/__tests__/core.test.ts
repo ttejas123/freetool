@@ -191,7 +191,7 @@ test('frame skipping and duplicate folding keep the total time', () => {
   assert.deepEqual(kept.map((f) => f.k), [1, 4, 7]);
   assert.equal(totalMs(kept), totalMs(frames));
   const a = blocks(20, 20, 0);
-  const { frames: folded, removed } = foldDuplicates([a, { ...a }, blocks(20, 20, 4), { ...blocks(20, 20, 4) }], 0.5);
+  const { frames: folded, removed } = foldDuplicates([a, { ...a }, blocks(20, 20, 4), { ...blocks(20, 20, 4) }]);
   assert.equal(removed, 2);
   assert.equal(totalMs(folded), 320);
 });

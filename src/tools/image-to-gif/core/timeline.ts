@@ -98,12 +98,28 @@ export const frameDifference = (a: Rgba, b: Rgba, step = 1) => {
   return s / Math.max(1, n);
 };
 
-/** Folds frames that look the same as the one before (difference ≤ tolerance) into it, adding their time. */
-export const foldDuplicates = <T extends Rgba & { duration: number }>(frames: T[], tolerance: number): { frames: T[]; removed: number } => {
+/** Number of pixels where any channel differs by more than `threshold`. */
+export const changedPixels = (a: Rgba, b: Rgba, threshold: number) => {
+  if (a.width !== b.width || a.height !== b.height) return a.width * a.height;
+  let n = 0;
+  const d1 = a.data;
+  const d2 = b.data;
+  for (let i = 0; i < d1.length; i += 4)
+    if (Math.abs(d1[i] - d2[i]) > threshold || Math.abs(d1[i + 1] - d2[i + 1]) > threshold || Math.abs(d1[i + 2] - d2[i + 2]) > threshold || Math.abs(d1[i + 3] - d2[i + 3]) > threshold) n++;
+  return n;
+};
+
+/**
+ * Folds frames that look the same as the one before into it, adding their time.
+ * "The same" = almost no pixel changed by more than `threshold` per channel: small sharp changes
+ * (a typed letter) are kept, while faint noise from re-encoding is ignored.
+ */
+export const foldDuplicates = <T extends Rgba & { duration: number }>(frames: T[], threshold = 24): { frames: T[]; removed: number } => {
   const out: T[] = [];
   for (const f of frames) {
     const last = out[out.length - 1];
-    if (last && frameDifference(last, f, 2) <= tolerance) last.duration += f.duration;
+    const allowed = Math.max(2, Math.floor(f.width * f.height * 0.0002));
+    if (last && changedPixels(last, f, threshold) <= allowed) last.duration += f.duration;
     else out.push({ ...f });
   }
   return { frames: out, removed: frames.length - out.length };

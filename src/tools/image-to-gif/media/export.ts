@@ -1,7 +1,12 @@
 /* Turning the timeline into output frames (browser only), and the PNG-frames ZIP. */
-import { foldDuplicates, sequence, skipFrames, type Playback } from '../core/timeline';
+import { loadFont } from '@/components/tools/fonts';
+import { activity, type Layer } from '../core/layers';
+import { plan, planTotal } from '../core/plan';
+import { foldDuplicates, skipFrames, type Playback } from '../core/timeline';
+import type { Transition } from '../core/transitions';
 import type { Dither, PaletteMode, TimedFrame } from '../core/types';
-import { LIMITS, drawFrame, type Asset, type Fit } from './import';
+import { Compositor, type Look } from './compose';
+import { LIMITS, type Asset } from './import';
 
 export type Format = 'gif' | 'zip';
 export type Quality = 'high' | 'balanced' | 'small' | 'custom';
@@ -31,34 +36,54 @@ export const QUALITY: Record<Exclude<Quality, 'custom'>, Pick<ExportSettings, 'c
 
 export const DEFAULT_EXPORT: ExportSettings = { format: 'gif', quality: 'balanced', ...QUALITY.balanced, dedupe: true, optimize: true, name: 'animation' };
 
-export interface Project {
-  width: number;
-  height: number;
-  fit: Fit;
-  background: string;
+export interface Project extends Look {
   playback: Playback;
   loop: number;
+  /** Layers, bottom first. */
+  layers: Layer[];
+  /** Frames per second for transitions and moving layers. */
+  smooth: number;
 }
+
+export interface StudioFrame {
+  id: string;
+  asset: string;
+  duration: number;
+  /** Transition into the next frame (the last frame's leads back to the first on loop). */
+  transition?: Transition;
+}
+
+/** The plan for a project: every picture it shows, with times. */
+export const planFor = (frames: StudioFrame[], p: Project) =>
+  plan({
+    durations: frames.map((f) => f.duration),
+    transitions: frames.map((f) => f.transition),
+    playback: p.playback,
+    loop: p.loop,
+    smooth: p.smooth,
+    activity: p.layers.length ? (total) => activity(p.layers, total) : undefined,
+  });
+
+/** Makes sure the fonts used by text layers are ready to draw. */
+export const fontsReady = (layers: Layer[]) => Promise.all(layers.flatMap((l) => (l.kind === 'text' ? [loadFont(l.font, l.weight).catch(() => undefined)] : [])));
 
 export const outputSize = (p: Project, ex: ExportSettings) => ({ w: Math.max(1, Math.round((p.width * ex.scale) / 100)), h: Math.max(1, Math.round((p.height * ex.scale) / 100)) });
 
-/** Renders every step of the playback sequence at the output size. */
-export const buildFrames = async (frames: { asset: string; duration: number }[], assets: Map<string, Asset>, p: Project, ex: ExportSettings, onProgress?: (f: number) => void, signal?: AbortSignal) => {
+/** Renders every step of the plan at the output size. */
+export const buildFrames = async (frames: StudioFrame[], assets: Map<string, Asset>, p: Project, ex: ExportSettings, onProgress?: (f: number) => void, signal?: AbortSignal) => {
   const { w, h } = outputSize(p, ex);
-  let steps = sequence(
-    frames.map((f) => f.duration),
-    p.playback,
-  );
-  steps = skipFrames(steps, ex.skip);
-  if (steps.length * w * h > LIMITS.maxPixels) throw new Error(`That is ${steps.length} frames at ${w}×${h}, more than your browser can hold. Lower the output size or skip frames.`);
+  const all = planFor(frames, p);
+  const total = planTotal(all);
+  const steps = skipFrames(all, ex.skip);
+  if (steps.length * w * h > LIMITS.maxPixels) throw new Error(`That is ${steps.length} frames at ${w}×${h}, more than your browser can hold. Lower the output size, the smoothness, or skip frames.`);
+  await fontsReady(p.layers);
+  const comp = new Compositor(assets, p, w, h, 8);
   const c = new OffscreenCanvas(w, h);
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   const out: TimedFrame[] = [];
   for (let i = 0; i < steps.length; i++) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError');
-    const a = assets.get(frames[steps[i].index].asset);
-    if (!a) continue;
-    drawFrame(ctx, a, w, h, p.fit, p.background);
+    comp.render(ctx, steps[i], frames, p.layers, total);
     const d = ctx.getImageData(0, 0, w, h);
     out.push({ width: w, height: h, data: d.data, duration: steps[i].duration });
     if (i % 8 === 0) {
@@ -66,9 +91,9 @@ export const buildFrames = async (frames: { asset: string; duration: number }[],
       await new Promise((r) => setTimeout(r, 0));
     }
   }
+  comp.dispose();
   if (!ex.dedupe) return { frames: out, removed: 0 };
-  // tolerance of ~1 level per channel catches re-encoded duplicates without merging real motion
-  return foldDuplicates(out, 0.75);
+  return foldDuplicates(out);
 };
 
 /** PNG frames in a ZIP, with a timing.json describing each frame. */
