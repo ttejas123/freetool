@@ -7,7 +7,7 @@ import { applyAdjustments, isNeutral, type Adjustments } from '../engine/adjust'
 import { paramsFor } from '../engine/registry';
 import { cloneImg } from '../engine/util';
 import type { Img } from '../engine/types';
-import type { Channel, FromWorker, ToWorker } from './protocol';
+import type { Channel, FromWorker, SubjectMask, ToWorker } from './protocol';
 
 type Rendered = { img: Img; ms: number };
 
@@ -17,6 +17,10 @@ export interface Renderer {
   render: (channel: Channel, state: EditState) => Promise<Rendered | null>;
   /** Streams thumbnails; a new call cancels the previous batch. */
   thumbs: (adjust: Adjustments, ids: string[], seed: number, onThumb: (id: string, img: Img) => void) => void;
+  /** Streams preset thumbnails (whole edits); a new call cancels the previous batch. */
+  looks: (items: { id: string; state: EditState }[], onThumb: (id: string, img: Img) => void) => void;
+  /** The subject mask for "Subject" masks, or null to forget it. */
+  setSubject: (mask: SubjectMask | null) => void;
   /** 'worker' or 'main thread', shown in the footer for transparency. */
   readonly mode: 'worker' | 'main';
   dispose: () => void;
@@ -34,6 +38,8 @@ const workerRenderer = (onFail: () => void): Renderer | null => {
   let seq = 0;
   let batch = 0;
   let onThumb: ((id: string, img: Img) => void) | null = null;
+  let lookBatch = 0;
+  let onLook: ((id: string, img: Img) => void) | null = null;
   // every request waits here; a result settles its own request and every older one (those were skipped)
   const waiting: Record<Channel, Map<number, (r: Rendered | null) => void>> = { preview: new Map(), full: new Map() };
   const settle = (ch: Channel, id: number, r: Rendered | null) => {
@@ -61,7 +67,9 @@ const workerRenderer = (onFail: () => void): Renderer | null => {
         settle(ch, m.id, null);
       }
     } else if (m.type === 'thumb') {
-      if (m.batch === batch) onThumb?.(m.filterId, m.img);
+      if (m.lane === 'look') {
+        if (m.batch === lookBatch) onLook?.(m.filterId, m.img);
+      } else if (m.batch === batch) onThumb?.(m.filterId, m.img);
     } else console.error('Thumbnail failed:', m.message);
   };
   return {
@@ -81,6 +89,12 @@ const workerRenderer = (onFail: () => void): Renderer | null => {
       onThumb = cb;
       post({ type: 'thumbs', batch, adjust, ids, seed });
     },
+    looks: (items, cb) => {
+      lookBatch++;
+      onLook = cb;
+      post({ type: 'looks', batch: lookBatch, items });
+    },
+    setSubject: (mask) => post({ type: 'subject', mask: mask && { data: new Uint8Array(mask.data), width: mask.width, height: mask.height } }),
     dispose: () => w.terminate(),
   };
 };
@@ -90,6 +104,8 @@ const mainRenderer = (): Renderer => {
   const latest: Partial<Record<Channel, number>> = {};
   let seq = 0;
   let batch = 0;
+  let lookBatch = 0;
+  let subject: SubjectMask | null = null;
   const idle = () => new Promise((r) => setTimeout(r, 16));
   return {
     mode: 'main',
@@ -103,7 +119,7 @@ const mainRenderer = (): Renderer => {
       const src = sources[channel];
       if (latest[channel] !== id || !src) return null;
       const t = performance.now();
-      const img = render(src, state);
+      const img = render(src, state, { subject });
       return latest[channel] === id ? { img, ms: performance.now() - t } : null;
     },
     thumbs: async (adjust, ids, seed, cb) => {
@@ -117,6 +133,19 @@ const mainRenderer = (): Renderer => {
         cb(id, runFilter(base, { id, params: paramsFor(id), amount: 100 }, seed));
       }
     },
+    looks: async (items, cb) => {
+      const mine = ++lookBatch;
+      const src = sources.thumb;
+      if (!src) return;
+      for (const it of items) {
+        await idle();
+        if (lookBatch !== mine) return;
+        cb(it.id, render(src, it.state, { subject }));
+      }
+    },
+    setSubject: (mask) => {
+      subject = mask;
+    },
     dispose: () => {},
   };
 };
@@ -124,10 +153,12 @@ const mainRenderer = (): Renderer => {
 /** Prefers the worker; if it cannot start or crashes, switches to the main thread and keeps going. */
 export const createRenderer = (): Renderer => {
   const sources: Partial<Record<Channel | 'thumb', Img>> = {};
+  let subject: SubjectMask | null = null;
   let impl: Renderer;
   const fallback = () => {
     impl = mainRenderer();
     for (const [ch, img] of Object.entries(sources)) impl.setSource(ch as Channel, img!);
+    impl.setSubject(subject);
   };
   impl = (typeof Worker !== 'undefined' && workerRenderer(fallback)) || mainRenderer();
   return {
@@ -140,6 +171,11 @@ export const createRenderer = (): Renderer => {
     },
     render: (channel, state) => impl.render(channel, state),
     thumbs: (adjust, ids, seed, cb) => impl.thumbs(adjust, ids, seed, cb),
+    looks: (items, cb) => impl.looks(items, cb),
+    setSubject: (mask) => {
+      subject = mask;
+      impl.setSubject(mask);
+    },
     dispose: () => impl.dispose(),
   };
 };

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import { Copy, Download, Eye, ImageUp, Loader2, Palette, Redo2, SlidersHorizontal, Smile, Spline, Trash2, Type, Undo2, Wand2 } from 'lucide-react';
+import { Copy, Download, Eye, ImageUp, Layers as LayersIcon, Loader2, Palette, Redo2, SlidersHorizontal, Smile, Sparkles, Spline, Trash2, Type, Undo2, Wand2 } from 'lucide-react';
 import { useFilePaste } from '@/hooks/useFilePaste';
 import { useHandoff } from '@/lib/handoff/useHandoff';
 import { byLightness, handoffFile } from '@/lib/handoff/client';
@@ -12,21 +12,28 @@ import { ResetButton } from '@/components/tools/PanelControls';
 import { Switch, SliderRow, ColourField, fieldClass, rowTitle } from '@/components/tools/Studio';
 import { FontPicker, fontStack, loadFont } from '@/components/tools/fonts';
 import { cn } from '@/lib/utils';
-import { DEFAULT_ADJUST, histogram, type Adjustments, type Histogram } from './engine/adjust';
-import type { EditState } from './engine/pipeline';
+import { DEFAULT_ADJUST, histogram, isNeutral, type Adjustments, type Histogram } from './engine/adjust';
+import type { EditState, FilterLayer } from './engine/pipeline';
+import { NEW_MASK, type MaskShape, type MaskSpec, type Stroke } from './engine/mask';
+import { PRESETS, layerKey, presetFromState, presetState, randomLook, toLayer, type Preset } from './engine/presets';
 import { FILTERS, getFilter, paramsFor } from './engine/registry';
 import type { Img, ParamValue, Params } from './engine/types';
 import { createRenderer, type Renderer } from './worker/client';
 import { FilterBrowser, type CategoryPick } from './ui/FilterBrowser';
 import { AdjustPanel, BalancePanel, CurvesEditor, FilterSettings, GradientPanel, HistogramView, LevelsPanel } from './ui/controls';
 import { Viewport, type CompareMode, type ViewportHandle } from './ui/Viewport';
+import { LayerBlend, LayersPanel, layerName } from './ui/Layers';
+import { DEFAULT_BRUSH, MaskOverlay, MaskPanel, type Brush, type MaskTool, type SubjectState } from './ui/Masks';
+import { PresetsPanel, usePresetStore } from './ui/Presets';
+import { useSubjects } from '../color-palette/ui/subject';
 
 /*
- * Image Filter: 127 filters, pro adjustments (light, colour, detail, curves, levels, colour
- * balance, gradient map), text and stickers, in the Canva-style editor.
- *   left:   Filters / Adjust / Tone / Colour / Text / Stickers
- *   middle: the photo, with zoom, pan, full screen and before/after compare
- *   right:  settings of the chosen filter and a live histogram
+ * Image Filter: 127 filters in a non-destructive stack (each layer with intensity, opacity, blend
+ * mode and mask), 56 presets plus your own, pro adjustments (light, colour, detail, curves,
+ * levels, colour balance, gradient map), text and stickers, in the Canva-style editor.
+ *   left:   Presets / Filters / Layers / Adjust / Tone / Colour / Text / Stickers
+ *   middle: the photo, with zoom, pan, full screen, before/after compare and mask drawing
+ *   right:  the selected layer: filter settings, opacity and blend, mask; and a live histogram
  * All pixel work runs in a Web Worker (main thread as fallback). The photo is never uploaded.
  */
 
@@ -44,13 +51,14 @@ type Element = {
   bold: boolean;
   aspect: number; // width ÷ height, images only
 };
-type FilterPick = { id: string; params: Params; amount: number };
-type Edit = { adjust: Adjustments; filter: FilterPick | null };
+type Edit = { adjust: Adjustments; layers: FilterLayer[] };
 type Snapshot = { edit: Edit; elements: Element[] };
 type Format = 'png' | 'jpg' | 'webp' | 'avif';
 
 const EMOJIS = ['✨', '❤️', '🔥', '⭐', '🌈', '🎉', '💯', '😍', '😎', '🥳', '👍', '🙌', '💜', '🌸', '🌿', '☀️', '🌙', '⚡', '🎨', '📸', '🚀', '💎', '🍀', '🎵'];
-const EDIT: Edit = { adjust: DEFAULT_ADJUST, filter: null };
+const EDIT: Edit = { adjust: DEFAULT_ADJUST, layers: [] };
+/** Long edge of the small photo copy used to draw masks on screen and to pick colours. */
+const MASK_SRC_MAX = 420;
 /** Long edge of the live preview, of the thumbnails, and the largest export. */
 const PREVIEW_MAX = 1600;
 const THUMB_MAX = 200;
@@ -116,6 +124,14 @@ export default function ImageFilter() {
   const [hist, setHist] = useState<Histogram | null>(null);
   const [ms, setMs] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [tab, setTab] = useState<string | null>('filters');
+  const [selLayer, setSelLayer] = useState<string | null>(null);
+  const [maskTool, setMaskTool] = useState<MaskTool>('none');
+  const [brush, setBrush] = useState<Brush>(DEFAULT_BRUSH);
+  const [showMask, setShowMask] = useState(false);
+  const [applied, setApplied] = useState<string | null>(null);
+  const [lookThumbs, setLookThumbs] = useState<Record<string, string>>({});
+  const [lookOrder, setLookOrder] = useState<string[]>([]);
 
   const view = useRef<ViewportHandle>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -129,12 +145,19 @@ export default function ImageFilter() {
   const renderer = useRef<Renderer | null>(null);
   const fullSource = useRef<HTMLImageElement | null>(null);
   const memory = useRef(new Map<string, { params: Params; amount: number }>());
+  const lookDone = useRef(new Set<string>());
+  const presets = usePresetStore();
+  const subjects = useSubjects();
 
   const sel = elements.find((e) => e.id === selected) ?? null;
   const update = (id: string, patch: Partial<Element>) => setElements((list) => list.map((e) => (e.id === id ? { ...e, ...patch } : e)));
 
-  const state: EditState = useMemo(() => ({ adjust: edit.adjust, layers: edit.filter ? [{ id: edit.filter.id, params: edit.filter.params, amount: edit.filter.amount }] : [], seed: SEED }), [edit]);
-  const key = useMemo(() => JSON.stringify(state), [state]);
+  const layer = edit.layers.find((l) => l.key === selLayer) ?? null;
+  const subjectMask = src ? (subjects.masks[src] ?? null) : null;
+  const state: EditState = useMemo(() => ({ adjust: edit.adjust, layers: edit.layers, seed: SEED }), [edit]);
+  // the subject mask is an input too: a "Subject" mask renders differently once it is found
+  const key = useMemo(() => JSON.stringify(state) + (subjectMask ? '|subject' : ''), [state, subjectMask]);
+  const maskSrc = useMemo(() => (img ? pixelsOf(img, MASK_SRC_MAX) : null), [img]);
   const adjustKey = useMemo(() => JSON.stringify(edit.adjust), [edit.adjust]);
 
   /* renderer and browser support */
@@ -165,6 +188,9 @@ export default function ImageFilter() {
       setFull(null);
       setPreview(null);
       setThumbs({});
+      setLookThumbs({});
+      lookDone.current = new Set();
+      setMaskTool('none');
     };
     im.src = url;
   }, []);
@@ -203,6 +229,15 @@ export default function ImageFilter() {
     r.setSource('thumb', pixelsOf(img, THUMB_MAX));
     fullSource.current = null;
   }, [img]);
+  /* the subject (for "Subject" masks): sent to the renderer before the render that needs it */
+  useEffect(() => {
+    renderer.current?.setSubject(subjectMask);
+  }, [subjectMask]);
+  const findSubject = () => {
+    if (!img || !src) return;
+    void createImageBitmap(img).then((bmp) => subjects.find(src, bmp));
+  };
+  const subjectState: SubjectState = (src && subjects.status[src]) || { state: 'idle', progress: 0, note: '' };
   const ensureFull = useCallback(() => {
     const r = renderer.current;
     if (!img || !r || fullSource.current === img) return;
@@ -267,6 +302,36 @@ export default function ImageFilter() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [img, adjustKey]);
 
+  /* live thumbnails of the presets, only while the Presets tab is open; what is on screen first */
+  const mineKey = presets.mine.map((p) => p.id).join(',');
+  const orderKey = lookOrder.join(',');
+  useEffect(() => {
+    const r = renderer.current;
+    if (!img || !r || tab !== 'presets') return;
+    const t = setTimeout(() => {
+      const all = [...presets.mine, ...PRESETS];
+      const first = new Set(orderKey.split(','));
+      const items = [...all.filter((p) => first.has(p.id)), ...all.filter((p) => !first.has(p.id))].filter((p) => !lookDone.current.has(p.id)).map((p) => ({ id: p.id, state: presetState(p, SEED) }));
+      if (!items.length) return;
+      let buf: Record<string, string> = {};
+      let raf = 0;
+      r.looks(items, (id, im) => {
+        lookDone.current.add(id);
+        buf[id] = toDataUrl(im);
+        if (!raf)
+          raf = requestAnimationFrame(() => {
+            const add = buf;
+            buf = {};
+            raf = 0;
+            setLookThumbs((p) => ({ ...p, ...add }));
+          });
+      });
+    }, 200);
+    return () => clearTimeout(t);
+    // mineKey and orderKey stand for presets.mine and lookOrder
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [img, tab, mineKey, orderKey]);
+
   /* history: a change that sits still for a moment becomes one undo step */
   useEffect(() => {
     const t = setTimeout(() => {
@@ -305,16 +370,75 @@ export default function ImageFilter() {
     restore(next);
   }, [future]);
 
-  /* filter choice: each filter remembers your settings while the photo is open */
-  const pick = (id: string | null) => {
-    setEdit((e) => {
-      if (e.filter) memory.current.set(e.filter.id, { params: e.filter.params, amount: e.filter.amount });
-      if (!id) return { ...e, filter: null };
-      const m = memory.current.get(id);
-      return { ...e, filter: { id, params: m?.params ?? paramsFor(id), amount: m?.amount ?? 100 } };
-    });
+  /*
+   * filter choice: replaces the selected layer's filter, or adds a new layer on top when no layer
+   * is selected. "Original" clears the stack. Each filter remembers your settings while the photo
+   * is open.
+   */
+  const patchLayer = (k: string, patch: Partial<FilterLayer>) => setEdit((e) => ({ ...e, layers: e.layers.map((l) => (l.key === k ? { ...l, ...patch } : l)) }));
+  const selectLayer = (k: string | null) => {
+    setSelLayer(k);
+    setMaskTool('none');
   };
-  const setParam = (k: string, v: ParamValue) => setEdit((e) => (e.filter ? { ...e, filter: { ...e.filter, params: { ...e.filter.params, [k]: v } } } : e));
+  const pick = (id: string | null) => {
+    setApplied(null);
+    if (!id) {
+      setEdit((e) => ({ ...e, layers: [] }));
+      selectLayer(null);
+      return;
+    }
+    const m = memory.current.get(id);
+    if (layer) {
+      memory.current.set(layer.id, { params: layer.params, amount: layer.amount });
+      if (layer.id === id) return;
+      patchLayer(layer.key!, { id, params: m?.params ?? paramsFor(id), amount: m?.amount ?? 100 });
+      return;
+    }
+    const added = toLayer({ id, params: m?.params, amount: m?.amount });
+    setEdit((e) => ({ ...e, layers: [...e.layers, added] }));
+    setSelLayer(added.key!);
+  };
+  const setParam = (k: string, v: ParamValue) => layer && patchLayer(layer.key!, { params: { ...layer.params, [k]: v } });
+  const moveLayer = (from: number, to: number) =>
+    setEdit((e) => {
+      const list = [...e.layers];
+      const [x] = list.splice(from, 1);
+      list.splice(to, 0, x);
+      return { ...e, layers: list };
+    });
+  const duplicateLayer = (k: string) => {
+    const i = edit.layers.findIndex((l) => l.key === k);
+    if (i < 0) return;
+    const copy = { ...edit.layers[i], key: layerKey() };
+    setEdit((e) => ({ ...e, layers: [...e.layers.slice(0, i + 1), copy, ...e.layers.slice(i + 1)] }));
+    selectLayer(copy.key);
+  };
+  const deleteLayer = (k: string) => {
+    const i = edit.layers.findIndex((l) => l.key === k);
+    if (i < 0) return;
+    const rest = edit.layers.filter((l) => l.key !== k);
+    setEdit((e) => ({ ...e, layers: e.layers.filter((l) => l.key !== k) }));
+    selectLayer(rest[Math.min(i, rest.length - 1)]?.key ?? null);
+  };
+  const setMask = (m: MaskSpec | null) => layer && patchLayer(layer.key!, { mask: m });
+  const setMaskShape = (shape: MaskShape) => layer && patchLayer(layer.key!, { mask: { ...(layer.mask ?? NEW_MASK), shape } });
+  const addStroke = (st: Stroke) => {
+    if (!layer) return;
+    // painting in with no area yet starts from nothing, so only the painted part changes
+    const base = layer.mask ?? NEW_MASK;
+    const start = st.mode === 'paint' && base.shape.kind === 'all' && !base.strokes.length && !base.invert ? { ...base, shape: { kind: 'none' } as MaskShape } : base;
+    patchLayer(layer.key!, { mask: { ...start, strokes: [...start.strokes, st] } });
+  };
+
+  /* presets */
+  const applyPreset = (p: Preset) => {
+    const st = presetState(p, SEED);
+    setEdit((e) => ({ ...e, adjust: st.adjust, layers: st.layers }));
+    selectLayer(st.layers[st.layers.length - 1]?.key ?? null);
+    setApplied(p.id);
+  };
+  const random = () => applyPreset(randomLook(Math.floor(Math.random() * 1e9)));
+  const canSave = edit.layers.length > 0 || !isNeutral(edit.adjust);
   const setAdjust = (a: Adjustments) => setEdit((e) => ({ ...e, adjust: a }));
 
   /* elements */
@@ -447,7 +571,7 @@ export default function ImageFilter() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${file.name}-${edit.filter?.id ?? 'edited'}.${format}`;
+      a.download = `${file.name}-${edit.layers[edit.layers.length - 1]?.id ?? 'edited'}.${format}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (e) {
@@ -457,7 +581,7 @@ export default function ImageFilter() {
     }
   };
 
-  const filterDef = edit.filter ? getFilter(edit.filter.id) : undefined;
+  const filterDef = layer ? getFilter(layer.id) : undefined;
   const ex = img ? exportSize(img) : null;
   const toneChanged = JSON.stringify([edit.adjust.curves, edit.adjust.levels]) !== JSON.stringify([DEFAULT_ADJUST.curves, DEFAULT_ADJUST.levels]);
 
@@ -465,7 +589,56 @@ export default function ImageFilter() {
 
   const noPhoto = <p className="pt-1 text-sm text-gray-500 dark:text-gray-400">Add a photo first.</p>;
 
-  const filtersPanel = <FilterBrowser selected={edit.filter?.id ?? null} onPick={pick} thumbs={thumbs} original={thumbs.__original} category={category} onCategory={setCategory} query={query} onQuery={setQuery} />;
+  const filtersPanel = (
+    <>
+      {img && edit.layers.length > 0 && (
+        <p className="mb-3 text-[13px] leading-relaxed text-gray-600 dark:text-gray-300">
+          {layer ? (
+            <>
+              Picking a filter changes <span className="font-semibold text-ft-ink dark:text-white">{layerName(layer)}</span>.{' '}
+              <button type="button" onClick={() => selectLayer(null)} className="font-medium text-ft-purple dark:text-ft-violet underline underline-offset-2">
+                Add a new layer instead
+              </button>
+            </>
+          ) : (
+            'Picking a filter adds a new layer on top.'
+          )}
+        </p>
+      )}
+      <FilterBrowser selected={layer?.id ?? (edit.layers.length ? '' : null)} onPick={pick} thumbs={thumbs} original={thumbs.__original} category={category} onCategory={setCategory} query={query} onQuery={setQuery} />
+    </>
+  );
+
+  const presetsPanel = (
+    <PresetsPanel
+      store={presets}
+      thumbs={lookThumbs}
+      active={applied}
+      hasPhoto={!!img}
+      canSave={canSave}
+      onApply={applyPreset}
+      onSave={(name) => presets.save(presetFromState(name, edit))}
+      onRandom={random}
+      onGroup={setLookOrder}
+    />
+  );
+
+  const layersPanel = (
+    <LayersPanel
+      layers={edit.layers}
+      selected={layer?.key ?? null}
+      thumbs={thumbs}
+      onSelect={(k) => selectLayer(k === selLayer ? null : k)}
+      onToggle={(k) => patchLayer(k, { visible: edit.layers.find((l) => l.key === k)?.visible === false })}
+      onMove={moveLayer}
+      onDuplicate={duplicateLayer}
+      onDelete={deleteLayer}
+      onAdd={() => {
+        selectLayer(null);
+        setTab('filters');
+      }}
+    />
+  );
 
   const adjustPanel = <AdjustPanel adjust={edit.adjust} onChange={setAdjust} />;
 
@@ -607,21 +780,31 @@ export default function ImageFilter() {
     </>
   );
 
-  /* right panel: the chosen filter's settings, and the histogram (desktop) */
+  /* right panel: the selected layer (filter settings, opacity and blend, mask), and the histogram (desktop) */
   const side = img ? (
     <div>
-      {filterDef && edit.filter ? (
-        <FilterSettings
-          filter={filterDef}
-          params={edit.filter.params}
-          amount={edit.filter.amount}
-          onParam={setParam}
-          onAmount={(amount) => setEdit((e) => (e.filter ? { ...e, filter: { ...e.filter, amount } } : e))}
-          onReset={() => setEdit((e) => (e.filter ? { ...e, filter: { ...e.filter, params: paramsFor(e.filter.id), amount: 100 } } : e))}
-          onRemove={() => pick(null)}
-        />
+      {filterDef && layer ? (
+        <>
+          <FilterSettings
+            filter={filterDef}
+            params={layer.params}
+            amount={layer.amount}
+            onParam={setParam}
+            onAmount={(amount) => patchLayer(layer.key!, { amount })}
+            onReset={() => patchLayer(layer.key!, { params: paramsFor(layer.id), amount: 100 })}
+            onRemove={() => deleteLayer(layer.key!)}
+          />
+          <div className="mt-4 border-t border-gray-100 dark:border-white/10 pt-3">
+            <h3 className={cn(rowTitle, 'text-[15px]')}>Layer</h3>
+            <LayerBlend layer={layer} onChange={(patch) => patchLayer(layer.key!, patch)} />
+          </div>
+          <div className="mt-2 border-t border-gray-100 dark:border-white/10 pt-3">
+            <h3 className={cn(rowTitle, 'text-[15px]')}>Mask</h3>
+            <MaskPanel mask={layer.mask} onChange={setMask} tool={maskTool} onTool={setMaskTool} brush={brush} onBrush={setBrush} subject={subjectState} onFindSubject={findSubject} show={showMask} onShow={setShowMask} />
+          </div>
+        </>
       ) : (
-        <p className="text-sm text-gray-500 dark:text-gray-400 lg:pt-1">Pick a filter to see its settings here.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400 lg:pt-1">{edit.layers.length ? 'Select a layer to change it.' : 'Pick a filter or a preset to see its settings here.'}</p>
       )}
       <div className="hidden lg:block mt-5 pt-4 border-t border-gray-100 dark:border-white/10">
         <h3 className={cn(rowTitle, 'text-[15px] mb-2.5')}>Histogram</h3>
@@ -677,18 +860,37 @@ export default function ImageFilter() {
       )}
     </div>
   ));
+  const maskOverlay = layer && img && (maskTool !== 'none' || (showMask && layer.mask)) && (
+    <MaskOverlay
+      mask={layer.mask}
+      tool={maskTool}
+      brush={brush}
+      show={showMask || maskTool !== 'none'}
+      source={maskSrc}
+      subject={subjectMask}
+      aspect={img.naturalWidth / img.naturalHeight}
+      onShape={setMaskShape}
+      onStroke={addStroke}
+      onPick={(color) => layer.mask?.shape.kind === 'color' && setMaskShape({ ...layer.mask.shape, color })}
+      onDone={() => setMaskTool('none')}
+    />
+  );
 
   return (
     <div className="w-full">
       <SEOHelmet
-        title="Image Filter — 120+ Photo Filters, Curves and Pro Adjustments Online"
-        description="Over 120 photo filters, from film looks and sketches to halftone, glitch and pixel art, plus curves, levels, colour balance, text and stickers. Free, private and in your browser: nothing is uploaded."
+        title="Image Filter — 120+ Photo Filters, Layers, Masks and Presets Online"
+        description="Over 120 photo filters you can stack as layers with blend modes and masks, 56 presets plus your own, curves, levels, colour balance, text and stickers. Free, private and in your browser: nothing is uploaded."
       />
       <Editor
         hints="info"
         fill={!!img}
+        tab={tab}
+        onTab={setTab}
         tabs={[
+          { id: 'presets', label: 'Presets', icon: Sparkles, content: presetsPanel },
           { id: 'filters', label: 'Filters', icon: Wand2, content: filtersPanel },
+          { id: 'layers', label: 'Layers', icon: LayersIcon, content: img ? layersPanel : noPhoto },
           { id: 'adjust', label: 'Adjust', icon: SlidersHorizontal, content: img ? adjustPanel : noPhoto },
           { id: 'tone', label: 'Tone', icon: Spline, content: img ? tonePanel : noPhoto },
           { id: 'colour', label: 'Colour', icon: Palette, content: img ? colourPanel : noPhoto },
@@ -696,7 +898,7 @@ export default function ImageFilter() {
           { id: 'stickers', label: 'Stickers', icon: Smile, content: stickersPanel },
         ]}
         side={side}
-        sideLabel="Filter settings"
+        sideLabel="Layer settings"
         aspect={img ? img.naturalWidth / img.naturalHeight : 4 / 3}
         toolbar={
           img ? (
@@ -771,7 +973,12 @@ export default function ImageFilter() {
               originalSrc={src}
               compare={compare}
               holding={holding}
-              overlay={overlay}
+              overlay={
+                <>
+                  {overlay}
+                  {maskOverlay}
+                </>
+              }
               boxRef={boxRef}
               onBackground={() => setSelected(null)}
               onZoom={setZoom}

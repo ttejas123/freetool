@@ -506,10 +506,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'image-filter',
     name: 'Image Filter',
-    description: '127 photo filters, from film looks and sketches to halftone, glitch and pixel art, plus curves, levels, colour balance, text and stickers.',
+    description: '127 photo filters you can stack as layers with blend modes and masks, 56 presets, curves, levels, colour balance, text and stickers.',
     path: 'image-filter',
     category: 'Creative',
-    tags: ['filter', 'photo filter', 'halftone', 'dither', 'sketch', 'vintage', 'glitch', 'curves', 'levels', 'image', 'effects', 'photo edit'],
+    tags: ['filter', 'photo filter', 'halftone', 'dither', 'sketch', 'vintage', 'glitch', 'curves', 'levels', 'image', 'effects', 'photo edit', 'layers', 'mask', 'blend modes', 'presets'],
     inputType: ['image'],
     outputType: ['image'],
     icon: Wand2,
@@ -518,6 +518,9 @@ export const toolRegistry: RegistryTool[] = [
     faqIcon: Wand2,
     faq: [
       { question: "What kind of effects can I apply?", answer: "127 filters in 12 groups: photo basics, cinematic, retro and film, colour, painting, pencil and ink, halftone and print, pixel and dither, glitch, blur, distort, and texture and light. Every filter has its own settings, and you can add pro adjustments (exposure, shadows, highlights, clarity and more), curves, levels, colour balance, gradient maps, text and stickers." },
+      { question: "Can I combine filters?", answer: "Yes. Every filter is a layer in a stack (the Layers tab). Each layer has its own intensity, opacity and blend mode (multiply, screen, overlay, soft light and more), can be hidden, duplicated, deleted or dragged into a new order, and works on the result of the layers below. Your photo itself never changes, and undo covers every step." },
+      { question: "Can I apply a filter to only part of the photo?", answer: "Yes. Give any layer a mask: a box, oval, radial or linear gradient, a shape you click out, a colour range, or the main subject (found by the Background Remover's AI on your device). Paint the effect in or erase it with a brush, then invert, grow, shrink or soften the edge." },
+      { question: "Can I save my own presets?", answer: "Yes. Save the current look under a name on the Presets tab. It is kept in this browser only, and you can delete it, favourite it, or export your presets as a JSON file and import them elsewhere." },
       { question: "Does the filter change my photo's resolution?", answer: "No. The preview is made from a smaller copy so sliders stay quick, but Download runs the same filter on the full photo (up to 8192 px on the long side), and sizes in the settings scale with it, so the result looks like the preview." },
       { question: "Is my photo uploaded?", answer: "Never. All the work happens in your browser, in a background thread on your own device. Nothing is sent to a server." },
       { question: "Is this tool free for commercial use?", answer: "Yes. The images are yours, we add no watermark and claim no rights to them." }

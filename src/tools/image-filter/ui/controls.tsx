@@ -81,13 +81,13 @@ export const FilterSettings = ({
         <button type="button" onClick={onReset} title="Reset this filter" aria-label="Reset this filter" className="w-8 h-8 grid place-items-center rounded-full text-gray-400 hover:text-ft-ink hover:bg-ft-mist dark:hover:text-white dark:hover:bg-white/10">
           <RotateCcw className="w-4 h-4" />
         </button>
-        <button type="button" onClick={onRemove} title="Remove filter" aria-label="Remove filter" className="w-8 h-8 grid place-items-center rounded-full text-gray-400 hover:text-ft-ink hover:bg-ft-mist dark:hover:text-white dark:hover:bg-white/10">
+        <button type="button" onClick={onRemove} title="Delete this layer" aria-label="Delete this layer" className="w-8 h-8 grid place-items-center rounded-full text-gray-400 hover:text-ft-ink hover:bg-ft-mist dark:hover:text-white dark:hover:bg-white/10">
           <X className="w-4 h-4" />
         </button>
       </div>
     </div>
     <div className="mt-1 border-b border-gray-100 dark:border-white/10 pb-1">
-      <RangeField id="fx-amount" label="Amount" value={amount} min={0} max={100} unit="%" onChange={onAmount} hint="Mix between your photo and the full filter." />
+      <RangeField id="fx-amount" label="Intensity" value={amount} min={0} max={100} unit="%" onChange={onAmount} hint="How strongly the filter works on the layers below it." />
     </div>
     <div className="pt-1">
       {filter.params.map((p) => (

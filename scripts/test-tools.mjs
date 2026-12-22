@@ -7,6 +7,7 @@
  *   node scripts/test-tools.mjs svg-tracer
  *   node scripts/test-tools.mjs remove-background
  *   KEEP=1 …   keeps the transpiled files for debugging
+ *   ONLY=name …  runs only test files whose name contains `name`
  */
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,7 +51,7 @@ for (const dir of SUITES[suite]) {
     mkdirSync(join(out, dir), { recursive: true });
     const target = join(out, dir, f.replace(/\.ts$/, '.mjs'));
     writeFileSync(target, js);
-    if (dir.endsWith('__tests__') && f.endsWith('.test.ts')) tests.push(target);
+    if (dir.endsWith('__tests__') && f.endsWith('.test.ts') && (!process.env.ONLY || f.includes(process.env.ONLY))) tests.push(target);
   }
 }
 
