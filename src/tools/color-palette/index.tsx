@@ -1,30 +1,40 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import chroma from 'chroma-js';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Check, Code2, Download, ImageIcon, Layout, Lightbulb, Lock, LockOpen, Monitor, Palette, Settings, Shuffle, Trash2 } from 'lucide-react';
+/*
+ * Colour Palette & Image Extractor, in the Canva-style editor.
+ *   Panels: Generate (16 kinds, seeds, length, locks, moods, describe it), Image (colours from
+ *   pictures), Editor (every colour space), Export.
+ *   Stage: the palette as big columns, the colour picker, the picture, or a live website,
+ *   dashboard or app. Right panel: the selected colour in every format, with contrast.
+ * All colour maths is in ./engine (CSS Color 4); nothing leaves the browser.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Code2, Dices, Download, ImageIcon, Redo2, Shuffle, SlidersHorizontal, Sparkles, Undo2 } from 'lucide-react';
 import { useFilePaste } from '../../hooks/useFilePaste';
 import { SEOHelmet } from '../../components/SEOHelmet';
 import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
-import { ColourField, OptionButton, fieldClass } from '@/components/tools/Studio';
+import { Choice, Toggle } from '@/components/tools/PanelControls';
+import { RangeField } from '@/components/tools/RangeField';
+import { OptionButton, fieldClass } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
+import { wcag } from './engine/contrast';
+import { formatColor, nearestName, toHex } from './engine/format';
+import { toGamut } from './engine/gamut';
+import { GENERATORS, generatePalette, getGenerator, type GeneratorId, type Season } from './engine/generate';
+import { mix } from './engine/mix';
+import { parseColor } from './engine/parse';
+import { newSeed } from './engine/random';
+import { color, convert, type Color } from './engine/spaces';
+import { ColorDetails, copyText } from './ui/ColorDetails';
+import { EditorPanel } from './ui/EditorPanel';
+import { ImagePanel, ImageStage, useExtractor, type StageTool } from './ui/Extractor';
+import { PaletteStrip, type Swatch } from './ui/PaletteStrip';
+import { Picker, type PickerMode } from './ui/Picker';
+import { PreviewComponent, type PaletteRole, type Preview } from './ui/Previews';
 
-/*
- * Colour palettes for real screens, in the Canva-style editor:
- *   panels Colours / Ideas / From image / Export on the left, a live website, dashboard or app in the middle,
- *   preview type and Shuffle in the top bar, Copy CSS and Download (PNG swatch card) on the right.
- */
+type View = 'palette' | Preview;
 
-type PaletteRole = 'primary' | 'secondary' | 'accent' | 'surface' | 'background';
-type Preview = 'website' | 'dashboard' | 'mobile';
-type Harmony = 'analogous' | 'complementary' | 'triad' | 'mono';
-
-interface ColorInfo {
-  role: PaletteRole;
-  hex: string;
-}
-
+const MAX = 16;
 const MOODS: { label: string; colors: string[] }[] = [
   { label: 'Studio', colors: ['#5b2be0', '#8b6cf6', '#d4fbb6', '#f3f1f8', '#ffffff'] },
   { label: 'Modern startup', colors: ['#2563eb', '#7c3aed', '#f59e0b', '#f8fafc', '#0f172a'] },
@@ -37,161 +47,273 @@ const MOODS: { label: string; colors: string[] }[] = [
   { label: 'Forest', colors: ['#064e3b', '#065f46', '#10b981', '#f0fdfa', '#022c22'] },
   { label: 'Candy', colors: ['#db2777', '#f472b6', '#facc15', '#fff1f7', '#ffffff'] },
 ];
-
+// mood colours are listed in this role order
 const ROLES: PaletteRole[] = ['primary', 'secondary', 'accent', 'surface', 'background'];
-const ROLE_LABELS: Record<PaletteRole, { name: string; use: string }> = {
-  primary: { name: 'Primary', use: 'Brand and main buttons' },
-  secondary: { name: 'Secondary', use: 'Second actions' },
-  accent: { name: 'Accent', use: 'Small details' },
-  surface: { name: 'Surface', use: 'Cards and panels' },
-  background: { name: 'Background', use: 'The page' },
-};
-
-const HARMONIES: { id: Harmony; label: string }[] = [
-  { id: 'analogous', label: 'Neighbours' },
-  { id: 'complementary', label: 'Opposites' },
-  { id: 'triad', label: 'Triad' },
-  { id: 'mono', label: 'One hue' },
+const ROLE_NAMES: Record<PaletteRole, string> = { primary: 'Primary', secondary: 'Secondary', accent: 'Accent', surface: 'Surface', background: 'Background' };
+const GROUPS = ['Colour wheel', 'Mood', 'Theme'] as const;
+const SEASONS: { value: Season; label: string }[] = [
+  { value: 'spring', label: 'Spring' },
+  { value: 'summer', label: 'Summer' },
+  { value: 'autumn', label: 'Autumn' },
+  { value: 'winter', label: 'Winter' },
 ];
 
-/** Five role colours from one seed. */
-const fromSeed = (seed: chroma.Color, h: Harmony): string[] => {
-  const hue = (d: number) => seed.set('hsl.h', `+${d}`);
-  if (h === 'mono') return [seed.hex(), seed.brighten(1).hex(), seed.darken(1.2).hex(), seed.brighten(3).desaturate(1).hex(), seed.darken(3.2).hex()];
-  if (h === 'triad') return [seed.hex(), hue(120).hex(), hue(240).hex(), seed.brighten(2.8).desaturate(1.5).hex(), seed.darken(3).hex()];
-  if (h === 'complementary') return [seed.hex(), seed.brighten(0.8).hex(), hue(180).hex(), seed.brighten(2.6).desaturate(1.5).hex(), seed.darken(3).hex()];
-  return [seed.hex(), hue(30).hex(), hue(-35 + 360).hex(), seed.brighten(2.5).hex(), seed.darken(3).hex()];
+let uid = 0;
+/** Time for grouping undo steps (only called from event handlers). */
+const clock = () => Date.now();
+const mk = () => `c${++uid}`;
+const ok = (c: Color) => convert(toGamut(c, 'srgb'), 'oklch');
+const fromHexes = (list: string[]) => list.map((h) => ({ id: mk(), color: convert(parseColor(h)!, 'oklch'), locked: false }));
+const moodRoles = (sw: Swatch[]) => Object.fromEntries(ROLES.map((r, i) => [r, sw[i]?.id])) as Partial<Record<PaletteRole, string>>;
+
+/** A role in the previews: a palette colour (id), or a soft page tint made from the brand hue (id null). */
+interface RoleSlot {
+  id: string | null;
+  color: Color;
+}
+/**
+ * Which colour plays which part in the previews: the page is the lightest colour (darkest for dark
+ * palettes), the brand the most colourful. When no colour is pale (or deep) enough for a page, a
+ * near-white (or near-black) tint of the brand hue is used, so text stays readable.
+ */
+const autoRoles = (sw: Swatch[]): Record<PaletteRole, RoleSlot> => {
+  const info = sw.map((s) => {
+    const [L, C, H] = convert(s.color, 'oklch').coords;
+    return { s, L, C, H: Number.isNaN(H) ? 0 : H };
+  });
+  const dark = info.reduce((a, x) => a + x.L, 0) / info.length < 0.42;
+  const byL = [...info].sort((a, b) => (dark ? a.L - b.L : b.L - a.L));
+  const pageOk = (x: (typeof info)[number] | undefined, k = 0) => !!x && x.C <= 0.08 + k / 4 && (dark ? x.L <= 0.3 + k : x.L >= 0.9 - k);
+  const used = new Set<string>();
+  const slot = (x: (typeof info)[number]): RoleSlot => {
+    used.add(x.s.id);
+    return { id: x.s.id, color: x.s.color };
+  };
+  const byC = [...info].sort((a, b) => b.C - a.C);
+  const hue = byC[0].H;
+  const tint = (L: number, C: number): RoleSlot => ({ id: null, color: ok(color('oklch', [L, C, hue])) });
+  const background = pageOk(byL[0]) ? slot(byL[0]) : tint(dark ? 0.17 : 0.985, 0.01);
+  const surface = sw.length >= 5 && pageOk(byL[1], 0.12) && background.id ? slot(byL[1]) : tint(dark ? 0.23 : 0.955, 0.02);
+  const free = byC.filter((x) => !used.has(x.s.id));
+  const pool = free.length ? free : byC;
+  return { background, surface, primary: slot(pool[0]), secondary: slot(pool[1] ?? pool[0]), accent: slot(pool[2] ?? pool[1] ?? pool[0]) };
 };
 
-const contrastScore = (color: string, bg: string) => {
-  const c = chroma.contrast(color, bg);
-  if (c >= 7) return { label: 'AAA', pass: true, c };
-  if (c >= 4.5) return { label: 'AA', pass: true, c };
-  if (c >= 3) return { label: 'Large text', pass: true, c };
-  return { label: 'Low', pass: false, c };
-};
+const START = (() => {
+  const sw = fromHexes(MOODS[0].colors);
+  return { sw, roles: moodRoles(sw) };
+})();
 
 export default function ColorPalette() {
-  const [colors, setColors] = useState<ColorInfo[]>(ROLES.map((role, i) => ({ role, hex: MOODS[0].colors[i] })));
-  const [locked, setLocked] = useState<PaletteRole[]>([]);
-  const [keyword, setKeyword] = useState('');
-  const [harmony, setHarmony] = useState<Harmony>('analogous');
-  const [preview, setPreview] = useState<Preview>('website');
-  const [copied, setCopied] = useState<string | null>(null);
-  const [images, setImages] = useState<string[]>([]);
-  const [imageIndex, setImageIndex] = useState(0);
-  const [picked, setPicked] = useState('#5b2be0');
-  const [hover, setHover] = useState<string | null>(null);
-  const [notFound, setNotFound] = useState(false);
-  const pickRef = useRef<HTMLCanvasElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  /* ---------- palette with undo ---------- */
+  const [swatches, setSwatches] = useState<Swatch[]>(START.sw);
+  const [selectedId, setSelectedId] = useState<string | null>(START.sw[0].id);
+  const [overrides, setOverrides] = useState<Partial<Record<PaletteRole, string>>>(START.roles);
+  const [hist, setHist] = useState({ undo: 0, redo: 0 });
+  const cur = useRef<Swatch[]>(START.sw);
+  const past = useRef<{ sw: Swatch[]; roles: Partial<Record<PaletteRole, string>> }[]>([]);
+  const future = useRef<{ sw: Swatch[]; roles: Partial<Record<PaletteRole, string>> }[]>([]);
+  const roleRef = useRef(overrides);
+  const last = useRef({ tag: '', t: 0 });
 
-  const hexOf = (r: PaletteRole) => colors.find((c) => c.role === r)?.hex ?? '#000000';
-
-  // locked colours stay when a new palette arrives
-  const apply = (list: string[]) => setColors((prev) => ROLES.map((role, i) => (locked.includes(role) ? prev[i] : { role, hex: list[i] ?? prev[i].hex })));
-  const setColor = (role: PaletteRole, hex: string) => {
-    if (!chroma.valid(hex)) return;
-    setColors((prev) => prev.map((c) => (c.role === role ? { ...c, hex: chroma(hex).hex() } : c)));
+  const sync = () => setHist({ undo: past.current.length, redo: future.current.length });
+  /** Change the palette. Changes with the same tag within a moment are one undo step (slider drags). */
+  const commit = (next: Swatch[], tag = '', roles?: Partial<Record<PaletteRole, string>>) => {
+    const now = clock();
+    if (!(tag && last.current.tag === tag && now - last.current.t < 700)) {
+      past.current.push({ sw: cur.current, roles: roleRef.current });
+      if (past.current.length > 100) past.current.shift();
+    }
+    future.current = [];
+    last.current = { tag, t: now };
+    cur.current = next;
+    setSwatches(next);
+    if (roles) {
+      roleRef.current = roles;
+      setOverrides(roles);
+    }
+    if (!next.some((s) => s.id === selectedId)) setSelectedId(next[0]?.id ?? null);
+    sync();
   };
-  const toggleLock = (role: PaletteRole) => setLocked((l) => (l.includes(role) ? l.filter((r) => r !== role) : [...l, role]));
+  const travel = (from: typeof past, to: typeof past) => {
+    const step = from.current.pop();
+    if (!step) return;
+    to.current.push({ sw: cur.current, roles: roleRef.current });
+    cur.current = step.sw;
+    roleRef.current = step.roles;
+    setSwatches(step.sw);
+    setOverrides(step.roles);
+    last.current = { tag: '', t: 0 };
+    if (!step.sw.some((s) => s.id === selectedId)) setSelectedId(step.sw[0]?.id ?? null);
+    sync();
+  };
+  const undo = () => travel(past, future);
+  const redo = () => travel(future, past);
 
-  const shuffle = () => apply(fromSeed(chroma.hsl(Math.random() * 360, 0.55 + Math.random() * 0.3, 0.45 + Math.random() * 0.1), harmony));
+  const selected = swatches.find((s) => s.id === selectedId) ?? swatches[0];
+  const at = (id: string) => swatches.findIndex((s) => s.id === id);
+  const setColor = (id: string, c: Color) => commit(swatches.map((s) => (s.id === id ? { ...s, color: c } : s)), `edit-${id}`);
+  const toggleLock = (id: string) => commit(swatches.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)));
+  const remove = (id: string) => {
+    if (swatches.length <= 2) return;
+    const i = at(id);
+    const next = swatches.filter((s) => s.id !== id);
+    if (id === selectedId) setSelectedId(next[Math.min(i, next.length - 1)].id);
+    commit(next);
+  };
+  const duplicate = (id: string) => {
+    if (swatches.length >= MAX) return;
+    const i = at(id);
+    const copy = { ...swatches[i], id: mk(), locked: false };
+    commit([...swatches.slice(0, i + 1), copy, ...swatches.slice(i + 1)]);
+    setSelectedId(copy.id);
+  };
+  const move = (id: string, to: number) => {
+    const s = swatches.find((x) => x.id === id)!;
+    const rest = swatches.filter((x) => x.id !== id);
+    commit([...rest.slice(0, to), s, ...rest.slice(to)], `move-${id}`);
+  };
+  const insert = (i: number) => {
+    if (swatches.length >= MAX) return;
+    const s = { id: mk(), color: ok(mix(swatches[i - 1].color, swatches[i].color, 0.5)), locked: false };
+    commit([...swatches.slice(0, i), s, ...swatches.slice(i)]);
+    setSelectedId(s.id);
+  };
+  /** New colours in place of the free ones; locked colours keep their places. */
+  const applyColors = (list: Color[], roles: Partial<Record<PaletteRole, string>> = {}) => {
+    const out: Swatch[] = list.slice(0, MAX).map((c) => ({ id: mk(), color: ok(c), locked: false }));
+    swatches.forEach((s, i) => {
+      if (!s.locked) return;
+      if (i < out.length) out[i] = s;
+      else out.push(s);
+    });
+    commit(out.slice(0, MAX), '', roles);
+  };
+  const addColors = (list: Color[]) => {
+    const room = MAX - swatches.length;
+    if (room <= 0) return;
+    const add = list.slice(0, room).map((c) => ({ id: mk(), color: ok(c), locked: false }));
+    commit([...swatches, ...add]);
+    setSelectedId(add[0].id);
+  };
 
-  const generate = () => {
+  /* ---------- generator ---------- */
+  const [kind, setKind] = useState<GeneratorId>('analogous');
+  const [count, setCount] = useState(5);
+  const [seed, setSeed] = useState('studio-101');
+  const [season, setSeason] = useState<Season>('spring');
+  const [useBase, setUseBase] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [notFound, setNotFound] = useState(false);
+  const minCount = Math.max(2, swatches.reduce((m, s, i) => (s.locked ? i + 1 : m), 0));
+
+  const generate = (o: { kind?: GeneratorId; count?: number; seed?: string; season?: Season; base?: Color | null } = {}) => {
+    const k = o.kind ?? kind;
+    const n = Math.max(minCount, Math.min(12, o.count ?? count));
+    const s = o.seed ?? seed;
+    const locked = Array.from({ length: n }, (_, i) => (swatches[i]?.locked ? swatches[i].color : null));
+    const base = o.base !== undefined ? o.base : useBase ? selected.color : null;
+    const cols = generatePalette(k, { count: n, seed: s, base, locked, season: o.season ?? season });
+    commit(
+      cols.map((c, i) => (swatches[i]?.locked ? swatches[i] : { id: swatches[i]?.id ?? mk(), color: c, locked: false })),
+      '',
+      {},
+    );
+  };
+  const shuffle = () => {
+    const s = newSeed();
+    setSeed(s);
+    generate({ seed: s });
+  };
+  const applyMood = (m: (typeof MOODS)[number]) => {
+    const sw = fromHexes(m.colors);
+    const kept = sw.map((s, i) => (swatches[i]?.locked ? swatches[i] : s));
+    commit(kept, '', moodRoles(kept));
+  };
+  const describe = () => {
     const q = keyword.toLowerCase().trim();
     if (!q) return;
     const mood = MOODS.find((m) => m.label.toLowerCase() === q) ?? MOODS.find((m) => q.includes(m.label.toLowerCase()) || m.label.toLowerCase().includes(q));
     if (mood) {
       setNotFound(false);
-      return apply(mood.colors);
+      return applyMood(mood);
     }
-    if (chroma.valid(q)) {
+    const gen = GENERATORS.find((g) => q.includes(g.id.replace('-', ' ')) || q.includes(g.name.toLowerCase()) || (g.id === 'dark-mode' && q.includes('dark')));
+    if (gen) {
       setNotFound(false);
-      return apply(fromSeed(chroma(q), harmony));
+      setKind(gen.id);
+      const s = newSeed();
+      setSeed(s);
+      return generate({ kind: gen.id, seed: s });
+    }
+    const c = parseColor(q);
+    if (c) {
+      setNotFound(false);
+      return generate({ base: convert(c, 'oklch') });
     }
     setNotFound(true);
   };
 
-  /* from image */
-  const extract = (src: string) => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = c.height = 100;
-      const ctx = c.getContext('2d');
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, 100, 100);
-      const d = ctx.getImageData(0, 0, 100, 100).data;
-      const counts: Record<string, number> = {};
-      for (let i = 0; i < d.length; i += 4) {
-        const hex = chroma(d[i] & 0xf8, d[i + 1] & 0xf8, d[i + 2] & 0xf8).hex();
-        counts[hex] = (counts[hex] || 0) + 1;
-      }
-      const distinct: string[] = [];
-      for (const [hex] of Object.entries(counts).sort((a, b) => b[1] - a[1])) {
-        if (distinct.length >= 5) break;
-        if (distinct.every((x) => chroma.deltaE(x, hex) > 20)) distinct.push(hex);
-      }
-      if (!distinct.length) return;
-      // strongest colours become primary/secondary/accent, the lightest the surface, the darkest the background
-      const byL = [...distinct].sort((a, b) => chroma(b).luminance() - chroma(a).luminance());
-      const vivid = [...distinct].sort((a, b) => chroma(b).get('hsl.s') - chroma(a).get('hsl.s'));
-      apply([vivid[0], vivid[1] ?? vivid[0], vivid[2] ?? vivid[0], byL[0], byL[byL.length - 1]]);
-      setPicked(vivid[0]);
-    };
-    img.src = src;
+  /* ---------- stage, tabs ---------- */
+  const [tab, setTab] = useState<string | null>('generate');
+  const [view, setView] = useState<View>('palette');
+  const [pickerMode, setPickerMode] = useState<PickerMode>('oklch');
+  const [tool, setTool] = useState<StageTool>('pick');
+  const [picked, setPicked] = useState<Color | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const ex = useExtractor();
+  const openTab = (id: string | null) => {
+    setTab(id);
+    if (id === 'editor' || id === 'image') setView('palette');
   };
-  const addImage = (file: File) => {
-    if (!file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const src = e.target?.result as string;
-      setImages((prev) => {
-        setImageIndex(prev.length);
-        return [...prev, src];
-      });
-      extract(src);
-    };
-    reader.readAsDataURL(file);
-  };
-  useFilePaste((files) => files[0] && addImage(files[0]));
+  useFilePaste((files) => {
+    if (!files.length) return;
+    void ex.add(files);
+    openTab('image');
+  });
 
-  const image = images[imageIndex];
-  useEffect(() => {
-    const canvas = pickRef.current;
-    if (!image || !canvas) return;
-    const img = new Image();
-    img.onload = () => {
-      const w = 600;
-      canvas.width = w;
-      canvas.height = Math.round((img.height / img.width) * w);
-      canvas.getContext('2d', { willReadFrequently: true })?.drawImage(img, 0, 0, canvas.width, canvas.height);
-    };
-    img.src = image;
-  }, [image]);
-  const colourAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const c = e.currentTarget;
-    const r = c.getBoundingClientRect();
-    const px = c.getContext('2d', { willReadFrequently: true })?.getImageData(((e.clientX - r.left) * c.width) / r.width, ((e.clientY - r.top) * c.height) / r.height, 1, 1).data;
-    return px ? chroma(px[0], px[1], px[2]).hex() : null;
+  const flash = (key: string) => {
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
+  };
+  const copySwatch = async (id: string) => {
+    const s = swatches.find((x) => x.id === id);
+    if (s && (await copyText(toHex(s.color).toUpperCase()))) flash(id);
   };
 
-  /* export */
-  const formats = {
-    hex: () => colors.map((c) => c.hex).join(', '),
-    rgb: () => colors.map((c) => `rgb(${chroma(c.hex).rgb().join(', ')})`).join('\n'),
-    css: () => ':root {\n' + colors.map((c) => `  --color-${c.role}: ${c.hex};`).join('\n') + '\n}',
-    tailwind: () => 'colors: {\n' + colors.map((c) => `  ${c.role}: '${c.hex}',`).join('\n') + '\n}',
-  };
-  const copy = async (f: keyof typeof formats) => {
-    try {
-      await navigator.clipboard.writeText(formats[f]());
-      setCopied(f);
-      setTimeout(() => setCopied(null), 1600);
-    } catch {
-      /* clipboard blocked */
+  /* ---------- roles for the previews ---------- */
+  const roles = useMemo(() => {
+    const out = autoRoles(swatches);
+    for (const r of ROLES) {
+      const s = swatches.find((x) => x.id === overrides[r]);
+      if (s) out[r] = { id: s.id, color: s.color };
     }
+    return out;
+  }, [swatches, overrides]);
+  const previewColors = ROLES.map((role) => ({ role, hex: toHex(roles[role].color) }));
+  const roleLabels = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const r of ROLES) {
+      const id = roles[r].id;
+      if (id) m[id] = m[id] ? `${m[id]} · ${ROLE_NAMES[r]}` : ROLE_NAMES[r];
+    }
+    return m;
+  }, [roles]);
+  const setRole = (r: PaletteRole, id: string) => commit(swatches, '', { ...overrides, [r]: id });
+  const tinted = ROLES.filter((r) => !roles[r].id);
+
+  /* ---------- export ---------- */
+  const hexes = swatches.map((s) => toHex(s.color));
+  const roleValue = (r: PaletteRole) => (roles[r].id ? `var(--color-${at(roles[r].id!) + 1})` : toHex(roles[r].color));
+  const formats = {
+    hex: () => hexes.join(', '),
+    rgb: () => swatches.map((s) => formatColor(s.color, s.color.alpha < 1 ? 'rgba' : 'rgb')).join('\n'),
+    css: () => ':root {\n' + hexes.map((h, i) => `  --color-${i + 1}: ${h};`).join('\n') + '\n\n' + ROLES.map((r) => `  --color-${r}: ${roleValue(r)};`).join('\n') + '\n}',
+    oklch: () => ':root {\n' + swatches.map((s, i) => `  --color-${i + 1}: ${formatColor(s.color, 'oklch')};`).join('\n') + '\n}',
+    tailwind: () => 'colors: {\n' + hexes.map((h, i) => `  'palette-${i + 1}': '${h}',`).join('\n') + '\n' + ROLES.map((r) => `  ${r}: '${toHex(roles[r].color)}',`).join('\n') + '\n}',
+  };
+  const copyFormat = async (f: keyof typeof formats) => {
+    if (await copyText(formats[f]())) flash(f);
   };
   const savePng = () => {
     const W = 1500;
@@ -203,16 +325,17 @@ export default function ColorPalette() {
     if (!ctx) return;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, W, H);
-    const w = W / colors.length;
-    colors.forEach((col, i) => {
-      ctx.fillStyle = col.hex;
-      ctx.fillRect(i * w, 0, w, 540);
+    const w = W / swatches.length;
+    const big = swatches.length <= 6;
+    swatches.forEach((s, i) => {
+      ctx.fillStyle = toHex(s.color);
+      ctx.fillRect(i * w, 0, Math.ceil(w), 540);
       ctx.fillStyle = '#17161c';
-      ctx.font = '600 34px system-ui, sans-serif';
-      ctx.fillText(col.hex.toUpperCase(), i * w + 32, 610);
+      ctx.font = `600 ${big ? 34 : swatches.length <= 10 ? 24 : 17}px system-ui, sans-serif`;
+      ctx.fillText(toHex(s.color, false).toUpperCase(), i * w + (big ? 32 : 14), 610, w - 20);
       ctx.fillStyle = '#6b7280';
-      ctx.font = '400 24px system-ui, sans-serif';
-      ctx.fillText(ROLE_LABELS[col.role].name, i * w + 32, 650);
+      ctx.font = `400 ${big ? 24 : 16}px system-ui, sans-serif`;
+      ctx.fillText(roleLabels[s.id]?.split(' · ')[0] ?? nearestName(s.color).name, i * w + (big ? 32 : 14), 650, w - 20);
     });
     const a = document.createElement('a');
     a.href = c.toDataURL('image/png');
@@ -220,56 +343,104 @@ export default function ColorPalette() {
     a.click();
   };
 
-  const mood = MOODS.find((m) => m.colors.every((x, i) => x === colors[i].hex))?.label;
-  const bg = hexOf('background');
-  const shades = [...chroma.scale(['white', picked]).colors(6).slice(1, 5), picked, ...chroma.scale([picked, 'black']).colors(6).slice(1, 5)];
+  /* ---------- keys ---------- */
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && k === 'y') {
+        e.preventDefault();
+        redo();
+      } else if (mod && k === 'd') {
+        e.preventDefault();
+        duplicate(selected.id);
+      } else if (mod || e.altKey) return;
+      else if (e.key === ' ' && !t.closest('button, [role="slider"], a')) {
+        e.preventDefault();
+        shuffle();
+      } else if (k === 'l') toggleLock(selected.id);
+      else if (k === 'c') void copySwatch(selected.id);
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !t.closest('[role="slider"]')) remove(selected.id);
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.closest('[role="slider"]')) {
+        const i = at(selected.id) + (e.key === 'ArrowRight' ? 1 : -1);
+        if (swatches[i]) setSelectedId(swatches[i].id);
+      }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
 
   /* ---------- panels ---------- */
+  const mood = MOODS.find((m) => m.colors.length === swatches.length && m.colors.every((x, i) => x === hexes[i]))?.label;
+  const def = getGenerator(kind);
 
-  const coloursPanel = (
-    <PanelSection hint="Lock a colour to keep it when you shuffle.">
-      <div className="grid gap-4">
-        {colors.map((c) => {
-          const score = c.role === 'background' ? null : contrastScore(c.hex, bg);
-          const isLocked = locked.includes(c.role);
-          return (
-            <div key={c.role}>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-sm">
-                  <span className="font-semibold text-ft-ink dark:text-white">{ROLE_LABELS[c.role].name}</span>
-                  <span className="text-gray-500 dark:text-gray-400"> · {ROLE_LABELS[c.role].use}</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  {score && (
-                    <span
-                      title={`Contrast on the background: ${score.c.toFixed(1)}:1`}
-                      className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold', score.pass ? 'bg-ft-lime text-[#2f5d12]' : 'bg-ft-pink text-[#9d174d]')}
-                    >
-                      {score.label}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => toggleLock(c.role)}
-                    aria-pressed={isLocked}
-                    aria-label={isLocked ? `Unlock ${ROLE_LABELS[c.role].name}` : `Lock ${ROLE_LABELS[c.role].name}`}
-                    className={cn('w-7 h-7 rounded-lg grid place-items-center transition-colors', isLocked ? 'bg-ft-lilac text-ft-purple' : 'text-gray-400 hover:text-ft-ink hover:bg-ft-mist')}
-                  >
-                    {isLocked ? <Lock className="w-3.5 h-3.5" /> : <LockOpen className="w-3.5 h-3.5" />}
-                  </button>
-                </span>
-              </div>
-              <ColourField id={`cp-${c.role}`} label="" value={c.hex} onChange={(v) => setColor(c.role, v)} />
-            </div>
-          );
-        })}
-      </div>
-    </PanelSection>
-  );
-
-  const ideasPanel = (
+  const generatePanel = (
     <>
-      <PanelSection title="Describe it" hint='A mood like "nature", or a colour like #7c3aed'>
+      <PanelSection title="Style" hint={def.hint}>
+        {GROUPS.map((g) => (
+          <div key={g} className="mb-3 last:mb-0">
+            <p className="mb-1.5 text-[13px] text-gray-500 dark:text-gray-400">{g}</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {GENERATORS.filter((x) => x.group === g).map((x) => (
+                <OptionButton
+                  key={x.id}
+                  selected={kind === x.id}
+                  onClick={() => {
+                    setKind(x.id);
+                    generate({ kind: x.id });
+                  }}
+                  className="h-9 px-2 text-[13px]"
+                >
+                  {x.name}
+                </OptionButton>
+              ))}
+            </div>
+          </div>
+        ))}
+        {kind === 'seasonal' && (
+          <Choice
+            value={season}
+            options={SEASONS}
+            onChange={(v) => {
+              setSeason(v);
+              generate({ season: v });
+            }}
+          />
+        )}
+      </PanelSection>
+      <PanelSection title="Settings">
+        <RangeField
+          id="gen-count"
+          label="Colours"
+          value={Math.max(count, minCount)}
+          min={2}
+          max={12}
+          hint="Locked colours stay, so the palette can't be shorter than the last locked one."
+          onChange={(v) => {
+            const n = Math.max(v, minCount);
+            setCount(n);
+            generate({ count: n });
+          }}
+        />
+        <Toggle label="Build around the selected colour" checked={useBase} onChange={setUseBase} hint="The selected colour is the starting point. Otherwise the first locked colour is, or the seed picks one." />
+        <label htmlFor="gen-seed" className="mt-2 block text-[15px] font-medium text-ft-ink dark:text-white">
+          Seed
+        </label>
+        <div className="mt-1.5 flex gap-2">
+          <input id="gen-seed" value={seed} onChange={(e) => setSeed(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && generate()} onBlur={() => generate()} spellCheck={false} className={cn(fieldClass, 'flex-1 min-w-0 font-mono text-[14px]')} />
+          <button type="button" onClick={shuffle} className={cn(toolbarSecondary, 'h-12 w-12 px-0')} aria-label="New seed" title="New seed (Space)">
+            <Dices className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="mt-1.5 text-[12px] text-gray-500 dark:text-gray-400">The same seed, style and length always give the same palette.</p>
+      </PanelSection>
+      <PanelSection title="Describe it" hint='A mood like "nature", a style like "pastel", or a colour like #7c3aed'>
         <div className="flex gap-2">
           <input
             type="text"
@@ -278,12 +449,12 @@ export default function ColorPalette() {
               setKeyword(e.target.value);
               setNotFound(false);
             }}
-            onKeyDown={(e) => e.key === 'Enter' && generate()}
+            onKeyDown={(e) => e.key === 'Enter' && describe()}
             placeholder="Try nature or #7c3aed"
-            aria-label="Mood or colour"
+            aria-label="Mood, style or colour"
             className={cn(fieldClass, 'flex-1 min-w-0')}
           />
-          <button type="button" onClick={generate} className={cn(toolbarPrimary, 'h-12')}>
+          <button type="button" onClick={describe} className={cn(toolbarPrimary, 'h-12')}>
             Go
           </button>
         </div>
@@ -297,12 +468,9 @@ export default function ColorPalette() {
               <button
                 key={m.label}
                 type="button"
-                onClick={() => apply(m.colors)}
+                onClick={() => applyMood(m)}
                 aria-pressed={on}
-                className={cn(
-                  'rounded-xl overflow-hidden border-[1.5px] text-left transition-colors',
-                  on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
-                )}
+                className={cn('rounded-xl overflow-hidden border-[1.5px] text-left transition-colors', on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white')}
               >
                 <span className="flex h-8">
                   {m.colors.map((x, i) => (
@@ -315,120 +483,24 @@ export default function ColorPalette() {
           })}
         </div>
       </PanelSection>
-      <PanelSection title="Shuffle style" hint="How Shuffle and colour codes pick the other colours">
-        <div className="grid grid-cols-2 gap-2">
-          {HARMONIES.map((h) => (
-            <OptionButton key={h.id} selected={harmony === h.id} onClick={() => setHarmony(h.id)} className="text-sm">
-              {h.label}
-            </OptionButton>
-          ))}
-        </div>
-        <button type="button" onClick={() => apply(fromSeed(chroma(hexOf('primary')), harmony))} className={cn(toolbarSecondary, 'mt-3 w-full')}>
-          Build around my primary colour
-        </button>
-      </PanelSection>
     </>
   );
 
   const imagePanel = (
-    <>
-      <PanelSection hint="Add a photo to pull its colours. Then click the photo to pick any colour.">
-        {image ? (
-          <div className="relative">
-            <canvas
-              ref={pickRef}
-              onPointerMove={(e) => setHover(colourAt(e))}
-              onPointerLeave={() => setHover(null)}
-              onClick={(e) => {
-                const hex = colourAt(e as unknown as React.PointerEvent<HTMLCanvasElement>);
-                if (hex) setPicked(hex);
-              }}
-              className="w-full h-auto rounded-xl cursor-crosshair ring-1 ring-black/5"
-              aria-label="Click to pick a colour"
-            />
-            {hover && (
-              <span className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2 py-1 text-xs font-mono font-semibold text-ft-ink shadow-sm">
-                <span className="w-3.5 h-3.5 rounded-full ring-1 ring-black/10" style={{ background: hover }} />
-                {hover}
-              </span>
-            )}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="w-full h-40 rounded-xl border-2 border-dashed border-gray-300 dark:border-white/20 flex flex-col items-center justify-center gap-2 text-sm text-gray-500 hover:border-ft-purple hover:bg-ft-lilac/40 transition-colors"
-          >
-            <ImageIcon className="w-7 h-7 text-ft-purple" strokeWidth={1.6} />
-            Choose or paste a photo
-          </button>
-        )}
-        {images.length > 0 && (
-          <div className="mt-3 flex items-center gap-2">
-            {images.map((src, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => {
-                  setImageIndex(i);
-                  extract(src);
-                }}
-                aria-label={`Photo ${i + 1}`}
-                className={cn('w-10 h-10 rounded-lg bg-cover bg-center ring-2 transition', i === imageIndex ? 'ring-ft-purple' : 'ring-transparent')}
-                style={{ backgroundImage: `url(${src})` }}
-              />
-            ))}
-            <button type="button" onClick={() => fileRef.current?.click()} className={cn(toolbarSecondary, 'h-10 ml-auto')}>
-              Add
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setImages([]);
-                setImageIndex(0);
-              }}
-              className={cn(toolbarSecondary, 'h-10')}
-              aria-label="Remove photos"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="sr-only"
-          onChange={(e) => {
-            Array.from(e.target.files ?? []).forEach(addImage);
-            e.target.value = '';
-          }}
-        />
-      </PanelSection>
-      <PanelSection title="Picked colour">
-        <div className="flex items-center gap-3">
-          <span className="w-12 h-12 rounded-xl ring-1 ring-black/10" style={{ background: picked }} />
-          <span className="font-mono text-sm font-semibold text-ft-ink dark:text-white">{picked.toUpperCase()}</span>
-        </div>
-        <div className="mt-3 grid grid-cols-9 gap-1">
-          {shades.map((s, i) => (
-            <button key={i} type="button" onClick={() => setPicked(s)} title={s} aria-label={`Shade ${s}`} className="h-8 rounded-md ring-1 ring-black/5" style={{ background: s }} />
-          ))}
-        </div>
-        <p className="mt-4 mb-2 text-sm text-gray-500 dark:text-gray-400">Use it as</p>
-        <div className="grid grid-cols-3 gap-2">
-          {ROLES.map((r) => (
-            <OptionButton key={r} selected={hexOf(r) === picked} onClick={() => setColor(r, picked)} className="px-1 text-[13px]">
-              {ROLE_LABELS[r].name}
-            </OptionButton>
-          ))}
-        </div>
-      </PanelSection>
-    </>
+    <ImagePanel
+      ex={ex}
+      onUse={(list) => applyColors(list)}
+      onAdd={addColors}
+      picked={picked}
+      onPicked={setPicked}
+      onAddPicked={() => picked && addColors([picked])}
+      onReplacePicked={() => picked && setColor(selected.id, ok(picked))}
+    />
   );
 
-  const primaryScore = contrastScore(hexOf('primary'), bg);
+  const primary = roles.primary.color;
+  const background = roles.background.color;
+  const read = wcag(primary, background);
   const exportPanel = (
     <>
       <PanelSection title="Copy as">
@@ -438,30 +510,115 @@ export default function ColorPalette() {
               ['hex', 'HEX list'],
               ['rgb', 'RGB'],
               ['css', 'CSS variables'],
+              ['oklch', 'CSS OKLCH'],
               ['tailwind', 'Tailwind'],
             ] as const
           ).map(([f, label]) => (
-            <button key={f} type="button" onClick={() => copy(f)} className={toolbarSecondary}>
+            <button key={f} type="button" onClick={() => void copyFormat(f)} className={toolbarSecondary}>
               {copied === f ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
               {copied === f ? 'Copied' : label}
             </button>
           ))}
         </div>
-        <pre className="mt-3 max-h-40 overflow-auto rounded-xl bg-[#23222a] p-4 text-[12px] leading-relaxed text-white/90">{formats.css()}</pre>
+        <pre className="mt-3 max-h-48 overflow-auto rounded-xl bg-[#23222a] p-4 text-[12px] leading-relaxed text-white/90">{formats.css()}</pre>
       </PanelSection>
-      <PanelSection title="Easy to read?" hint="Primary colour on the background">
+      <PanelSection title="Easy to read?" hint="Primary colour on the background. Contrast is one part of accessibility, not all of it.">
         <div className="flex items-center gap-4 rounded-xl border border-gray-200 dark:border-white/10 p-4">
-          <span className="w-12 h-12 rounded-xl grid place-items-center text-lg font-bold" style={{ background: bg, color: hexOf('primary') }}>
+          <span className="w-12 h-12 rounded-xl grid place-items-center text-lg font-bold ring-1 ring-black/5" style={{ background: toHex(background), color: toHex(primary) }}>
             Aa
           </span>
           <span>
-            <span className="block text-2xl font-semibold tracking-[-0.03em] text-ft-ink dark:text-white">{primaryScore.c.toFixed(2)}:1</span>
-            <span className={cn('text-sm font-medium', primaryScore.pass ? 'text-[#2f7d12]' : 'text-[#be123c]')}>
-              {primaryScore.pass ? `Passes ${primaryScore.label}` : 'Too low for body text'}
-            </span>
+            <span className="block text-2xl font-semibold tracking-[-0.03em] text-ft-ink dark:text-white">{read.ratio.toFixed(2)}:1</span>
+            <span className={cn('text-sm font-medium', read.aa ? 'text-[#2f7d12]' : read.aaLarge ? 'text-amber-700' : 'text-[#be123c]')}>{read.aaa ? 'Passes AAA' : read.aa ? 'Passes AA' : read.aaLarge ? 'Large text only' : 'Too low for body text'}</span>
           </span>
         </div>
       </PanelSection>
+      <PanelSection title="Picture">
+        <button type="button" onClick={savePng} className={cn(toolbarPrimary, 'w-full')}>
+          <Download className="w-4 h-4" /> Download PNG
+        </button>
+      </PanelSection>
+    </>
+  );
+
+  /* ---------- stage ---------- */
+  const strip = (
+    <PaletteStrip
+      swatches={swatches}
+      selected={selected.id}
+      onSelect={setSelectedId}
+      onLock={toggleLock}
+      onCopy={(id) => void copySwatch(id)}
+      onDuplicate={duplicate}
+      onDelete={remove}
+      onMove={move}
+      onInsert={insert}
+      copied={copied}
+      roles={roleLabels}
+    />
+  );
+  const stage =
+    view !== 'palette' ? (
+      <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03] p-3 sm:p-8">
+        <div className="relative w-full h-full">
+          <PreviewComponent colors={previewColors} activePreview={view} />
+        </div>
+      </div>
+    ) : tab === 'editor' ? (
+      <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03]">
+        <Picker value={selected.color} onChange={(c) => setColor(selected.id, c)} mode={pickerMode} onMode={setPickerMode} />
+      </div>
+    ) : tab === 'image' && ex.active ? (
+      <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={setPicked} />
+    ) : (
+      <div className="absolute inset-0 p-3 sm:p-6 bg-ft-mist/70 dark:bg-white/[0.03]">
+        <div className="relative w-full h-full">{strip}</div>
+      </div>
+    );
+
+  const details = (
+    <>
+      <ColorDetails color={selected.color} />
+      <section className="mt-4">
+        <h3 className="text-[15px] font-semibold text-ft-ink dark:text-white mb-1 flex items-center justify-between">
+          In the previews
+          {Object.keys(overrides).length > 0 && (
+            <button type="button" onClick={() => commit(swatches, '', {})} className="text-[13px] font-medium text-ft-purple hover:underline">
+              Auto
+            </button>
+          )}
+        </h3>
+        <div className="flex flex-wrap gap-1.5">
+          {ROLES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={roles[r].id === selected.id}
+              onClick={() => setRole(r, selected.id)}
+              className={cn('h-8 rounded-lg border px-2.5 text-[13px] font-medium', roles[r].id === selected.id ? 'border-ft-purple bg-ft-lilac text-ft-purple dark:bg-ft-purple/20 dark:text-ft-violet' : 'border-gray-200 text-gray-700 hover:border-gray-900 dark:border-white/15 dark:text-gray-300')}
+              title={`Use this colour as the ${ROLE_NAMES[r].toLowerCase()} colour`}
+            >
+              {ROLE_NAMES[r]}
+            </button>
+          ))}
+        </div>
+        {tinted.length > 0 && <p className="mt-2 text-[12px] text-gray-500 dark:text-gray-400">No colour suits the {tinted.map((r) => ROLE_NAMES[r].toLowerCase()).join(' and ')}, so the previews use a soft tint of your main colour. Select a colour and pick a part to change it.</p>}
+      </section>
+    </>
+  );
+
+  const side = (
+    <>
+      <div className="hidden lg:block">{details}</div>
+      <details className="lg:hidden group">
+        <summary className="flex items-center gap-2 cursor-pointer list-none text-[15px] font-semibold text-ft-ink dark:text-white">
+          <span className="w-6 h-6 rounded-md ring-1 ring-black/10" style={{ background: toHex(selected.color) }} />
+          Colour details
+          <span className="ml-auto text-[13px] font-normal text-gray-500 group-open:hidden">Show</span>
+          <span className="ml-auto text-[13px] font-normal text-gray-500 hidden group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-3">{details}</div>
+      </details>
     </>
   );
 
@@ -469,245 +626,79 @@ export default function ColorPalette() {
     <div className="w-full">
       <SEOHelmet
         title="Colour Palette Generator — See It on a Real Website, Dashboard and App"
-        description="Make a colour palette from a mood, a colour or a photo, lock the colours you like, check contrast, and see it live on a website, dashboard and app. Copy as CSS or Tailwind."
+        description="Make colour palettes from 16 styles, a seed, a colour or your photos. Lock, reorder and edit colours in HEX, RGB, HSL, OKLCH, Lab, P3 and more, check contrast, and see it live on a website, dashboard and app."
       />
       <Editor
+        hints="info"
+        fill
+        tab={tab}
+        onTab={openTab}
         tabs={[
-          { id: 'colours', label: 'Colours', icon: Palette, content: coloursPanel },
-          { id: 'ideas', label: 'Ideas', icon: Lightbulb, content: ideasPanel },
+          { id: 'generate', label: 'Generate', icon: Sparkles, content: generatePanel },
           { id: 'image', label: 'Image', icon: ImageIcon, content: imagePanel },
+          { id: 'editor', label: 'Editor', icon: SlidersHorizontal, content: <EditorPanel value={selected.color} onChange={(c) => setColor(selected.id, c)} /> },
           { id: 'export', label: 'Export', icon: Code2, content: exportPanel },
         ]}
         aspect={16 / 10}
+        side={side}
+        sideLabel="Selected colour"
         toolbar={
           <>
             <ToolbarSegment
-              label="Preview"
-              value={preview}
-              onChange={setPreview}
+              label="View"
+              value={view}
+              onChange={setView}
               options={[
+                { value: 'palette', label: 'Palette' },
                 { value: 'website', label: 'Website' },
                 { value: 'dashboard', label: 'Dashboard' },
                 { value: 'mobile', label: 'App' },
               ]}
             />
-            <button type="button" onClick={shuffle} className={toolbarSecondary} title="New colours (locked ones stay)">
+            <button type="button" onClick={shuffle} className={toolbarSecondary} title="New colours: locked ones stay (Space)">
               <Shuffle className="w-4 h-4" />
-              <span className="hidden sm:inline">Shuffle</span>
+              <span className="hidden 2xl:inline">Generate</span>
             </button>
+            <span className="inline-flex">
+              <button type="button" onClick={undo} disabled={!hist.undo} className={cn(toolbarSecondary, 'w-10 px-0 rounded-r-none')} aria-label="Undo" title="Undo (Ctrl+Z)">
+                <Undo2 className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={redo} disabled={!hist.redo} className={cn(toolbarSecondary, 'w-10 px-0 -ml-[1.5px] rounded-l-none')} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+                <Redo2 className="w-4 h-4" />
+              </button>
+            </span>
           </>
         }
         actions={
           <>
-            <button type="button" onClick={() => copy('css')} className={toolbarSecondary}>
+            <button type="button" onClick={() => void copyFormat('css')} className={toolbarSecondary} aria-label="Copy CSS" title="Copy CSS variables">
               {copied === 'css' ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
-              <span className="hidden sm:inline">{copied === 'css' ? 'Copied' : 'Copy CSS'}</span>
+              <span className="hidden 2xl:inline">{copied === 'css' ? 'Copied' : 'Copy CSS'}</span>
             </button>
             <button type="button" onClick={savePng} className={toolbarPrimary}>
               <Download className="w-4 h-4" />
-              Download
+              <span className="hidden sm:inline">Download</span>
             </button>
           </>
         }
-        canvas={
-          <PreviewComponent colors={colors} activePreview={preview} />
-        }
+        canvas={stage}
         footer={
-          <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
-            {colors.map((c) => (
-              <span key={c.role} title={ROLE_LABELS[c.role].name} className="w-5 h-5 rounded-md ring-1 ring-black/10" style={{ background: c.hex }} />
+          <span className="flex flex-wrap items-center gap-1.5">
+            {swatches.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedId(s.id)}
+                aria-label={`Select ${toHex(s.color)}`}
+                aria-pressed={s.id === selected.id}
+                className={cn('w-6 h-6 rounded-md ring-1 ring-black/10 transition', s.id === selected.id && 'ring-2 ring-ft-purple ring-offset-2 ring-offset-white dark:ring-offset-[#0b0b0b]')}
+                style={{ background: toHex(s.color) }}
+              />
             ))}
-            <span className="ml-1">Lock a colour to keep it when you shuffle</span>
+            <span className="ml-2 hidden md:inline">Space: new colours · L: lock · C: copy · ←/→: select</span>
           </span>
         }
       />
     </div>
   );
 }
-
-// --- Sub-Components ---
-/** Readable text for a fill. */
-const ink = (hex: string) => (chroma(hex).luminance() < 0.45 ? '#ffffff' : '#17161c');
-
-const DESIGN_W = 1000;
-const DESIGN_H = 625;
-
-/** Draws the preview at a fixed size and scales it to the picture box, so it looks the same on a phone and a desktop. */
-const PreviewComponent = ({ colors, activePreview }: { colors: ColorInfo[]; activePreview: Preview }) => {
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
-  useEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([e]) => setScale(Math.min(e.contentRect.width / DESIGN_W, e.contentRect.height / DESIGN_H)));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const get = (r: PaletteRole) => colors.find((c) => c.role === r)?.hex ?? '#000000';
-  const p = get('primary');
-  const s = get('secondary');
-  const a = get('accent');
-  const surf = get('surface');
-  const bg = get('background');
-  const text = ink(bg);
-  const surfText = ink(surf);
-  const line = text === '#ffffff' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
-  const surfLine = surfText === '#ffffff' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
-
-  const website = (
-    <div className="w-full h-full px-14 py-10 flex flex-col" style={{ backgroundColor: bg, color: text }}>
-      <nav className="flex justify-between items-center">
-        <div className="font-bold text-xl flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg" style={{ backgroundColor: p }} />
-          Brightside
-        </div>
-        <div className="flex items-center gap-7 text-[15px] font-medium">
-          <span className="opacity-70">Features</span>
-          <span className="opacity-70">Pricing</span>
-          <span className="px-5 py-2.5 rounded-full" style={{ backgroundColor: s, color: ink(s) }}>
-            Sign up
-          </span>
-        </div>
-      </nav>
-      <div className="mt-16 text-center">
-        <h2 className="text-[52px] leading-[1.05] font-semibold tracking-[-0.04em]">
-          Level up your <span style={{ color: p }}>workflow</span> today.
-        </h2>
-        <p className="mt-5 text-lg opacity-75">Everything you need to build, grow and keep going.</p>
-        <div className="mt-8 flex justify-center gap-3">
-          <span className="px-7 py-3.5 rounded-full font-semibold" style={{ backgroundColor: p, color: ink(p) }}>
-            Get started
-          </span>
-          <span className="px-7 py-3.5 rounded-full font-semibold border" style={{ borderColor: line }}>
-            Learn more
-          </span>
-        </div>
-      </div>
-      <div className="mt-auto grid grid-cols-3 gap-5">
-        {[
-          { icon: Monitor, title: 'Works everywhere', body: 'Phone, tablet or laptop.', dot: a },
-          { icon: Settings, title: 'Fully managed', body: 'We look after the hard parts.', dot: s },
-          { icon: Layout, title: 'Ready layouts', body: 'Start from a page you like.', dot: p },
-        ].map(({ icon: Icon, title, body, dot }) => (
-          <div key={title} className="p-6 rounded-2xl border" style={{ backgroundColor: surf, color: surfText, borderColor: surfLine }}>
-            <div className="w-10 h-10 rounded-full mb-4 grid place-items-center" style={{ backgroundColor: dot, color: ink(dot) }}>
-              <Icon className="w-5 h-5" />
-            </div>
-            <h3 className="font-semibold mb-1">{title}</h3>
-            <p className="text-sm opacity-70">{body}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
-  const dashboard = (
-    <div className="w-full h-full flex" style={{ backgroundColor: bg, color: text }}>
-      <div className="w-56 p-6 flex flex-col gap-2 border-r" style={{ backgroundColor: surf, color: surfText, borderColor: surfLine }}>
-        <div className="font-bold text-lg mb-6 flex items-center gap-2">
-          <span className="w-6 h-6 rounded-md" style={{ backgroundColor: p }} />
-          Admin
-        </div>
-        {['Overview', 'Analytics', 'Customers', 'Messages', 'Settings'].map((item, i) => (
-          <div
-            key={item}
-            className={cn('flex items-center gap-3 text-sm px-3 py-2.5 rounded-xl', i !== 1 && 'opacity-70')}
-            style={i === 1 ? { backgroundColor: p, color: ink(p) } : {}}
-          >
-            <Layout className="w-4 h-4" />
-            {item}
-          </div>
-        ))}
-      </div>
-      <div className="flex-1 p-8 flex flex-col gap-6">
-        <div className="flex justify-between items-center">
-          <h2 className="text-3xl font-semibold tracking-[-0.03em]">Analytics</h2>
-          <span className="px-4 py-2 rounded-full text-sm font-semibold" style={{ backgroundColor: s, color: ink(s) }}>
-            Export
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-5">
-          {[
-            ['Revenue', '$24,500', 72],
-            ['New users', '1,284', 48],
-            ['Orders', '312', 60],
-          ].map(([label, value, w], i) => (
-            <div key={label} className="p-5 rounded-2xl border" style={{ backgroundColor: surf, color: surfText, borderColor: surfLine }}>
-              <div className="text-sm opacity-65 mb-1">{label}</div>
-              <div className="text-2xl font-semibold">{value}</div>
-              <div className="mt-4 h-2 w-full rounded-full overflow-hidden" style={{ backgroundColor: surfLine }}>
-                <div className="h-full rounded-full" style={{ backgroundColor: i === 0 ? p : a, width: `${w}%` }} />
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="flex-1 rounded-2xl border p-6 flex flex-col" style={{ backgroundColor: surf, color: surfText, borderColor: surfLine }}>
-          <div className="font-semibold mb-4">Traffic</div>
-          <div className="flex-1 flex items-end gap-3">
-            {[40, 70, 45, 90, 65, 80, 50, 85, 60, 95].map((h, i) => (
-              <div key={i} className="flex-1 rounded-t-lg" style={{ height: `${h}%`, backgroundColor: i % 3 === 2 ? a : i % 2 === 0 ? p : s }} />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
-  const mobile = (
-    <div className="w-full h-full grid place-items-center" style={{ backgroundColor: surf }}>
-      <div className="w-[290px] h-[580px] rounded-[44px] border-[8px] border-[#17161c] relative overflow-hidden flex flex-col" style={{ backgroundColor: bg, color: text }}>
-        <div className="absolute top-0 inset-x-0 flex justify-center">
-          <div className="w-24 h-6 bg-[#17161c] rounded-b-2xl" />
-        </div>
-        <div className="mt-14 px-6 flex-1 flex flex-col">
-          <div className="w-12 h-12 rounded-2xl mb-5 grid place-items-center" style={{ backgroundColor: p, color: ink(p) }}>
-            <Palette className="w-6 h-6" />
-          </div>
-          <h2 className="text-2xl font-semibold tracking-[-0.03em]">Welcome back!</h2>
-          <p className="text-sm opacity-65">Sign in to carry on.</p>
-          <div className="mt-7 space-y-3">
-            {['Email', 'Password'].map((x) => (
-              <div key={x} className="h-12 rounded-xl border px-4 flex items-center text-sm" style={{ backgroundColor: surf, color: surfText, borderColor: surfLine }}>
-                <span className="opacity-60">{x}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 h-12 rounded-xl grid place-items-center font-semibold" style={{ backgroundColor: p, color: ink(p) }}>
-            Sign in
-          </div>
-          <div className="mt-4 text-center text-sm" style={{ color: s === bg ? text : s }}>
-            Forgot password?
-          </div>
-          <div className="mt-auto mb-5 p-4 rounded-2xl" style={{ backgroundColor: a, color: ink(a) }}>
-            <div className="text-xs font-semibold">New here?</div>
-            <div className="text-sm opacity-80">Make an account in a minute.</div>
-          </div>
-        </div>
-        <div className="px-8 py-4 border-t flex justify-between" style={{ borderColor: line }}>
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="w-6 h-6 rounded-lg" style={{ backgroundColor: i === 0 ? p : text, opacity: i === 0 ? 1 : 0.25 }} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
-  return (
-    <div ref={boxRef} className="absolute inset-0 overflow-hidden">
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={activePreview}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
-          className="absolute left-0 top-0 origin-top-left"
-          style={{ width: DESIGN_W, height: DESIGN_H, transform: `scale(${scale})` }}
-        >
-          {activePreview === 'website' ? website : activePreview === 'dashboard' ? dashboard : mobile}
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-};

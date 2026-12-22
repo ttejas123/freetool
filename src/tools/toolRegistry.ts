@@ -63,10 +63,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'color-palette',
     name: 'Color Palette & Image Extractor',
-    description: 'Make a colour palette from a mood, a colour code or a photo, lock the colours you like, check contrast, and see it live on a website, dashboard and app. Copy as CSS or Tailwind, or download a swatch card.',
+    description: 'Make colour palettes from 16 styles, a seed, a colour or your photos. Lock, reorder and edit colours in HEX, RGB, HSL, OKLCH, Lab or P3, check contrast, and see them live on a website, dashboard and app.',
     path: 'color-palette',
     category: 'Design',
-    tags: ['color', 'palette', 'design', 'ui', 'hex', 'rgb', 'contrast', 'accessibility', 'color picker from image', 'image color extractor', 'generate palette'],
+    tags: ['color', 'palette', 'design', 'ui', 'hex', 'rgb', 'hsl', 'oklch', 'lab', 'display p3', 'cmyk', 'contrast', 'accessibility', 'color picker', 'eyedropper', 'color picker from image', 'image color extractor', 'generate palette', 'pastel', 'dark mode palette'],
     inputType: ['image'],
     outputType: ['text'],
     icon: Palette,
@@ -74,10 +74,12 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(()=> import('./color-palette')),
     faqIcon: Palette,
     faq: [
-      { question: "How do I check for accessibility?", answer: "Every color card includes a contrast ratio indicator. Ensure your text-to-background ratio is at least 4.5:1 to meet WCAG AA standards." },
-      { question: "Can I use my palette in Figma or code?", answer: "Yes. Copy it as a HEX list, RGB, CSS variables or Tailwind colours, or download a PNG swatch card for Figma and slides." },
-      { question: "How do I keep a colour I like?", answer: "Press the lock next to it. Shuffle and moods change the other colours and leave the locked ones alone." },
-      { question: "How are the harmonic colors generated?", answer: "Pick a shuffle style in Ideas: Neighbours, Opposites, Triad or One hue. Each one picks colours around the colour wheel from your starting colour." }
+      { question: "How do I check for accessibility?", answer: "Pick a colour: the right panel shows its WCAG contrast on white, on black and with white text, with AA and AAA badges. Contrast is one part of accessibility, so also check sizes, focus states and meaning beyond colour." },
+      { question: "Can I use my palette in Figma or code?", answer: "Yes. Copy it as a HEX list, RGB, CSS variables, OKLCH CSS or Tailwind colours, copy any single colour in 13 formats, or download a PNG swatch card." },
+      { question: "How do I keep a colour I like?", answer: "Press the lock on it (or L). Generating changes the other colours and leaves locked ones in place." },
+      { question: "Can I get the same palette again?", answer: "Yes. Each palette comes from a seed. The same seed, style and number of colours always give the same palette." },
+      { question: "How are colours taken from a photo?", answer: "In your browser, the picture is grouped into similar colours in the OKLab colour space, and each colour shows the real share of pixels it covers. You can pick one area, skip transparent pixels or the background, and choose vibrant, muted, light or dark colours. Pictures are never uploaded." },
+      { question: "Why do some colours say Display P3?", answer: "They are more vivid than ordinary sRGB screens can show. Newer phones and laptops show them fully; other screens show the closest sRGB colour. Use Map into sRGB to get a colour every screen shows the same." }
     ]
   },
   {

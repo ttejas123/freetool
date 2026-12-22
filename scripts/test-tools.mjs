@@ -25,6 +25,7 @@ const SUITES = {
   'remove-background': ['tools/remove-background/core', 'tools/remove-background/ai', 'tools/remove-background/__tests__', 'lib/image'],
   'image-filter': ['tools/image-filter/engine', 'tools/image-filter/engine/filters', 'tools/image-filter/__tests__'],
   'image-to-gif': ['tools/image-to-gif/core', 'tools/image-to-gif/__tests__'],
+  'color-palette': ['tools/color-palette/engine', 'tools/color-palette/__tests__'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
 const SKIP = (f) => f.endsWith('.worker.ts') || f === 'client.ts' || f === 'session.ts' || f === 'fetchModel.ts';

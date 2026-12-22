@@ -19,8 +19,8 @@ type Steps = [HowToStep, HowToStep, HowToStep];
 
 export const HOW_TO_USE: Record<string, Steps> = {
   'color-palette': [
-    { title: 'Pick a mood, type a colour or add a photo', scene: 'pick', options: ['Studio', 'Nature', 'Sunset', 'Ocean'] },
-    { title: 'Shuffle and lock the colours you like', scene: 'run', label: 'Shuffle' },
+    { title: 'Pick a style, a mood or add a photo', scene: 'pick', options: ['Pastel', 'Triad', 'Nature', 'Photo'] },
+    { title: 'Generate, lock and edit the colours you like', scene: 'run', label: 'Generate' },
     { title: 'Copy CSS or download the swatches', scene: 'copy', label: '--color-primary' },
   ],
   'pipeline-builder': [
