@@ -117,7 +117,9 @@ export const parseText = (text: string, format: InFormat, opts: { header: boolea
   if (res.errors.length) warnings.push(...res.errors.slice(0, 3).map((e) => `Row ${(e.row ?? 0) + 1}: ${e.message}`));
   const data = res.data;
   if (!data.length) return { rows: [], columns: [], format, warnings };
-  const width = Math.max(...data.map((r) => r.length));
+  // a loop, not Math.max(...rows): spreading hundreds of thousands of values overflows the stack
+  let width = 0;
+  for (const r of data) if (r.length > width) width = r.length;
   let columns: string[];
   let body: string[][];
   if (opts.header) {
