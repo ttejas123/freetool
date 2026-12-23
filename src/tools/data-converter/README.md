@@ -10,6 +10,13 @@ Route: `/data-converter/` (registry id `parquet-converter`). Opens tabular and s
 | `src/lib/data/value.ts`, `types.ts`, `dataset.ts` | The typed dataset: exact decimals, 64-bit and larger integers, dates in any year, nanosecond timestamps with zones, binary, lists and objects. |
 | `src/lib/data/readers/`, `writers/` | One module per format family. |
 | `src/lib/data/io.ts` | Detects the format and dispatches to readers and writers; enforces size limits. |
+| `src/lib/data/archive.ts` | ZIP, GZIP and .tar.gz input, unpacked with limits (see Archives). |
+| `src/lib/data/avro.ts` | Avro object container files, read and written by our own code. |
+| `src/lib/data/sqlite.ts` | SQLite database files through sql.js. |
+| `readers/binfmt.ts`, `writers/binfmt.ts` | MessagePack, CBOR (our own code), BSON and TOML. |
+| `readers/protobuf.ts` | Protobuf messages, decoded by walking the `.proto` schema. |
+| `readers/geo.ts`, `writers/layout.ts` | GeoJSON, GPX and KML; fixed-width and GeoJSON output. |
+| `readers/tables.ts` | Fixed-width text, SQL dumps, Word and PDF tables. |
 | `src/lib/data/transform.ts` | Flattening, column choices, trim, empty rows, duplicates, edits; sorting, searching and filtering. |
 | `src/lib/data/expr.ts` | The formula language for filters and new columns: our own tokenizer and parser, no `eval`. |
 | `src/lib/data/ops.ts`, `cast.ts` | Steps: fill, replace, tidy text, dates, cast, split, merge, rename, select, filter, sort, formula columns, dedupe, distinct, joins, append, group, pivot, unpivot, transpose, explode, schema mapping, sampling. |
@@ -36,17 +43,51 @@ Every readable format converts to every writable one through the typed dataset.
 | Excel .xlsx, .xls, .xlsb; OpenDocument .ods | ✓ | ✓ | ✓ | as JSON text | up to 15 digits, then text | dropped | base64 |
 | Parquet | ✓ | ✓ | ✓ | read ✓, written as JSON | ✓ (DECIMAL, INT64, UINT64) | stored as UTC | ✓ |
 | Arrow file, Arrow stream, Feather v2 | ✓ | ✓ | ✓ | ✓ | ✓ (DECIMAL128/256) | ✓ | ✓ |
-| Markdown, HTML, SQL (PostgreSQL) | | ✓ | SQL ✓ | as JSON text | ✓ | SQL ✓ | SQL bytea |
+| SQL | dumps (MySQL/MariaDB, pg_dump, SQLite .dump) | PostgreSQL, MySQL, SQLite | ✓ | as JSON text | ✓ | ✓ (PostgreSQL) | ✓ |
+| SQLite database | ✓ | ✓ (one table) | ✓ | as JSON text | integers ✓, decimals as text | as ISO text | ✓ |
+| Avro | ✓ | ✓ | ✓ | read ✓, written as JSON text | ✓ (decimal logical type) | UTC | ✓ |
+| MessagePack | ✓ | ✓ | ✓ | ✓ | 64-bit ✓, decimals as text | UTC | ✓ |
+| CBOR | ✓ | ✓ | ✓ | ✓ | ✓ (tags 2, 3, 4) | ✓ | ✓ |
+| BSON | ✓ | ✓ | ✓ | ✓ | 64-bit ✓, decimals up to 34 digits | UTC, milliseconds | ✓ |
+| TOML | ✓ | ✓ | ✓ | ✓ | 64-bit ✓, decimals as text | ✓ | base64 |
+| Protobuf (needs the `.proto`) | ✓ | | ✓ | ✓ | 64-bit ✓ | | ✓ |
+| GeoJSON | ✓ | ✓ | ✓ | ✓ | ✓ | as text | |
+| GPX, KML | ✓ | | spotted on read | | | ✓ | |
+| Fixed-width text | ✓ | ✓ | spotted on read | as JSON text | ✓ (as text) | as text | base64 |
+| Word .docx tables, PDF tables | ✓ (check them) | | spotted on read | | | | |
+| Markdown, HTML | | ✓ | | as JSON text | ✓ | as text | base64 |
 
 The cells marked "as text", "base64", "dropped" or "as JSON" are reported to the person as losses before they download. `__tests__/roundtrip.test.ts` checks that no value changes without a reported loss, for every format that can be both read and written.
 
 **Not supported:**
 - Feather v1.
-- gzip and zip archives other than the spreadsheet formats themselves.
+- Writing Protobuf, GPX, KML, Word or PDF. Nested archives inside archives.
+- Scanned PDF pages (no text layer): the page says so and points to the OCR tool.
+- Streaming big CSV or JSON Lines files straight into DuckDB. Files are read into memory first, within the limits below.
 - Encrypted workbooks.
 - Parquet encryption.
 - Writing nested Parquet columns.
 - LZ4 and Zstandard compression when writing Arrow. They are supported when reading.
+
+## Archives
+
+ZIP, GZIP and .tar.gz (.tgz) files are unpacked in the worker. Each data file inside opens as its own file, and its details name the archive and the entries left out. Folders, hidden files, `__MACOSX` and nested archives are skipped and listed. Entry names are cut to their last part, so no path from the archive is used. Office files (.xlsx, .docx, .ods) are zips too and are opened as themselves.
+
+Limits are counted while unpacking, never taken from the sizes the archive claims: total unpacked bytes (256 MB to 2 GB, by device memory), at most 200 times the packed size (decompression bombs), and at most 10,000 entries.
+
+## More formats
+
+- **Avro:** read and written by our own code from the Avro 1.12 specification, because the usual library compiles functions at run time and this tool never does. Every type and logical type; codecs null, deflate, snappy and Zstandard on read, deflate or none on write. Each field is written as nullable.
+- **CBOR:** our own decoder and encoder (RFC 8949), for the same reason. Unknown tags keep their content and are noted.
+- **Protobuf:** paste or load the `.proto` file and pick the message in the Schema section. protobufjs only parses the schema; the bytes are decoded by walking it. One message (its repeated message field becomes the rows) or length-delimited messages one after another. Unknown fields are skipped and counted.
+- **SQL dumps:** `INSERT` statements and pg_dump `COPY` blocks are parsed as text. Nothing is run. Each table is a sheet.
+- **SQLite:** sql.js keeps the database in memory only. Each table and view is a sheet.
+- **GeoJSON, GPX, KML:** each feature, waypoint, route or track point, or placemark is a row. GeoJSON output takes its geometry from a `geometry` column or from latitude and longitude columns.
+- **Fixed-width text:** column widths are found from the columns that are blank on every line, or given.
+
+## Documents
+
+Word tables come from `word/document.xml`; merged cells are left empty. PDF tables are rebuilt from the position of each piece of text (pdf.js, with eval off; no fonts or character maps are fetched). Both are a best guess, so the page asks the person to check them. Pages without a text layer are scans: use the OCR tool, then **Open as table**.
 
 ## Steps
 
@@ -128,7 +169,7 @@ Results show the first 200 rows. **Open result as a file** adds the full result 
 These limits are set from `navigator.deviceMemory` in `src/lib/data/limits.ts`:
 - Largest file: 128–1024 MB.
 - Largest number of cells: 3 million per GB of memory.
-- Largest expansion of compressed data, and of zip-based workbooks.
+- Largest expansion of compressed data, archives and zip-based workbooks: 256 MB to 2 GB in total, at most 200 times the packed size, 10,000 entries.
 - Deepest nesting: 64 levels.
 
 A file over a limit is refused with an explanation. There is no promise of unlimited sizes.
@@ -163,10 +204,27 @@ Apple M4, Node 25, engine only (the worker adds a copy of the output). Test data
 | Write Arrow / read it back | 1.5 s / 0.6 s | 36.6 MB |
 | Write Excel .xlsx | 14.5 s | 87.8 MB |
 
+The Phase 4 formats, same machine, 250,000 rows × 6 columns (11.4 MB of CSV: whole numbers, text, decimals, dates, yes/no). Each output was read back.
+
+| Format | Write | Read back | Output size |
+| --- | --- | --- | --- |
+| Avro (deflate) | 0.47 s | 0.39 s | 2.7 MB |
+| MessagePack | 0.38 s | 0.26 s | 17.3 MB |
+| CBOR | 0.94 s | 0.49 s | 18.1 MB |
+| BSON | 0.39 s | 0.32 s | 20.7 MB |
+| SQLite | 0.27 s | 0.44 s | 12.1 MB |
+| TOML | 0.71 s | 0.85 s | 24.7 MB |
+| Fixed-width text | 0.15 s | 0.50 s | 11.9 MB |
+| GeoJSON | 0.44 s | 0.72 s | 38.8 MB |
+
+No phone or other browsers were measured.
+
 ## Tests
 
 `npm run test:data-converter` runs the engine, the worker workspace, round trips and the security tests.
 
 `__tests__/files/` holds files written by pyarrow 21: Parquet with Snappy, Zstandard and INT96, and Feather with LZ4 and Zstandard. `make-pyarrow-files.py` regenerates them.
+
+`make-reference-files.py` writes `ref-deflate.avro`, `ref.bson`, `ref.cbor`, `ref.msgpack` and `ref.sqlite` with fastavro, pymongo's bson, cbor2, msgpack and Python's sqlite3. The tests read them, and our own output of each format was read back by the same libraries.
 
 Our Parquet and Arrow output was checked by reading it back with pyarrow 21. Every type, including uint8 to uint64, decimal128 and decimal256, zones and nanoseconds, came back exact.

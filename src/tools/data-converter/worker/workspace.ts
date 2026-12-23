@@ -296,6 +296,11 @@ export class Workspace {
         const skipped = done.reports.flatMap((x) => (x.error ? [{ step: on.findIndex((o) => o.id === x.id) + 1, error: x.error }] : []));
         return { type: 'converted', out: { bytes: w.bytes, rows: w.rows, losses: w.losses, previewCut: false }, skipped };
       }
+      case 'unpack': {
+        const { unpack } = await import('@/lib/data/archive');
+        const out = unpack(new Uint8Array(await r.file.arrayBuffer()), r.name, this.limits);
+        return { type: 'unpacked', files: out.files, skipped: out.skipped };
+      }
       case 'close':
         this.entries.delete(r.key);
         return { type: 'closed' };

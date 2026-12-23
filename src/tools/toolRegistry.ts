@@ -712,10 +712,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'parquet-converter',
     name: 'Data Converter',
-    description: 'Open CSV, JSON, Excel, XML, YAML, Parquet or Arrow files, look through them in a fast table, clean and edit them, and save as any of 17 formats.',
+    description: 'Open CSV, Excel, JSON, Parquet, SQLite, Avro and more, even tables in PDFs, look through them in a fast table, clean and edit them, and save as any of 25 formats.',
     path: 'data-converter',
     category: 'Data',
-    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'arrow', 'feather', 'xml', 'yaml', 'convert', 'csv to json', 'json to csv', 'parquet viewer', 'csv viewer', 'sql', 'markdown table', 'duckdb', 'data profiling', 'join csv', 'pivot'],
+    tags: ['parquet', 'csv', 'json', 'excel', 'xlsx', 'arrow', 'feather', 'xml', 'yaml', 'convert', 'csv to json', 'json to csv', 'parquet viewer', 'csv viewer', 'sql', 'markdown table', 'duckdb', 'data profiling', 'join csv', 'pivot', 'sqlite', 'avro', 'messagepack', 'cbor', 'bson', 'toml', 'protobuf', 'geojson', 'gpx', 'kml', 'pdf table', 'fixed width', 'sql dump'],
     inputType: ['parquet', 'csv', 'json', 'text'],
     outputType: ['csv', 'json', 'text'],
     icon: FileCode,
@@ -723,7 +723,8 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./data-converter')),
     faqIcon: FileCode,
     faq: [
-      { question: "Which formats can it read and write?", answer: "It reads CSV, TSV, JSON, JSON Lines, XML, YAML, Excel (.xlsx, .xls, .xlsb), OpenDocument (.ods), Parquet, Arrow (file and stream) and Feather v2. It writes all of those, plus Markdown, HTML and SQL." },
+      { question: "Which formats can it read and write?", answer: "It reads and writes CSV, TSV, JSON, JSON Lines, XML, YAML, TOML, Excel (.xlsx, .xls, .xlsb), OpenDocument (.ods), Parquet, Arrow, Feather, SQLite, Avro, MessagePack, CBOR, BSON, GeoJSON, fixed-width text and SQL. It also reads Protobuf (with your .proto file), GPX, KML, SQL dumps, ZIP and GZIP archives, and tables in PDF and Word files, and writes Markdown and HTML tables." },
+      { question: "Can it read tables from a PDF or Word file?", answer: "Yes, from PDFs that have real text and from tables in .docx files. It works out rows and columns from where the text sits, so check the result: merged cells and wrapped text can land in the wrong place. For scanned pages, read them with the OCR tool first, then use “Open as table” there." },
       { question: "Are big numbers, decimals and dates kept exactly?", answer: "Yes, wherever the target format can hold them. Integers beyond 2^53, long decimals, nanosecond timestamps and time zones are kept in JSON, YAML, Parquet and Arrow. When a format cannot hold something, such as a time zone in Excel, the Export panel lists exactly what changes before you download." },
       { question: "How large a file can it open?", answer: "It depends on your device's memory. Files are read in a background worker and the table only draws the rows on screen, so files with millions of rows work on most computers. Very large files are refused with a message instead of freezing the tab. For Parquet you can read only some columns or rows." },
       { question: "Can I convert many files at once?", answer: "Yes. Switch to Quick, add your files, pick the format and press Convert. Several files download as one ZIP." },

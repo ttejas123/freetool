@@ -20,12 +20,20 @@ These are all the packages the Data Converter ships to the browser, with exact v
 | ↳ flatbuffers | 25.9.23 | Apache-2.0 | dependency |
 | ↳ json-with-bigint | 3.5.14 | MIT | dependency |
 | ↳ tslib | 2.8.1 | 0BSD | dependency |
-| hyparquet | 1.25.6 | MIT | Parquet reading |
+| hyparquet | 1.25.6 | MIT | Parquet reading; its snappy decoder for Avro |
 | hyparquet-writer | 0.13.0 | MIT | Parquet writing |
 | hyparquet-compressors | 1.1.5 | MIT | Parquet codecs: Snappy, gzip, Brotli, LZ4, Zstandard |
 | ↳ hysnappy | 1.1.1 | MIT | Snappy; its WebAssembly is embedded in the JavaScript, compiled from the project's own MIT code |
-| fzstd | 0.1.1 | MIT | Zstandard for Parquet and Arrow |
-| fflate | 0.8.2 | MIT | Listing ZIP entries to detect formats; ZIP output in Quick mode |
+| fzstd | 0.1.1 | MIT | Zstandard for Parquet, Arrow and Avro |
+| fflate | 0.8.2 | MIT | ZIP and GZIP input (with limits), listing ZIP entries to detect formats, Avro deflate, ZIP output in Quick mode |
+| @msgpack/msgpack | 3.1.3 | ISC | MessagePack reading and writing. Loaded only for MessagePack |
+| bson | 8.0.0 | Apache-2.0 | BSON reading and writing. Loaded only for BSON |
+| smol-toml | 1.9.1 | BSD-3-Clause | TOML reading and writing. Loaded only for TOML |
+| protobufjs | 8.8.1 | BSD-3-Clause | Parsing `.proto` schemas only. Its run-time code generation is never used: messages are decoded by our own code |
+| ↳ long | 5.3.2 | Apache-2.0 | dependency |
+| sql.js | 1.17.0 | MIT | SQLite database files. Loaded only for SQLite |
+| ↳ sql-wasm-browser.wasm | from the same package | MIT (sql.js); SQLite itself is public domain | SQLite compiled to WebAssembly. Copied to `public/wasm/sqljs/` by `scripts/copy-wasm-assets.mjs` and served from this site |
+| pdfjs-dist | 5.6.205 | Apache-2.0 | Text positions for PDF tables (already used by the site's PDF tools). Loaded only for PDF |
 | @tanstack/react-virtual | 3.15.4 | MIT | Virtual table |
 | ↳ @tanstack/virtual-core | 3.22.2 | MIT | dependency |
 | @duckdb/duckdb-wasm | 1.32.0 | MIT | SQL view. Loaded only when someone runs a query |
@@ -40,6 +48,8 @@ These are all the packages the Data Converter ships to the browser, with exact v
 | lucide-react | as in package.json | ISC | Icons (shared across the site) |
 
 The LZ4 frame decoder for Arrow (`src/lib/data/readers/arrowCodecs.ts`) is our own code, written from the public LZ4 frame specification.
+
+The Avro reader and writer (`avro.ts`), the CBOR decoder and encoder (`readers/binfmt.ts`, `writers/binfmt.ts`), the Protobuf decoder (`readers/protobuf.ts`), the tar reader (`archive.ts`), and the readers for SQL dumps, fixed-width text, Word and PDF tables, GeoJSON, GPX and KML are our own code, written from the public specifications. Avro's snappy blocks use hyparquet's snappy decoder and its Zstandard blocks use fzstd, both listed above.
 
 The formula language (`src/lib/data/expr.ts`), steps (`ops.ts`), profiling (`profile.ts`) and schema mapping (`mapping.ts`) are our own code.
 

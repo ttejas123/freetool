@@ -165,8 +165,9 @@ test('security: XML entities, deep nesting, prototype keys', async () => {
 });
 
 test('security: refused files and size limits', async () => {
-  assert.throws(() => detect(Uint8Array.from([0x1f, 0x8b, 8, 0]), 'x.csv.gz'), /compressed|gzip/i);
-  assert.throws(() => detect(bytes('%PDF-1.7\n'), 'x.pdf'), /PDF/);
+  // archives and PDFs are read now (formats4.test.ts); damaged ones are refused with a reason
+  await assert.rejects(readData(Uint8Array.from([0x1f, 0x8b, 8, 0]), 'x.csv.gz', read()), /damaged/);
+  await assert.rejects(readData(bytes('%PDF-1.7\n'), 'x.pdf', read()), /PDF could not be read/);
   assert.throws(() => detect(bytes('a,b\n'), 'x.parquet'), /Parquet|not/i);
   const tiny = { ...limits(4), fileBytes: 10 };
   await assert.rejects(readData(bytes('a,b\n1,2\n3,4\n'), 'x.csv', read(), tiny), LimitError);

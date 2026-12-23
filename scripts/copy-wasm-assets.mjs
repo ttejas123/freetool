@@ -32,7 +32,12 @@ const assetsToCopy = [
   ...['duckdb-mvp.wasm', 'duckdb-eh.wasm'].map((f) => ({
     from: `node_modules/@duckdb/duckdb-wasm/dist/${f}`,
     to: `duckdb/${f}`
-  }))
+  })),
+  // sql.js (Data Converter SQLite files), loaded only when a SQLite file is read or written. Git-ignored.
+  {
+    from: 'node_modules/sql.js/dist/sql-wasm-browser.wasm',
+    to: 'sqljs/sql-wasm-browser.wasm'
+  }
 ];
 
 // Special handling for directory copies

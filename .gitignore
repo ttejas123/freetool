@@ -31,3 +31,4 @@ next-env.d.ts
 /public/wasm/ort/
 # DuckDB WebAssembly copied by scripts/copy-wasm-assets.mjs
 /public/wasm/duckdb/
+/public/wasm/sqljs/

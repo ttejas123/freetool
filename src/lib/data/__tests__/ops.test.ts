@@ -123,6 +123,9 @@ test('union, group, pivot, unpivot, transpose, explode, sample', () => {
   const st = go(big, { op: 'sample', how: 'stratified', percent: 10, by: 'g', seed: 1 });
   assert.equal(vals(st.dataset, 'g').filter((x) => x === 'rare').length, 10);
   assert.equal(vals(st.dataset, 'g').filter((x) => x === 'common').length, 90);
+  // one big group must not overflow the stack (rows were once added with push(...many))
+  const huge = table({ g: Array.from({ length: 400_000 }, () => 'one') });
+  assert.equal(go(huge, { op: 'sample', how: 'stratified', percent: 50, by: 'g', seed: 1 }).dataset.rows, 200_000);
 });
 
 test('switched-off steps are skipped', () => {

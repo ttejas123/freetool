@@ -9,7 +9,7 @@ import { SelectField, fieldClass } from '@/components/tools/Studio';
 import { StatTile } from '@/components/tools/TextKit';
 import { cn } from '@/lib/utils';
 import { READ_ENCODINGS, WRITE_ENCODINGS, type WriteEncoding } from '@/lib/data/encoding';
-import { ACCEPT, READABLE, WRITABLE, formatInfo, type FormatId } from '@/lib/data/formats';
+import { ACCEPT, READABLE, WRITABLE, formatFromName, formatInfo, type FormatId } from '@/lib/data/formats';
 import type { DateStyle, Loss, QuoteMode, ReadOptions, WriteOptions } from '@/lib/data/options';
 import type { ColumnChoice, Steps } from '@/lib/data/transform';
 import type { Exported } from '../worker/protocol';
@@ -155,13 +155,79 @@ const DELIMS = [
   { value: '|', label: 'Pipe' },
 ];
 
+/** Protobuf needs its .proto schema: pasted or loaded from a file, then a message type. */
+const ProtoSection = ({ o, set }: { o: ReadOptions; set: (p: Partial<ReadOptions>) => void }) => {
+  const [schema, setSchema] = useState(o.protoSchema ?? '');
+  const [types, setTypes] = useState<string[]>([]);
+  const [problem, setProblem] = useState('');
+  const apply = async (text: string, type?: string) => {
+    setSchema(text);
+    try {
+      const { protoMessages } = await import('@/lib/data/readers/protobuf');
+      const list = await protoMessages(text);
+      setTypes(list);
+      setProblem(list.length ? '' : 'This schema has no message types.');
+      const chosen = type && list.includes(type) ? type : list.includes(o.protoType ?? '') ? o.protoType : list[list.length - 1];
+      if (list.length) set({ protoSchema: text, protoType: chosen });
+    } catch (e) {
+      setTypes([]);
+      setProblem(e instanceof Error ? e.message : 'This schema could not be read.');
+    }
+  };
+  return (
+    <PanelSection title="Schema" hint="Protobuf files hold no field names. Add the .proto file the data was written with. It stays on this device.">
+      <textarea value={schema} onChange={(e) => setSchema(e.target.value)} rows={6} spellCheck={false} aria-label=".proto schema" placeholder={'syntax = "proto3";\nmessage Row { int64 id = 1; string name = 2; }'} className={cn(fieldClass, 'w-full h-auto min-h-[132px] p-3 font-mono text-[12px] leading-5')} />
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label className={cn(smallButton, 'cursor-pointer justify-center')}>
+          <FileUp className="w-4 h-4" /> Load .proto
+          <input
+            type="file"
+            accept=".proto,text/plain"
+            className="sr-only"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f && f.size < 2_000_000) void apply(await f.text());
+              else if (f) setProblem('This schema is too large (2 MB at most).');
+            }}
+          />
+        </label>
+        <button type="button" className={cn(smallButton, 'justify-center')} disabled={!schema.trim() || schema === o.protoSchema} onClick={() => void apply(schema)}>
+          Use schema
+        </button>
+      </div>
+      {problem && <div className="mt-2"><Note tone="error">{problem}</Note></div>}
+      {types.length > 0 && (
+        <Field id="dc-proto-type" title="Message">
+          <SelectField id="dc-proto-type" value={o.protoType ?? types[types.length - 1]} onChange={(v) => set({ protoType: v })} options={types.map((t) => ({ value: t, label: t }))} />
+        </Field>
+      )}
+      <Choice
+        label="Messages in the file"
+        value={o.protoFraming ?? 'single'}
+        onChange={(v) => set({ protoFraming: v })}
+        options={[
+          { value: 'single', label: 'One', title: 'One message; its list of messages becomes the rows' },
+          { value: 'delimited', label: 'Many', title: 'Many messages, each with its length in front (writeDelimitedTo)' },
+        ]}
+      />
+    </PanelSection>
+  );
+};
+
 export const ReadPanel = ({ ds, onChange }: { ds: Ds; onChange: (o: ReadOptions) => void }) => {
   const o = ds.options;
-  const fmt = o.format ?? ds.source?.format;
+  const fmt = o.format ?? ds.source?.format ?? formatFromName(ds.name) ?? undefined;
   const set = (p: Partial<ReadOptions>) => onChange({ ...o, ...p });
-  const text = fmt === 'csv' || fmt === 'tsv' || fmt === 'json' || fmt === 'jsonl' || fmt === 'xml' || fmt === 'yaml';
+  const text = fmt === 'csv' || fmt === 'tsv' || fmt === 'json' || fmt === 'jsonl' || fmt === 'xml' || fmt === 'yaml' || fmt === 'fixed' || fmt === 'toml' || fmt === 'sql' || fmt === 'geojson' || fmt === 'gpx' || fmt === 'kml';
   const table = fmt === 'csv' || fmt === 'tsv';
   const sheet = fmt === 'xlsx' || fmt === 'xls' || fmt === 'xlsb' || fmt === 'ods';
+  // tables found in a file: text typed like CSV, with a header row to choose
+  const found = fmt === 'fixed' || fmt === 'pdf' || fmt === 'docx';
+  const typed = text || sheet || found;
+  const pick = ds.source?.sheets && ds.source.sheets.length > 1 ? ds.source.sheets : null;
+  const pickTitle = fmt === 'pdf' ? 'Pages' : sheet ? 'Sheet' : 'Table';
+  const [widths, setWidths] = useState(o.widths ?? '');
   const tree = fmt === 'json' || fmt === 'xml' || fmt === 'yaml';
   const pq = ds.source?.parquet;
   const [nulls, setNulls] = useState(o.nullTokens.filter(Boolean).join(', '));
@@ -174,14 +240,38 @@ export const ReadPanel = ({ ds, onChange }: { ds: Ds; onChange: (o: ReadOptions)
         <SelectField id="dc-in-format" value={o.format ?? ''} onChange={(v) => set({ format: (v || undefined) as FormatId | undefined })} options={[{ value: '', label: ds.source ? `Detected: ${formatInfo(ds.source.format).name}` : 'Detect' }, ...READABLE.map((f) => ({ value: f.id, label: f.name }))]} />
       </PanelSection>
 
-      {sheet && ds.source?.sheets && ds.source.sheets.length > 1 && (
-        <PanelSection title="Sheet">
-          <SelectField id="dc-sheet" value={o.sheet ?? ds.source.sheets[0]} onChange={(v) => set({ sheet: v })} options={ds.source.sheets.map((s) => ({ value: s, label: s }))} />
+      {pick && (
+        <PanelSection title={pickTitle}>
+          <SelectField id="dc-sheet" value={o.sheet ?? pick[0]} onChange={(v) => set({ sheet: v })} options={pick.map((s) => ({ value: s, label: s }))} />
         </PanelSection>
       )}
 
-      {(table || sheet) && (
+      {fmt === 'protobuf' && <ProtoSection o={o} set={set} />}
+
+      {(fmt === 'pdf' || fmt === 'docx') && (
+        <PanelSection>
+          <Note tone="warn">Tables in documents are a best guess from where the text sits. Check them against the original. For scans, use the OCR tool first.</Note>
+        </PanelSection>
+      )}
+
+      {(table || sheet || found) && (
         <PanelSection title="Layout">
+          {fmt === 'fixed' && (
+            <Field id="dc-widths" title="Column widths" hint="Characters per column, such as 10, 5, 8. Leave empty to find the columns from the blank space shared by every line.">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  set({ widths: widths.trim() });
+                }}
+                className="flex gap-2"
+              >
+                <input id="dc-widths" value={widths} onChange={(e) => setWidths(e.target.value)} placeholder={ds.source?.details.find((d) => d.label === 'Column widths')?.value ?? 'Found for you'} className={inputClass} />
+                <button type="submit" className={cn(smallButton, 'h-10 shrink-0')} disabled={widths.trim() === (o.widths ?? '')}>
+                  Apply
+                </button>
+              </form>
+            </Field>
+          )}
           {table && fmt === 'csv' && <Choice label="Separator" value={o.delimiter} onChange={(v) => set({ delimiter: v })} options={DELIMS} cols={3} />}
           {table && (
             <div className="grid grid-cols-2 gap-3">
@@ -218,7 +308,7 @@ export const ReadPanel = ({ ds, onChange }: { ds: Ds; onChange: (o: ReadOptions)
         </PanelSection>
       )}
 
-      {(text || sheet) && (
+      {typed && (
         <PanelSection title="Values">
           <Toggle label="Spot numbers and dates" checked={o.types.on} onChange={(v) => set({ types: { ...o.types, on: v } })} hint="A column becomes numbers, yes/no or dates only when every cell fits. Codes with leading zeros stay text. Off: everything stays text." />
           {table && o.types.on && <Toggle label="Comma for decimals" checked={o.types.decimal === ','} onChange={(v) => set({ types: { ...o.types, decimal: v ? ',' : undefined } })} hint="For files where 1,5 means one and a half." />}
@@ -446,6 +536,8 @@ export const LossList = ({ losses }: { losses: Loss[] }) => (
 
 /** Tile labels that fit three to a row; the full name shows under the tiles. */
 const SHORT: Partial<Record<FormatId, string>> = { jsonl: 'JSONL', xlsx: 'XLSX', xls: 'XLS', xlsb: 'XLSB', ods: 'ODS', arrows: 'Arrow stream', markdown: 'Markdown' };
+/** Shown as buttons; the rest are in "More formats". */
+const COMMON: FormatId[] = ['csv', 'xlsx', 'json', 'parquet', 'sql', 'tsv', 'jsonl', 'xml', 'yaml'];
 
 export interface ExportState {
   format: FormatId;
@@ -463,7 +555,7 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
     <>
       <PanelSection title="Save as">
         <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Output format">
-          {WRITABLE.map((w) => (
+          {WRITABLE.filter((w) => COMMON.includes(w.id)).map((w) => (
             <button
               key={w.id}
               type="button"
@@ -478,6 +570,14 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
               {SHORT[w.id] ?? w.name}
             </button>
           ))}
+        </div>
+        <div className="mt-2">
+          <SelectField
+            id="dc-more-formats"
+            value={COMMON.includes(f) ? '' : f}
+            onChange={(v) => v && onChange({ ...state, format: v as FormatId })}
+            options={[{ value: '', label: 'More formats' }, ...WRITABLE.filter((w) => !COMMON.includes(w.id)).map((w) => ({ value: w.id, label: w.name }))]}
+          />
         </div>
         <p className="mt-2.5 text-[13px] text-gray-500 dark:text-gray-400">
           {formatInfo(f).name} · {formatInfo(f).hint}
@@ -523,7 +623,18 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
 
       {textOut && (
         <PanelSection title={delimited ? undefined : 'Options'}>
-          {(f === 'json' || f === 'xml') && <Choice label="Indent" value={o.indent} onChange={(v) => set({ indent: v })} options={[{ value: 0, label: 'None' }, { value: 2, label: '2 spaces' }, { value: 4, label: '4 spaces' }]} />}
+          {f === 'fixed' && (
+            <>
+              <Toggle label="Names in the first row" checked={o.header} onChange={(v) => set({ header: v })} />
+              <Choice label="Line ends" value={o.lineEnding} onChange={(v) => set({ lineEnding: v as '\n' | '\r\n' })} options={[{ value: '\n', label: 'Mac and Linux' }, { value: '\r\n', label: 'Windows' }]} />
+            </>
+          )}
+          {f === 'toml' && (
+            <Field id="dc-toml-table" title="Table name" hint="Rows are written as [[name]] tables.">
+              <input id="dc-toml-table" value={o.table} onChange={(e) => set({ table: e.target.value })} className={inputClass} />
+            </Field>
+          )}
+          {(f === 'json' || f === 'xml' || f === 'geojson') && <Choice label="Indent" value={o.indent} onChange={(v) => set({ indent: v })} options={[{ value: 0, label: 'None' }, { value: 2, label: '2 spaces' }, { value: 4, label: '4 spaces' }]} />}
           {(f === 'json' || f === 'jsonl') && <Toggle label="Big numbers as text" checked={o.bigAsText} onChange={(v) => set({ bigAsText: v })} hint="JavaScript rounds integers above 9,007,199,254,740,991 and decimals with many digits. As text they stay exact in any app." />}
           {(f === 'json' || f === 'jsonl' || f === 'yaml' || f === 'xml') && <Toggle label="Nest dotted columns" checked={o.nest} onChange={(v) => set({ nest: v })} hint="Columns like address.city become an address object." />}
           {f === 'xml' && (
@@ -575,7 +686,7 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
               <p className="py-2 text-[13px] text-gray-500">Nothing is run for you. Read the script before you run it on a database.</p>
             </>
           )}
-          {(textOut && f !== 'markdown' && f !== 'html') || delimited ? (
+          {delimited ? (
             <Field id="dc-enc-out" title="Text encoding" hint="UTF-8 holds every language. UTF-8 with BOM helps older Excel open accents correctly. Windows-1252 and Latin-1 only hold Western European letters; others become ? and are listed above.">
               <SelectField id="dc-enc-out" value={o.encoding} onChange={(v) => set({ encoding: v as WriteEncoding })} options={WRITE_ENCODINGS} />
             </Field>
@@ -589,6 +700,33 @@ export const ExportPanel = ({ ds, state, onChange, out, working, error }: { ds: 
             <input id="dc-sheet-out" maxLength={31} value={o.sheetName} onChange={(e) => set({ sheetName: e.target.value.replace(/[:\\/?*[\]]/g, '') })} className={inputClass} />
           </Field>
           {f === 'xls' && <p className="py-2 text-[13px] text-gray-500">Excel 97–2003 holds at most 65,536 rows and 256 columns.</p>}
+        </PanelSection>
+      )}
+
+      {f === 'sqlite' && (
+        <PanelSection title="Options">
+          <Field id="dc-sqlite-table" title="Table name">
+            <input id="dc-sqlite-table" value={o.table} onChange={(e) => set({ table: e.target.value })} className={inputClass} />
+          </Field>
+          <Field id="dc-sqlite-pk" title="Primary key" hint="Left out, with a note, if the column has empty or repeated values.">
+            <SelectField id="dc-sqlite-pk" value={o.primaryKey} onChange={(v) => set({ primaryKey: v })} options={[{ value: '', label: 'None' }, ...(ds?.result?.columns ?? []).map((c) => ({ value: c.name, label: c.name }))]} />
+          </Field>
+          <Toggle label="NOT NULL where nothing is empty" checked={o.notNull} onChange={(v) => set({ notNull: v })} />
+        </PanelSection>
+      )}
+
+      {(f === 'msgpack' || f === 'cbor' || f === 'bson') && (
+        <PanelSection title="Options">
+          <Toggle label="Nest dotted columns" checked={o.nest} onChange={(v) => set({ nest: v })} hint="Columns like address.city become an address object." />
+        </PanelSection>
+      )}
+
+      {f === 'avro' && (
+        <PanelSection title="Options">
+          <Choice label="Compression" value={o.compression} onChange={(v) => set({ compression: v })} options={[{ value: 'snappy', label: 'Deflate' }, { value: 'uncompressed', label: 'None' }]} />
+          <Field id="dc-avro-name" title="Record name" hint="The name of the record in the schema. Letters, digits and _ only.">
+            <input id="dc-avro-name" value={o.table} onChange={(e) => set({ table: e.target.value })} className={inputClass} />
+          </Field>
         </PanelSection>
       )}
 
@@ -620,6 +758,20 @@ export const DetailsPanel = ({ ds }: { ds: Ds }) => {
           <StatTile label="File size" value={formatBytes(ds.size)} />
         </div>
       </PanelSection>
+
+      {ds.from && (
+        <PanelSection title="From an archive">
+          <p className="text-sm text-gray-600 dark:text-gray-300">Unpacked from {ds.from.archive}.</p>
+          {ds.from.skipped.length > 0 && (
+            <ul className="mt-2 space-y-1 text-[13px] text-gray-500">
+              {ds.from.skipped.slice(0, 20).map((x) => (
+                <li key={x}>Left out: {x}</li>
+              ))}
+              {ds.from.skipped.length > 20 && <li>and {ds.from.skipped.length - 20} more</li>}
+            </ul>
+          )}
+        </PanelSection>
+      )}
 
       {s.warnings.length > 0 && (
         <PanelSection title="While reading">

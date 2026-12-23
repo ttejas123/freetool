@@ -24,7 +24,20 @@ export type FormatId =
   | 'feather'
   | 'markdown'
   | 'html'
-  | 'sql';
+  | 'sql'
+  | 'fixed'
+  | 'msgpack'
+  | 'cbor'
+  | 'bson'
+  | 'toml'
+  | 'avro'
+  | 'protobuf'
+  | 'geojson'
+  | 'gpx'
+  | 'kml'
+  | 'sqlite'
+  | 'pdf'
+  | 'docx';
 
 export interface Holds {
   /** Keeps types (numbers, dates…) instead of text. */
@@ -57,9 +70,14 @@ export interface FormatInfo {
   /** Most rows a sheet can have (Excel). */
   maxRows?: number;
   maxCols?: number;
+  /** Binary, but with no signature at the start: recognised by its name only. */
+  noMagic?: boolean;
+  /** Read only with a choice the person makes first (a schema). */
+  needs?: 'schema';
 }
 
 const flat: Holds = { types: false, nested: false, bigint: true, decimal: true, zone: true, binary: false, nulls: false };
+const tree = (h: Partial<Holds>): Holds => ({ types: true, nested: true, bigint: true, decimal: true, zone: true, binary: true, nulls: true, ...h });
 
 export const FORMATS: FormatInfo[] = [
   { id: 'csv', name: 'CSV', hint: 'For spreadsheets', exts: ['csv', 'txt'], mime: 'text/csv', binary: false, read: true, write: true, holds: flat },
@@ -78,13 +96,28 @@ export const FORMATS: FormatInfo[] = [
   { id: 'feather', name: 'Feather', hint: 'Feather v2 for pandas and R', exts: ['feather'], mime: 'application/vnd.apache.arrow.file', binary: true, read: true, write: true, holds: { types: true, nested: true, bigint: true, decimal: true, zone: true, binary: true, nulls: true } },
   { id: 'markdown', name: 'Markdown', hint: 'Table for docs', exts: ['md'], mime: 'text/markdown', binary: false, read: false, write: true, holds: flat },
   { id: 'html', name: 'HTML', hint: 'Table for web pages', exts: ['html'], mime: 'text/html', binary: false, read: false, write: true, holds: flat },
-  { id: 'sql', name: 'SQL', hint: 'CREATE TABLE and INSERT', exts: ['sql'], mime: 'application/sql', binary: false, read: false, write: true, holds: { types: true, nested: false, bigint: true, decimal: true, zone: true, binary: false, nulls: true } },
+  { id: 'sql', name: 'SQL', hint: 'Dumps in, INSERT or COPY out', exts: ['sql'], mime: 'application/sql', binary: false, read: true, write: true, holds: { types: true, nested: false, bigint: true, decimal: true, zone: true, binary: false, nulls: true } },
+  { id: 'sqlite', name: 'SQLite', hint: 'A database file', exts: ['sqlite', 'db', 'sqlite3'], mime: 'application/vnd.sqlite3', binary: true, read: true, write: true, holds: tree({ nested: false, decimal: false }) },
+  { id: 'fixed', name: 'Fixed width', hint: 'Columns lined up with spaces', exts: ['fwf', 'prn'], mime: 'text/plain', binary: false, read: true, write: true, holds: flat },
+  { id: 'toml', name: 'TOML', hint: 'An array of tables', exts: ['toml'], mime: 'application/toml', binary: false, read: true, write: true, holds: tree({ decimal: false, binary: false, nulls: false }) },
+  { id: 'msgpack', name: 'MessagePack', hint: 'Compact binary JSON', exts: ['msgpack', 'mpk'], mime: 'application/vnd.msgpack', binary: true, noMagic: true, read: true, write: true, holds: tree({ decimal: false, zone: false }) },
+  { id: 'cbor', name: 'CBOR', hint: 'Binary JSON, RFC 8949', exts: ['cbor'], mime: 'application/cbor', binary: true, noMagic: true, read: true, write: true, holds: tree({}) },
+  { id: 'bson', name: 'BSON', hint: 'MongoDB documents', exts: ['bson'], mime: 'application/bson', binary: true, noMagic: true, read: true, write: true, holds: tree({ zone: false }) },
+  { id: 'avro', name: 'Avro', hint: 'Typed rows for Kafka and Hadoop', exts: ['avro'], mime: 'application/avro', binary: true, read: true, write: true, holds: tree({ nested: false, zone: false }) },
+  { id: 'protobuf', name: 'Protobuf', hint: 'Binary messages, needs the .proto', exts: ['pb', 'protobuf', 'binpb'], mime: 'application/x-protobuf', binary: true, noMagic: true, needs: 'schema', read: true, write: false, holds: tree({ decimal: false, zone: false }) },
+  { id: 'geojson', name: 'GeoJSON', hint: 'Map features', exts: ['geojson'], mime: 'application/geo+json', binary: false, read: true, write: true, holds: tree({ binary: false }) },
+  { id: 'gpx', name: 'GPX', hint: 'GPS tracks and waypoints', exts: ['gpx'], mime: 'application/gpx+xml', binary: false, read: true, write: false, holds: flat },
+  { id: 'kml', name: 'KML', hint: 'Google Earth placemarks', exts: ['kml'], mime: 'application/vnd.google-earth.kml+xml', binary: false, read: true, write: false, holds: flat },
+  { id: 'pdf', name: 'PDF tables', hint: 'Tables from text PDFs', exts: ['pdf'], mime: 'application/pdf', binary: true, read: true, write: false, holds: flat },
+  { id: 'docx', name: 'Word tables', hint: 'Tables in a .docx', exts: ['docx'], mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', binary: true, read: true, write: false, holds: flat },
 ];
 
 export const formatInfo = (id: FormatId): FormatInfo => FORMATS.find((f) => f.id === id)!;
 export const READABLE = FORMATS.filter((f) => f.read);
 export const WRITABLE = FORMATS.filter((f) => f.write);
-export const ACCEPT = [...new Set(READABLE.flatMap((f) => f.exts.map((e) => `.${e}`)))].join(',');
+/** Archives that are unpacked into their files. */
+export const ARCHIVE_EXTS = ['zip', 'gz', 'tgz'];
+export const ACCEPT = [...new Set([...READABLE.flatMap((f) => f.exts), ...ARCHIVE_EXTS].map((e) => `.${e}`))].join(',');
 
 /** Format from a file name (null when the extension is unknown). */
 export const formatFromName = (name: string): FormatId | null => {
@@ -101,8 +134,10 @@ const ascii = (b: Uint8Array, from: number, len: number) => String.fromCharCode(
  * Recognises a format from the first bytes. Zip files are told apart by their entries
  * (the caller passes the entry names), OLE files are old Excel.
  */
-export const sniffBytes = (b: Uint8Array, zipEntries?: string[]): FormatId | 'zip' | 'gzip' | 'ole' | 'pdf' | null => {
+export const sniffBytes = (b: Uint8Array, zipEntries?: string[]): FormatId | 'zip' | 'gzip' | 'ole' | null => {
   if (b.length >= 4 && ascii(b, 0, 4) === 'PAR1') return 'parquet';
+  if (b.length >= 16 && ascii(b, 0, 15) === 'SQLite format 3' && b[15] === 0) return 'sqlite';
+  if (b.length >= 4 && ascii(b, 0, 3) === 'Obj' && b[3] === 1) return 'avro';
   if (b.length >= 6 && ascii(b, 0, 6) === 'ARROW1') return 'arrow';
   // Arrow stream: continuation marker 0xFFFFFFFF then a flatbuffer message
   if (b.length >= 8 && b[0] === 0xff && b[1] === 0xff && b[2] === 0xff && b[3] === 0xff) return 'arrows';
@@ -114,6 +149,7 @@ export const sniffBytes = (b: Uint8Array, zipEntries?: string[]): FormatId | 'zi
     if (zipEntries.includes('xl/workbook.bin')) return 'xlsb';
     if (zipEntries.includes('xl/workbook.xml')) return 'xlsx';
     if (zipEntries.includes('content.xml') && zipEntries.includes('mimetype')) return 'ods';
+    if (zipEntries.includes('word/document.xml')) return 'docx';
     return 'zip';
   }
   return null;
@@ -122,7 +158,14 @@ export const sniffBytes = (b: Uint8Array, zipEntries?: string[]): FormatId | 'zi
 /** Recognises a text format from its start. */
 export const sniffText = (text: string): FormatId => {
   const t = text.replace(/^\uFEFF/, '').trimStart();
-  if (t.startsWith('<')) return 'xml';
+  if (t.startsWith('<')) {
+    const head = t.slice(0, 2000);
+    if (/<gpx[\s>]/.test(head)) return 'gpx';
+    if (/<kml[\s>]/.test(head)) return 'kml';
+    return 'xml';
+  }
+  if (t.startsWith('{') && /"type"\s*:\s*"(FeatureCollection|Feature)"/.test(t.slice(0, 4000))) return 'geojson';
+  if (/^(--|\/\*|(CREATE|INSERT|COPY|SET|BEGIN|DROP|LOCK)\s)/i.test(t)) return 'sql';
   if (t.startsWith('[')) return 'json';
   if (t.startsWith('{')) {
     // several objects on separate lines: JSON Lines
@@ -133,6 +176,7 @@ export const sniffText = (text: string): FormatId => {
   const first = t.split(/\r?\n/, 1)[0] ?? '';
   if (/^---\s*$/.test(first) || (/^[\w"' .-]+:\s/.test(first) && !first.includes(',') && !first.includes('\t'))) return 'yaml';
   if (/^-\s+\S/.test(first)) return 'yaml';
+  if (/^\[\[?[\w."' -]+\]\]?\s*(#.*)?$/.test(first) || /^[\w"'.-]+\s*=\s*\S/.test(first)) return 'toml';
   const tabs = (first.match(/\t/g) ?? []).length;
   const commas = (first.match(/,/g) ?? []).length;
   const semis = (first.match(/;/g) ?? []).length;

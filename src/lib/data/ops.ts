@@ -647,7 +647,7 @@ const run = (op: OpBody, ds: Dataset, ids: Int32Array | null, ctx: OpContext): O
           }
           const share = op.n !== undefined ? op.n / Math.max(1, all) : (op.percent ?? 10) / 100;
           keep = [];
-          for (const g of groups.values()) keep.push(...pickFrom(g, Math.max(1, Math.round(g.length * share))));
+          for (const g of groups.values()) for (const i of pickFrom(g, Math.max(1, Math.round(g.length * share)))) keep.push(i);
         }
         keep.sort((a, b) => a - b);
       }

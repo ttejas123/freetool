@@ -29,6 +29,12 @@ export interface ReadOptions {
   /** Parquet: rows to read. */
   rowStart?: number;
   rowEnd?: number;
+  /** Fixed width: column widths ("10, 5, 8"); empty finds them from the blank columns. */
+  widths?: string;
+  /** Protobuf: the .proto schema text, the message name and how messages are framed. */
+  protoSchema?: string;
+  protoType?: string;
+  protoFraming?: 'single' | 'delimited';
 }
 
 export const defaultRead = (): ReadOptions => ({

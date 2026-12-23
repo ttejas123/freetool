@@ -31,6 +31,8 @@ export interface Ds {
   version: number;
   /** Edits were lost when work was stopped. */
   editsLost?: boolean;
+  /** Unpacked from this archive, with the entries that were left out. */
+  from?: { archive: string; skipped: string[] };
 }
 
 let counter = 0;
@@ -84,15 +86,44 @@ export const useDatasets = () => {
     [fail, patch, track],
   );
 
-  const add = useCallback(
-    (files: { file: Blob; name: string }[]) => {
-      const items: Ds[] = files.map(({ file, name }) => ({ key: newKey(), name, size: file.size, file, options: defaultRead(), steps: defaultSteps(), ops: [], view: { filters: [], search: '' }, status: 'loading', version: 0 }));
+  const addNow = useCallback(
+    (files: { file: Blob; name: string; from?: Ds['from'] }[]) => {
+      const items: Ds[] = files.map(({ file, name, from }) => ({ key: newKey(), name, size: file.size, file, options: defaultRead(), steps: defaultSteps(), ops: [], view: { filters: [], search: '' }, status: 'loading', version: 0, from }));
       if (!items.length) return;
       setList((l) => [...l, ...items]);
       setActive(items[0].key);
       for (const d of items) void open(d);
     },
     [open],
+  );
+
+  /** Adds files; ZIP and GZIP archives are unpacked in the worker (with limits) into their data files. */
+  const add = useCallback(
+    (files: { file: Blob; name: string }[]) => {
+      void (async () => {
+        const { shouldUnpack } = await import('@/lib/data/archive');
+        const plain: { file: Blob; name: string }[] = [];
+        for (const f of files) {
+          const head = new Uint8Array(await f.file.slice(0, 4).arrayBuffer());
+          if (!shouldUnpack(head, f.name)) {
+            plain.push(f);
+            continue;
+          }
+          try {
+            const r = await track(request<'unpacked'>({ type: 'unpack', file: f.file, name: f.name }));
+            if (!r.files.length) throw new Error(`${f.name} has no data files this tool reads.${r.skipped.length ? ` Left out: ${r.skipped.slice(0, 3).join('; ')}${r.skipped.length > 3 ? '…' : ''}` : ''}`);
+            addNow(r.files.map((x, i) => ({ file: new Blob([x.bytes as BlobPart]), name: x.name, from: { archive: f.name, skipped: i === 0 ? r.skipped : [] } })));
+          } catch (err) {
+            if (err instanceof Cancelled) continue;
+            const key = newKey();
+            setList((l) => [...l, { key, name: f.name, size: f.file.size, file: f.file, options: defaultRead(), steps: defaultSteps(), ops: [], view: { filters: [], search: '' }, status: 'error', error: err instanceof Error ? err.message : 'This archive could not be opened.', limit: err instanceof WorkError && err.limit, version: 0 }]);
+            setActive(key);
+          }
+        }
+        addNow(plain);
+      })();
+    },
+    [addNow, track],
   );
 
   const remove = useCallback((key: string) => {

@@ -180,7 +180,7 @@ Legend: R = read, W = write. "—" = not offered.
 - Database export: Postgres, MySQL and SQLite DDL with chosen types, primary key, NOT NULL, batched INSERT (configurable size), Postgres COPY-ready CSV. Identifiers quoted per dialect, literals escaped (including backslash rules for MySQL), Unicode safe. Nothing is ever run against a real database.
 - Hand-offs: send to Data Visualizer, SQL Playground, JSON Formatter. Receive from OCR.
 
-**Phase 4: more formats, documents, performance**
+**Phase 4: more formats, documents, performance** (done, except streaming into DuckDB. Avro and CBOR are our own code, because avsc and cbor-x compile functions at run time. Protobuf uses protobufjs for the schema only, as planned. Also added: SQLite, SQL dumps and .tar.gz. Archive limits are 200× and 10,000 entries. Benchmarks for the new formats use 250,000 rows on desktop Node only. **Not done:** streaming CSV/JSONL straight into DuckDB (files are still read into memory within the limits), phone tuning and phone benchmarks.)
 - MessagePack, CBOR, BSON, Avro, Protobuf, TOML/HTML/MD/fixed-width if not already done, ZIP/GZIP, PDF/DOCX/scan extraction with review, first specialised adapters (GeoJSON/GPX/KML) after spec review.
 - Performance: streaming CSV/JSONL straight into DuckDB for big files, benchmarks, mobile tuning.
 
@@ -189,7 +189,7 @@ Legend: R = read, W = write. "—" = not offered.
 | Risk | Defence |
 | --- | --- |
 | Uploads | Nothing is uploaded. URL import fetches directly from the browser, and only when the user asks. No analytics on content. Nothing from the data is logged (`console` calls are reviewed in tests). |
-| Decompression bombs | Caps on total expanded bytes (default 1 GB or the memory budget), ratio (100×) and entry count (10 000). Streaming checks stop early. |
+| Decompression bombs | Caps on total expanded bytes (256 MB to 2 GB by device memory), ratio (200×) and entry count (10 000), counted while unpacking. |
 | Resource exhaustion | Row and cell budgets, cross-join and pivot output caps, regex time limits, nesting depth limits for JSON/XML/YAML, workers terminable at any time. |
 | XXE / entity expansion | XML DTDs and entities are never processed. |
 | YAML aliases | Safe schema, alias count limit. |
