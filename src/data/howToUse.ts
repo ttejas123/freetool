@@ -29,9 +29,69 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Get the final result', scene: 'result', label: 'All steps done' },
   ],
   'json-formatter': [
-    { title: 'Paste your JSON', scene: 'paste', label: '{"name":"Ada"}' },
-    { title: 'Fix errors or pick a view', scene: 'pick', options: ['Pretty', 'Tree', 'TypeScript', 'YAML'] },
+    { title: 'Paste or drop your JSON', scene: 'paste', label: '{"name":"Ada"}' },
+    { title: 'Fix errors, format, or pick a view', scene: 'pick', options: ['Tree', 'Table', 'Graph', 'Formatted'] },
     { title: 'Copy or download it', scene: 'copy', label: '{ "name": "Ada" }' },
+  ],
+  'json-viewer': [
+    { title: 'Open a JSON file', scene: 'upload', label: 'orders.json' },
+    { title: 'Browse it as a tree, table or graph', scene: 'pick', options: ['Tree', 'Table', 'Graph', 'Formatted'] },
+    { title: 'Copy a path or export the graph', scene: 'copy', label: '$.items[0].price' },
+  ],
+  'json-compare': [
+    { title: 'Paste two JSON documents', scene: 'paste', label: '{"v":1} vs {"v":2}' },
+    { title: 'Choose how lists are matched', scene: 'pick', options: ['By position', 'By key', 'Any order'] },
+    { title: 'See every change, or make a patch', scene: 'result', label: 'changed /v: 1 → 2' },
+  ],
+  'json-schema': [
+    { title: 'Paste an example or a schema', scene: 'paste', label: '{"id": 1}' },
+    { title: 'Create, validate or make samples', scene: 'pick', options: ['Create', 'Validate', 'Sample', 'Compare'] },
+    { title: 'Copy the schema or the report', scene: 'copy', label: '"type": "object"' },
+  ],
+  'json-query': [
+    { title: 'Paste your JSON', scene: 'paste', label: '{"items":[…]}' },
+    { title: 'Pick a query language and run', scene: 'pick', options: ['JSONPath', 'JMESPath', 'JSONata', 'SQL'] },
+    { title: 'Export the matches', scene: 'download', label: 'query-result.csv' },
+  ],
+  'json-to-code': [
+    { title: 'Paste an example of your data', scene: 'paste', label: '{"id": 1, "name": "Ada"}' },
+    { title: 'Pick a language', scene: 'pick', options: ['TypeScript', 'Go', 'Python', 'Kotlin'] },
+    { title: 'Copy the types', scene: 'copy', label: 'interface Root {' },
+  ],
+  'json-transform': [
+    { title: 'Paste your JSON', scene: 'paste', label: '{"a":{"b":1}}' },
+    { title: 'Pick a step and preview it', scene: 'pick', options: ['Flatten', 'Mask', 'Rename', 'Dedupe'] },
+    { title: 'Apply it, or undo', scene: 'result', label: '{"a.b": 1}' },
+  ],
+  'json-converter': [
+    { title: 'Paste JSON or open a file', scene: 'paste', label: '[{"id":1}]' },
+    { title: 'Pick the format', scene: 'pick', options: ['YAML', 'CSV', 'XML', 'Excel'] },
+    { title: 'Download the result', scene: 'download', label: 'converted.yaml' },
+  ],
+  'xml-formatter': [
+    { title: 'Paste or drop XML', scene: 'paste', label: '<book id="1">…' },
+    { title: 'Format, validate or query it', scene: 'pick', options: ['Format', 'XSD', 'XPath', 'SOAP'] },
+    { title: 'Copy or download it', scene: 'copy', label: '<book id="1">' },
+  ],
+  'yaml-formatter': [
+    { title: 'Paste or drop YAML', scene: 'paste', label: 'services:' },
+    { title: 'Format it or check the config', scene: 'pick', options: ['Format', 'Sort keys', 'Kubernetes', 'Compose'] },
+    { title: 'Copy or download it', scene: 'copy', label: 'image: nginx' },
+  ],
+  'code-formatter': [
+    { title: 'Pick a language', scene: 'pick', options: ['TypeScript', 'HTML', 'SQL', 'CSS'] },
+    { title: 'Paste your code', scene: 'paste', label: 'const a=1' },
+    { title: 'Copy the tidy version', scene: 'copy', label: 'const a = 1;' },
+  ],
+  'escape-unescape': [
+    { title: 'Pick a format', scene: 'pick', options: ['JSON', 'HTML', 'SQL', 'Regex'] },
+    { title: 'Type or paste text', scene: 'type', label: 'He said "hi"' },
+    { title: 'Copy the escaped text', scene: 'copy', label: 'He said \\"hi\\"' },
+  ],
+  'encoder-decoder': [
+    { title: 'Pick an encoding', scene: 'pick', options: ['Base64', 'URL', 'Hex', 'JWT'] },
+    { title: 'Paste text to encode or decode', scene: 'paste', label: 'Hello' },
+    { title: 'Copy the result', scene: 'copy', label: 'SGVsbG8=' },
   ],
   'password-generator': [
     { title: 'Pick a type, like Strong or OTP code', scene: 'pick', options: ['PIN', 'OTP code', 'Strong', 'Very strong'] },

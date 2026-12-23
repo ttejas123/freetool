@@ -29,6 +29,7 @@ const SUITES = {
   'color-palette': ['tools/color-palette/engine', 'tools/color-palette/__tests__', 'tools/image-filter/engine', 'lib/handoff'],
   'merge-pdf': ['tools/merge-pdf/engine', 'tools/merge-pdf/__tests__', 'lib/pdf'],
   'word-to-pdf': ['tools/word-to-pdf/engine', 'tools/word-to-pdf/__tests__', 'tools/merge-pdf/engine', 'lib/pdf', 'lib/handoff'],
+  'json-studio': ['lib/devdata', 'lib/devdata/json', 'lib/devdata/query', 'lib/devdata/compare', 'lib/devdata/transform', 'lib/devdata/schema', 'lib/devdata/codegen', 'lib/devdata/codegen/targets', 'lib/devdata/convert', 'lib/devdata/xml', 'lib/devdata/yaml', 'lib/devdata/codefmt', 'lib/devdata/text', 'lib/devdata/__tests__', 'lib/data', 'lib/data/readers', 'lib/data/writers', 'tools/base64-encoder', 'tools/compression-tool', 'tools/random-data'],
   'data-converter': ['lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/data/__tests__', 'tools/data-converter/worker', 'tools/data-converter/__tests__', 'lib/handoff'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
@@ -52,10 +53,12 @@ for (const dir of SUITES[suite]) {
     if (!f.endsWith('.ts') || SKIP(f)) continue;
     let js = ts.transpileModule(readFileSync(join(from, f), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
     // "@/x" → relative path, and relative imports need explicit extensions in Node
-    js = js.replace(/(from\s+['"])@\/([^'"]+)(['"])/g, (_, a, p, b) => `${a}${relative(join(src, dir), join(src, p)).replace(/\\/g, '/').replace(/^(?!\.)/, './')}${b}`);
-    js = js.replace(/(from\s+['"])(\.{1,2}\/[^'"]+)(['"])/g, (_, a, p, b) => `${a}${p}.mjs${b}`);
+    js = js.replace(/((?:from\s+|import\(\s*)['"])@\/([^'"]+)(['"])/g, (_, a, p, b) => `${a}${relative(join(src, dir), join(src, p)).replace(/\\/g, '/').replace(/^(?!\.)/, './')}${b}`);
+    // a folder import ("./codegen") means its index file
+    const ext = (p) => (!existsSync(join(from, `${p}.ts`)) && existsSync(join(from, p, 'index.ts')) ? `${p}/index.mjs` : `${p}.mjs`);
+    js = js.replace(/(from\s+['"])(\.{1,2}\/[^'"]+)(['"])/g, (_, a, p, b) => `${a}${ext(p)}${b}`);
     // dynamic imports of project files (loaded only when needed) get the same extension
-    js = js.replace(/(import\(\s*['"])(\.{1,2}\/[^'"]+?)(['"]\s*\))/g, (_, a, p, b) => `${a}${p}.mjs${b}`);
+    js = js.replace(/(import\(\s*['"])(\.{1,2}\/[^'"]+?)(['"]\s*\))/g, (_, a, p, b) => `${a}${ext(p)}${b}`);
     mkdirSync(join(out, dir), { recursive: true });
     const target = join(out, dir, f.replace(/\.ts$/, '.mjs'));
     writeFileSync(target, js);

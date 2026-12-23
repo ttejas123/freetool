@@ -8,6 +8,31 @@ import { clsx } from 'clsx';
 import { CheckCircle2, Loader2, Play, Trash2, AlertCircle, Download } from 'lucide-react';
 
 import { toolRegistry } from '@/tools/toolRegistry';
+import { DEV_NODE_SETTINGS } from '@/lib/devdata/pipeline';
+
+// ── Settings of the JSON studio and text-tool steps (declared in lib/devdata/pipeline) ──
+function DevConfigPanel({ id, config, toolId }: { id: string; config: Record<string, any>; toolId: string }) {
+  const updateNodeData = usePipelineStore(s => s.updateNodeData);
+  const field = 'w-full text-xs px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100';
+  return (
+    <div className="mb-3 space-y-1.5">
+      {DEV_NODE_SETTINGS[toolId].map((s) => (
+        <div key={s.key} className="space-y-1">
+          <label htmlFor={`${id}-${s.key}`} className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">{s.label}</label>
+          {s.type === 'select' ? (
+            <select id={`${id}-${s.key}`} value={config[s.key] ?? s.default} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-8')}>
+              {s.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          ) : s.type === 'textarea' ? (
+            <textarea id={`${id}-${s.key}`} value={config[s.key] ?? s.default} placeholder={s.placeholder} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-14 py-1 font-mono resize-none')} />
+          ) : (
+            <input id={`${id}-${s.key}`} value={config[s.key] ?? s.default} placeholder={s.placeholder} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-8 font-mono')} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ── Compression selector for download-zip node ────────────────────────────────
 function ZipConfigPanel({ id, config }: { id: string; config: Record<string, any> }) {
@@ -228,7 +253,7 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
         <div className="mb-3">
           <textarea
             className="w-full h-16 text-xs p-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 resize-none focus:outline-none focus:ring-1 focus:ring-brand-500"
-                        placeholder={tool.id === 'color-palette' ? 'Paste colours or CSS, JSON, tokens…' : tool.id === 'parquet-converter' ? 'Paste CSV, JSON, YAML or XML data…' : 'Enter input here (one URL per line)...'}
+                        placeholder={tool.id === 'color-palette' ? 'Paste colours or CSS, JSON, tokens…' : tool.id === 'parquet-converter' ? 'Paste CSV, JSON, YAML or XML data…' : DEV_NODE_SETTINGS[tool.id] ? (tool.id === 'json-compare' ? 'Paste [first, second] JSON…' : 'Paste the input…') : 'Enter input here (one URL per line)...'}
             value={input || ''}
             onChange={(e) => updateNodeData(id, { input: e.target.value })}
             disabled={isRunning}
@@ -242,6 +267,7 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
       )}
       {tool.id === 'color-palette' && <PaletteConfigPanel id={id} config={config} />}
       {tool.id === 'parquet-converter' && <RecipeConfigPanel id={id} config={config} />}
+      {DEV_NODE_SETTINGS[tool.id] && <DevConfigPanel id={id} config={config} toolId={tool.id} />}
 
       {/* Output preview */}
       {isSuccess && output && (

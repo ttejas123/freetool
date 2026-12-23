@@ -19,7 +19,8 @@ type SqlJs = typeof import('sql.js');
 type SqlStatic = Awaited<ReturnType<SqlJs['default']>>;
 let engine: Promise<SqlStatic> | null = null;
 
-const load = (): Promise<SqlStatic> => {
+/** sql.js, loaded once (also used by the JSON Studio's SQL queries). */
+export const loadSqlJs = (): Promise<SqlStatic> => {
   engine ??= (async () => {
     const init = (await import('sql.js')).default;
     const inBrowser = typeof self !== 'undefined' && typeof (self as { location?: Location }).location?.origin === 'string' && (self as { location: Location }).location.origin !== 'null';
@@ -37,7 +38,7 @@ const quote = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
 export const readSqlite = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Promise<{ dataset: Dataset; sheets?: string[] }> => {
   if (!isSqlite(bytes)) throw new DataError('This is not a SQLite database.');
-  const SQL = await load();
+  const SQL = await loadSqlJs();
   let db;
   try {
     db = new SQL.Database(bytes);
@@ -98,7 +99,7 @@ export const readSqlite = async (bytes: Uint8Array, o: ReadOptions, l: Limits): 
 };
 
 export const writeSqlite = async (ds: Dataset, o: WriteOptions): Promise<WriteResult> => {
-  const SQL = await load();
+  const SQL = await loadSqlJs();
   const log = new LossLog();
   const db = new SQL.Database();
   try {

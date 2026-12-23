@@ -31,7 +31,16 @@ import {
   Code2,
   ScanText,
   Mic,
-  Film
+  Film,
+  ListTree,
+  GitCompare,
+  ShieldCheck,
+  Search,
+  ArrowLeftRight,
+  Braces,
+  FileCode2,
+  Quote,
+  Binary
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -99,23 +108,249 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'json-formatter',
     name: 'JSON Formatter',
-    description: 'Make JSON easy to read, find what’s wrong and fix it in one tap. Browse it as a tree, pull out values, or turn it into TypeScript, YAML or CSV.',
+    description: 'Format, validate and repair JSON in a full-screen editor. Browse it as a tree, table or graph, query it, compare it, make a schema or code from it, and convert it to YAML, XML, CSV and more.',
     path: 'json-formatter',
     category: 'Data',
-    tags: ['json', 'format', 'dev', 'data', 'pretty print', 'validator', 'minify', 'beautify'],
+    tags: ['json', 'format', 'dev', 'data', 'pretty print', 'validator', 'minify', 'beautify', 'json5', 'jsonc', 'json lines', 'ndjson', 'repair json', 'json editor'],
     inputType: ['json', 'text'],
     outputType: ['json', 'text'],
     acceptsHandoff: true,
     icon: FileJson,
     type: 'light',
-    component: lazy(() => import('./json-formatter')),
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonFormatterRoute }))),
     faqIcon: FileJson,
     faq: [
-      { question: "Is my JSON data sent to any server?", answer: "No, all formatting and validation happen locally in your browser. Your data never leaves your computer." },
-      { question: "Can it handle large JSON files?", answer: "Yes. Files of several MB stay smooth, and the tree view only draws the rows you can see." },
-      { question: "What happens if my JSON is invalid?", answer: "It shows the line and column with a plain-English reason, like “Keys need double quotes”. Press Fix it to repair common slips such as trailing commas, single quotes, comments or Python’s True and None." },
-      { question: "Can I pull out just some values?", answer: "Yes. In Find, type a path like menu[*].price to list every price, or search for any key or value." },
-      { question: "Can it make TypeScript types from JSON?", answer: "Yes. Pick TypeScript in the view switch and copy the interfaces. YAML and CSV are there too." }
+      { question: "Is my JSON sent to a server?", answer: "No. Parsing, formatting, queries, conversions and code generation all run in your browser. Only the optional Share button uploads a copy, after asking you." },
+      { question: "Can it handle large files?", answer: "Yes. The work happens in a background worker, so typing stays smooth, and the tree and table only draw the rows you can see. A long job can be stopped with the Stop button." },
+      { question: "What happens if my JSON is invalid?", answer: "The line and column are underlined with a plain-English reason, like “Keys need double quotes”. Repair fixes common slips (trailing commas, single quotes, comments, Python’s True and None, missing brackets) and lists every fix before you accept it." },
+      { question: "Are big numbers and duplicate keys safe?", answer: "Yes. Integers past 2^53 and long decimals keep every digit, and duplicate keys are flagged with their line instead of silently dropped." },
+      { question: "Does it read JSON5, comments and JSON Lines?", answer: "Yes. Auto mode tells JSON, JSON with comments, JSON5 and JSON Lines apart, and can turn any of them into strict JSON." }
+    ]
+  },
+  {
+    id: 'json-viewer',
+    name: 'JSON Viewer',
+    description: 'Open a JSON file as an interactive tree, a sortable table or a graph you can export as SVG or PNG. Edit values in place, search, and copy any path.',
+    path: 'json-viewer',
+    category: 'Data',
+    tags: ['json viewer', 'json tree', 'json table', 'json graph', 'json editor', 'visualize json', 'json path'],
+    inputType: ['json', 'text'],
+    outputType: ['json'],
+    icon: ListTree,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonViewerRoute }))),
+    faqIcon: ListTree,
+    faq: [
+      { question: "Can I edit in the tree?", answer: "Yes. Double-click a key or value to edit it. The ⋯ menu adds, duplicates, deletes and reorders items and changes types; Ctrl+Z undoes any change." },
+      { question: "How do I copy a path?", answer: "Open a node’s ⋯ menu and copy its JSON Pointer, JSONPath or JavaScript path." },
+      { question: "Can I export the graph?", answer: "Yes, as SVG or PNG. Very large documents are cut at 600 cards; the view says so, and you can fold branches or lower the depth." }
+    ]
+  },
+  {
+    id: 'json-compare',
+    name: 'JSON Compare',
+    description: 'Compare two JSON documents by structure, not by text: added, removed and changed values and type changes, lists matched by position, key or in any order. Make and apply JSON Patch and Merge Patch.',
+    path: 'json-compare',
+    category: 'Data',
+    tags: ['json diff', 'compare json', 'json patch', 'merge patch', 'rfc 6902', 'rfc 7386', 'structural diff'],
+    inputType: ['json', 'text'],
+    outputType: ['json'],
+    icon: GitCompare,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonCompareRoute }))),
+    faqIcon: GitCompare,
+    faq: [
+      { question: "How is this different from a text diff?", answer: "It compares the data: key order and formatting do not count, 1.0 equals 1, and list items can be matched by an id field or regardless of order. A line-by-line view is there too." },
+      { question: "Can I ignore some fields?", answer: "Yes. List paths such as /meta/updatedAt or items[*].id or **.timestamp to skip them." },
+      { question: "What is a JSON Patch?", answer: "A list of operations (RFC 6902) that turns one document into the other. A Merge Patch (RFC 7386) is a partial document that is merged in. Both can be made from the two documents and applied to the editor." }
+    ]
+  },
+  {
+    id: 'json-schema',
+    name: 'JSON Schema Tool',
+    description: 'Create a JSON Schema from an example, validate JSON against a schema (drafts 4 to 2020-12), make sample data that follows it, and find breaking changes between two schema versions.',
+    path: 'json-schema',
+    category: 'Data',
+    tags: ['json schema', 'schema generator', 'schema validator', 'json validator', 'sample data', 'breaking changes', 'draft 2020-12'],
+    inputType: ['json', 'text'],
+    outputType: ['json'],
+    icon: ShieldCheck,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonSchemaRoute }))),
+    faqIcon: ShieldCheck,
+    faq: [
+      { question: "Which drafts are supported?", answer: "Drafts 4, 6, 7, 2019-09 and 2020-12, chosen from the schema’s $schema or set by you." },
+      { question: "Are remote $ref links loaded?", answer: "No. Only references inside the schema ($defs, #/…) are followed, so nothing is fetched from the web." },
+      { question: "Where do realistic sample values come from?", answer: "From the Random Data Generator’s makers: names, e-mails, cities and prices, chosen by field name and format. Each sample is checked against the schema." }
+    ]
+  },
+  {
+    id: 'json-query',
+    name: 'JSON Query',
+    description: 'Query JSON with JSONPath, JSON Pointer, JMESPath, JSONata or SQL. See matches with their paths, keep a history, save queries and export results as JSON or CSV.',
+    path: 'json-query',
+    category: 'Data',
+    tags: ['jsonpath', 'jmespath', 'jsonata', 'json pointer', 'json sql', 'query json', 'filter json', 'extract json'],
+    inputType: ['json', 'text'],
+    outputType: ['json'],
+    icon: Search,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonQueryRoute }))),
+    faqIcon: Search,
+    faq: [
+      { question: "Is it safe to run any query?", answer: "Yes. Queries are interpreted, never run as JavaScript, with limits on time and size. A runaway query is stopped." },
+      { question: "How does SQL work on JSON?", answer: "The first list of objects becomes a table named data (nested values as JSON text), queried with SQLite in your browser." },
+      { question: "Where are saved queries kept?", answer: "Only in this browser, and only the ones you save. Your JSON is not stored." }
+    ]
+  },
+  {
+    id: 'json-to-code',
+    name: 'JSON to Code',
+    description: 'Turn JSON into types and models for TypeScript, Zod, Python, Pydantic, Go, Rust, Java, Kotlin, C#, Swift, Dart, GraphQL, Prisma, SQL and 15 more, with your names, naming style and optional fields.',
+    path: 'json-to-code',
+    category: 'Data',
+    tags: ['json to typescript', 'json to go', 'json to python', 'json to java', 'json to kotlin', 'json to rust', 'json to zod', 'json to pydantic', 'json to c#', 'json to swift', 'json to dart', 'json to graphql', 'json to prisma', 'json to sql', 'quicktype'],
+    inputType: ['json', 'text'],
+    outputType: ['text'],
+    icon: Code2,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonToCodeRoute }))),
+    faqIcon: Code2,
+    faq: [
+      { question: "Which languages are there?", answer: "TypeScript, Flow, PropTypes, Zod 3 and 4, NestJS DTOs, Mongoose, Java, Kotlin, C#, C++, Go, Rust, Swift, Dart, Objective-C, Python, Pydantic, Ruby, Crystal, Elm, Haskell, Pike, JSON Schema, OpenAPI, GraphQL, Prisma, PostgreSQL and MySQL." },
+      { question: "How are optional fields found?", answer: "A field missing from some items of a list becomes optional, a null value nullable, and mixed values become a union. You can also make all fields optional or none." },
+      { question: "Is the generated code checked?", answer: "Our tests compile the TypeScript, parse the Python, GraphQL and JavaScript output and validate the schemas; other languages are checked for structure. Review the code before using it." }
+    ]
+  },
+  {
+    id: 'json-transform',
+    name: 'JSON Transform',
+    description: 'Flatten, unflatten, merge, split, dedupe, filter, extract, sort, cast, rename, change key case and mask sensitive values in JSON, with a preview before every change.',
+    path: 'json-transform',
+    category: 'Data',
+    tags: ['flatten json', 'unflatten json', 'merge json', 'dedupe json', 'mask json', 'sort json', 'rename keys', 'camelcase json', 'snake case json'],
+    inputType: ['json', 'text'],
+    outputType: ['json'],
+    icon: ArrowLeftRight,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonTransformRoute }))),
+    faqIcon: ArrowLeftRight,
+    faq: [
+      { question: "Can I undo a transform?", answer: "Yes. Every step is previewed first, and Ctrl+Z (or Undo) brings the earlier document back after applying." },
+      { question: "What does Mask do?", answer: "Hides passwords, tokens, keys and similar fields, and can also find e-mails, card numbers and JWTs by their values. Choose full, partial (last digits kept), redact or remove." },
+      { question: "Can I repeat the same steps?", answer: "The Pipeline Builder has a JSON Transform step for flows you run again." }
+    ]
+  },
+  {
+    id: 'json-converter',
+    name: 'JSON Converter',
+    description: 'Convert JSON to and from YAML, XML, CSV, TSV, Excel, Parquet, SQL, TOML, HTML and Markdown tables, RSS, JSON Lines, MessagePack, BSON and CBOR. Anything a format cannot hold is listed.',
+    path: 'json-converter',
+    category: 'Data',
+    tags: ['json to yaml', 'json to xml', 'json to csv', 'json to excel', 'json to sql', 'json to toml', 'yaml to json', 'xml to json', 'csv to json', 'json to parquet', 'msgpack', 'bson', 'cbor', 'rss to json'],
+    inputType: ['json', 'text', 'csv', 'excel', 'parquet'],
+    outputType: ['json', 'text', 'csv', 'excel', 'parquet'],
+    icon: Braces,
+    type: 'light',
+    component: lazy(() => import('./json-studio/routes').then((m) => ({ default: m.JsonConverterRoute }))),
+    faqIcon: Braces,
+    faq: [
+      { question: "Will I lose anything?", answer: "Each format says what it cannot hold before you convert (for example XML has no numbers or null, TOML has no null, CSV flattens nesting), and the result lists what was changed." },
+      { question: "Is CSV safe to open in Excel?", answer: "Yes. Cells that start with = + - or @ get a leading ' so spreadsheets do not run them as formulas." },
+      { question: "Are XML entities expanded?", answer: "No. XML with DOCTYPE entity declarations is refused, which blocks XXE and “billion laughs” attacks." }
+    ]
+  },
+  {
+    id: 'xml-formatter',
+    name: 'XML Formatter',
+    description: 'Format, minify and check XML, validate it against an XSD, run XPath, read WSDL and SOAP messages, and view it as a tree or as JSON or YAML.',
+    path: 'xml-formatter',
+    category: 'Data',
+    tags: ['xml formatter', 'xml validator', 'xml beautifier', 'minify xml', 'xsd validator', 'xpath', 'wsdl', 'soap', 'xml to json', 'xml tree'],
+    inputType: ['text'],
+    outputType: ['text'],
+    icon: FileCode2,
+    type: 'light',
+    component: lazy(() => import('./json-studio/tools/XmlTool')),
+    faqIcon: FileCode2,
+    faq: [
+      { question: "How is XSD validation done?", answer: "With libxml2 compiled to WebAssembly, in your browser. Schemas that import others from the web are not fetched." },
+      { question: "Is it safe with untrusted XML?", answer: "Yes. DOCTYPE entity declarations are refused, so external entities (XXE) and entity bombs cannot run." },
+      { question: "How do I use XPath with namespaces?", answer: "Prefixes declared in the document work as written; elements in the default namespace use the prefix d:, for example //d:item." }
+    ]
+  },
+  {
+    id: 'yaml-formatter',
+    name: 'YAML Formatter',
+    description: 'Format YAML with comments kept, sort keys, minify safely, view it as a tree or JSON, compare two files, and check Kubernetes and Docker Compose files.',
+    path: 'yaml-formatter',
+    category: 'Data',
+    tags: ['yaml formatter', 'yaml validator', 'yaml lint', 'kubernetes yaml', 'docker compose', 'yaml to json', 'sort yaml', 'yaml compare'],
+    inputType: ['text'],
+    outputType: ['text', 'json'],
+    icon: FileText,
+    type: 'light',
+    component: lazy(() => import('./json-studio/tools/YamlTool')),
+    faqIcon: FileText,
+    faq: [
+      { question: "Are comments kept?", answer: "Yes when formatting and sorting. Minify and conversion to JSON drop them, and say so." },
+      { question: "What do the Kubernetes and Compose checks cover?", answer: "Required fields, known keys, names and port ranges of core Kubernetes kinds and Compose services, using schemas built into the page. Custom resources are not covered." },
+      { question: "Does it catch duplicate keys and tabs?", answer: "Yes. Duplicate keys, tab indentation and other errors are underlined with their line." }
+    ]
+  },
+  {
+    id: 'code-formatter',
+    name: 'Code Formatter',
+    description: 'Format HTML, CSS, SCSS, Less, JavaScript, TypeScript, JSX, Vue, GraphQL, Markdown, YAML, SQL (13 dialects), TOML, XML and cURL commands. Your code is parsed, never run.',
+    path: 'code-formatter',
+    category: 'Programming',
+    tags: ['code formatter', 'prettier', 'beautify', 'html formatter', 'css formatter', 'javascript formatter', 'typescript formatter', 'sql formatter', 'graphql formatter', 'markdown formatter', 'toml formatter', 'curl formatter'],
+    inputType: ['text'],
+    outputType: ['text'],
+    icon: Code2,
+    type: 'light',
+    component: lazy(() => import('./json-studio/tools/CodeFormatTool')),
+    faqIcon: Code2,
+    faq: [
+      { question: "Which formatters are used?", answer: "Prettier for web languages, sql-formatter for SQL, and our own printers for TOML (comments kept, data checked unchanged), XML and cURL." },
+      { question: "Is my code executed?", answer: "No. It is only parsed and printed, in your browser." },
+      { question: "Can it convert cURL to code?", answer: "This tool tidies the command. To turn it into code, use the cURL Converter." }
+    ]
+  },
+  {
+    id: 'escape-unescape',
+    name: 'Escape / Unescape',
+    description: 'Escape or unescape text for JSON, HTML, XML, JavaScript, Java, C#, CSV, SQL strings, regular expressions, URLs, shell arguments and Unicode.',
+    path: 'escape-unescape',
+    category: 'Developer',
+    tags: ['escape json', 'unescape json', 'html entities', 'xml escape', 'javascript string escape', 'java escape', 'csv escape', 'sql escape', 'regex escape', 'url encode', 'shell escape'],
+    inputType: ['text'],
+    outputType: ['text'],
+    icon: Quote,
+    type: 'light',
+    component: lazy(() => import('./json-studio/tools/EscapeTool')),
+    faqIcon: Quote,
+    faq: [
+      { question: "Should I escape SQL by hand?", answer: "Only for one-off scripts. In application code, use query parameters." },
+      { question: "Which HTML entities are read?", answer: "All named entities HTML knows, plus numeric ones like &#233; and &#xE9;." }
+    ]
+  },
+  {
+    id: 'encoder-decoder',
+    name: 'Encoder / Decoder',
+    description: 'Encode and decode Base64, Base64URL, URL, Unicode escapes, HTML entities, hex, binary, octal and gzip/zlib text; inspect UTF-8 characters; decode JWTs (without verifying them).',
+    path: 'encoder-decoder',
+    category: 'Developer',
+    tags: ['encoder', 'decoder', 'base64', 'url encode', 'hex', 'binary', 'unicode', 'utf-8', 'jwt decoder', 'gzip', 'zlib'],
+    inputType: ['text'],
+    outputType: ['text'],
+    icon: Binary,
+    type: 'light',
+    component: lazy(() => import('./json-studio/tools/EncodeTool')),
+    faqIcon: Binary,
+    faq: [
+      { question: "Does the JWT decoder verify tokens?", answer: "No. It shows the header and payload a token claims. Only a check with the signing key, on your server, proves a token is genuine." },
+      { question: "What does the UTF-8 inspector show?", answer: "Each character with its code point, UTF-8 bytes and kind, with invisible ones like zero-width spaces and byte-order marks highlighted." }
     ]
   },
   {

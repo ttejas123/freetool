@@ -177,11 +177,16 @@ export async function executeNode(
 
     // ── Defaults ──────────────────────────────────────────────────────────────
     default: {
+      // JSON studio and text tools (formatter, query, schema, code, transform, converter, XML, YAML…)
+      const { runDevNode } = await import('@/lib/devdata/pipeline');
+      try {
+        const out = await runDevNode(toolId, inputStr, config);
+        if (out !== null) return out;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'The step failed.';
+      }
       if (toolId === 'text-to-slug') {
         return inputStr.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
-      }
-      if (toolId === 'json-formatter') {
-        try { return JSON.stringify(JSON.parse(inputStr), null, 2); } catch { return 'Invalid JSON'; }
       }
       await new Promise((res) => setTimeout(res, 500));
       return `Result of ${toolId} processing: ${inputStr.slice(0, 50)}...`;

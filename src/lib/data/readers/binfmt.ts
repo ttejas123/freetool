@@ -252,7 +252,8 @@ export const msgpackTime = (d: Uint8Array): Timestamp => {
   return new Timestamp(sec * 1_000_000_000n + BigInt(nsec), 'Z');
 };
 
-export const readMsgpack = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Promise<Dataset> => {
+/** Every MessagePack item in the bytes, as values (also used by the JSON Studio). */
+export const decodeMsgpackValues = async (bytes: Uint8Array, maxDepth: number): Promise<Value[]> => {
   const { decodeMulti, ExtensionCodec } = await import('@msgpack/msgpack');
   const ext = new ExtensionCodec();
   ext.register({ type: -1, encode: () => null, decode: (d: Uint8Array) => msgpackTime(d) });
@@ -268,12 +269,17 @@ export const readMsgpack = async (bytes: Uint8Array, o: ReadOptions, l: Limits):
       maxExtLength: bytes.length,
     })) {
       // unknown extensions stay as { type, data } with their bytes
-      items.push(adopt(x, 0, l.depth));
+      items.push(adopt(x, 0, maxDepth));
     }
   } catch (e) {
     if (e instanceof DataError) throw e;
     throw new DataError(`This MessagePack file could not be read: ${e instanceof Error ? e.message.slice(0, 160) : 'damaged'}.`);
   }
+  return items;
+};
+
+export const readMsgpack = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Promise<Dataset> => {
+  const items = await decodeMsgpackValues(bytes, l.depth);
   if (!items.length) throw new DataError('This MessagePack file is empty.');
   const ds = finish(items.length === 1 ? items[0] : items, o, 'msgpack', l, []);
   if (items.length > 1) ds.meta.details.push({ label: 'MessagePack items', value: items.length.toLocaleString('en') });
@@ -328,7 +334,8 @@ function adoptBson(v: Record<string, unknown> & { _bsontype: string }, depth: nu
   }
 }
 
-export const readBson = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Promise<Dataset> => {
+/** Every BSON document in the bytes, one after another (also used by the JSON Studio). */
+export const decodeBsonDocs = async (bytes: Uint8Array, maxDepth: number): Promise<Value[]> => {
   const { deserialize } = await import('bson');
   const docs: Value[] = [];
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -338,13 +345,18 @@ export const readBson = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Pr
     const size = view.getInt32(p, true);
     if (size < 5 || p + size > bytes.length) throw new DataError(`The BSON document at byte ${p.toLocaleString('en')} has a size that does not fit the file.`);
     try {
-      docs.push(adopt(deserialize(bytes.subarray(p, p + size), { useBigInt64: true, promoteBuffers: false, promoteValues: true, bsonRegExp: true, allowObjectSmallerThanBufferSize: false }), 0, l.depth));
+      docs.push(adopt(deserialize(bytes.subarray(p, p + size), { useBigInt64: true, promoteBuffers: false, promoteValues: true, bsonRegExp: true, allowObjectSmallerThanBufferSize: false }), 0, maxDepth));
     } catch (e) {
       if (e instanceof DataError) throw e;
       throw new DataError(`The BSON document at byte ${p.toLocaleString('en')} could not be read: ${e instanceof Error ? e.message.slice(0, 120) : 'damaged'}.`);
     }
     p += size;
   }
+  return docs;
+};
+
+export const readBson = async (bytes: Uint8Array, o: ReadOptions, l: Limits): Promise<Dataset> => {
+  const docs = await decodeBsonDocs(bytes, l.depth);
   if (!docs.length) throw new DataError('This BSON file is empty.');
   const ds = finish(docs, o, 'bson', l);
   ds.meta.details.push({ label: 'Documents', value: docs.length.toLocaleString('en') });
@@ -371,14 +383,17 @@ const adoptToml = (v: unknown, depth: number, max: number): Value => {
   return adopt(v, depth, max);
 };
 
-export const readToml = async (text: string, o: ReadOptions, l: Limits): Promise<Dataset> => {
+/** A TOML document as a value (also used by the JSON Studio). */
+export const parseTomlValue = async (text: string, maxDepth: number): Promise<Value> => {
   const { parse } = await import('smol-toml');
   let doc: unknown;
   try {
-    doc = parse(text.replace(/^\uFEFF/, ''), { integersAsBigInt: 'asNeeded', unsafeKeyBehaviour: 'throw', maxDepth: l.depth, useLegacyDate: true });
+    doc = parse(text.replace(/^\uFEFF/, ''), { integersAsBigInt: 'asNeeded', unsafeKeyBehaviour: 'throw', maxDepth, useLegacyDate: true });
   } catch (e) {
     const err = e as { message?: string; line?: number; column?: number };
     throw new DataError(`This TOML has a mistake: ${(err.message ?? 'unreadable').split('\n')[0].slice(0, 200)}`, err.line, err.column);
   }
-  return finish(adoptToml(doc, 0, l.depth), o, 'toml', l);
+  return adoptToml(doc, 0, maxDepth);
 };
+
+export const readToml = async (text: string, o: ReadOptions, l: Limits): Promise<Dataset> => finish(await parseTomlValue(text, l.depth), o, 'toml', l);

@@ -140,6 +140,13 @@ const cborValue = (out: Out, v: Value) => {
   }
 };
 
+/** One value as CBOR (also used by the JSON Studio). */
+export const encodeCborValue = (v: Value): Uint8Array => {
+  const out = new Out();
+  cborValue(out, v);
+  return out.result();
+};
+
 export const writeCbor = (ds: Dataset, o: WriteOptions): WriteResult => {
   const log = new LossLog();
   for (const c of ds.columns) {
@@ -187,6 +194,15 @@ export const msgpackTimeBytes = (t: Timestamp): Uint8Array => {
   return b;
 };
 
+/** One value as MessagePack, with what changed (also used by the JSON Studio). */
+export const encodeMsgpackValue = async (v: Value): Promise<{ bytes: Uint8Array; losses: ReturnType<LossLog['list']> }> => {
+  const { encode, ExtensionCodec } = await import('@msgpack/msgpack');
+  const log = new LossLog();
+  const ext = new ExtensionCodec();
+  ext.register({ type: -1, encode: (x: unknown) => (x instanceof Timestamp ? msgpackTimeBytes(x) : null), decode: () => null });
+  return { bytes: encode(forMsgpack(v, '(value)', log), { useBigInt64: true, extensionCodec: ext, ignoreUndefined: false }), losses: log.list() };
+};
+
 export const writeMsgpack = async (ds: Dataset, o: WriteOptions): Promise<WriteResult> => {
   const { encode, ExtensionCodec } = await import('@msgpack/msgpack');
   const log = new LossLog();
@@ -208,9 +224,8 @@ export const writeMsgpack = async (ds: Dataset, o: WriteOptions): Promise<WriteR
 
 /* ---------------- BSON ---------------- */
 
-export const writeBson = async (ds: Dataset, o: WriteOptions): Promise<WriteResult> => {
-  const { serialize, Decimal128, Binary } = await import('bson');
-  const log = new LossLog();
+const bsonConverter = (lib: typeof import('bson'), log: LossLog) => {
+  const { Decimal128, Binary } = lib;
   const conv = (v: Value, col: string): unknown => {
     if (v instanceof Decimal) {
       const s = v.toString();
@@ -251,6 +266,30 @@ export const writeBson = async (ds: Dataset, o: WriteOptions): Promise<WriteResu
     }
     return v;
   };
+  return conv;
+};
+
+/** One object as a BSON document, with what changed (also used by the JSON Studio). */
+export const encodeBsonDoc = async (v: Struct): Promise<{ bytes: Uint8Array; losses: ReturnType<LossLog['list']> }> => {
+  const lib = await import('bson');
+  const log = new LossLog();
+  const conv = bsonConverter(lib, log);
+  const doc: Record<string, unknown> = {};
+  for (const k of Object.keys(v)) {
+    if (k.includes('\u0000')) {
+      log.add('dropped', k, 'Field names with NUL characters cannot be stored in BSON');
+      continue;
+    }
+    Object.defineProperty(doc, k, { value: conv(v[k], k), enumerable: true, writable: true, configurable: true });
+  }
+  return { bytes: lib.serialize(doc, { checkKeys: false, ignoreUndefined: false }), losses: log.list() };
+};
+
+export const writeBson = async (ds: Dataset, o: WriteOptions): Promise<WriteResult> => {
+  const lib = await import('bson');
+  const { serialize } = lib;
+  const log = new LossLog();
+  const conv = bsonConverter(lib, log);
   const parts: Uint8Array[] = [];
   for (let i = 0; i < ds.rows; i++) {
     const r = recordOf(ds, i, o.nest);

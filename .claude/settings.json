@@ -65,7 +65,27 @@
       "PowerShell($s='C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad'; node \"$s\\\\rb-debug.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"$s\\\\rb\" \"$s\\\\br\\\\img\\\\dog.jpg\" wasm gpu fast 2>&1 | Select-String -NotMatch \"supabase|validateSupabase|SupabaseClient|createClient|src/lib/supabase|^\\\\s+at \\\\\\(app|Removing initializer\")",
       "PowerShell($s='C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad'; $c = [IO.File]::ReadAllText\\(\"$s\\\\rb-debug.mjs\"\\); $c = $c.Replace\\(\"await evaluate\\(``localStorage.setItem\\('freetool:remove-background:prefs'\", \"await sleep\\(1500\\);`nawait evaluate\\(``localStorage.setItem\\('freetool:remove-background:prefs'\"\\); [IO.File]::WriteAllText\\(\"$s\\\\rb-debug.mjs\", $c\\); foreach \\($run in @\\(@\\('wasm','fast'\\), @\\('auto','fast'\\), @\\('wasm','balanced'\\)\\)\\) { \"=== backend $\\($run[0]\\) quality $\\($run[1]\\)\"; node \"$s\\\\rb-debug.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"$s\\\\rb\" \"$s\\\\br\\\\img\\\\dog.jpg\" $run[0] gpu $run[1] 2>&1 | Select-String \"DONE|alert|FAIL|Downloading model 100\" | Select-Object -Last 2 })",
       "PowerShell($s='C:\\\\Users\\\\Admin\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\s\\\\462757254068\\\\scratchpad'; node \"$s\\\\rb-debug.mjs\" \"C:\\\\Program Files\\\\Google\\\\Chrome\\\\Application\\\\chrome.exe\" \"$s\\\\rb\" \"$s\\\\br\\\\img\\\\dog.jpg\" auto gpu fast 2>&1 | Select-String -NotMatch \"supabase|validateSupabase|SupabaseClient|createClient|src/lib/supabase|^\\\\s+at \\\\\\(app|Removing initializer|attached worker|panel:|AVIF, GIF|edgesEverything\" | Select-Object -First 30)",
-      "PowerShell(Set-Location c:\\\\Users\\\\Admin\\\\Downloads\\\\khushboo-project\\\\project\\\\freetool; npm run test:remove-background 2>&1 | Select-String \"not ok|# \\(pass|fail\\)|expected|actual|AssertionError\" | Select-Object -First 12; Select-String -Path src/tools/remove-background/__tests__/core.test.ts -Pattern \"aiPlan\" -Context 0,8 | Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext })"
+      "PowerShell(Set-Location c:\\\\Users\\\\Admin\\\\Downloads\\\\khushboo-project\\\\project\\\\freetool; npm run test:remove-background 2>&1 | Select-String \"not ok|# \\(pass|fail\\)|expected|actual|AssertionError\" | Select-Object -First 12; Select-String -Path src/tools/remove-background/__tests__/core.test.ts -Pattern \"aiPlan\" -Context 0,8 | Select-Object -First 1 | ForEach-Object { $_.Line; $_.Context.PostContext })",
+      "Bash(grep -i -E \"^\\(monaco|json5|ajv|jsonata|jmespath|prettier|sql-formatter|xpath|jsonpath|@cfworker|yaml\\)$\")",
+      "Bash(python3 -)",
+      "Bash(grep -v \"^\\\\s*$\")",
+      "Bash(grep -n \"replace\\(/\\\\\\\\\\\\\\\\\\\\$/g\" src/lib/devdata/codegen/targets/typed.ts)",
+      "Bash(npm i *)",
+      "Bash(node scripts/test-tools.mjs json-studio)",
+      "Bash(node scripts/test-tools.mjs data-converter)",
+      "Bash(git stash *)",
+      "Bash(grep -n \"import\\\\\\\\\\\\\\\\\\(\" scripts/test-tools.mjs)",
+      "Bash(grep -nE \"^export|^\\\\s+[a-zA-Z]+\\\\??:.*;\\\\s*\\(//.*\\)?$\" src/components/tools/Editor.tsx)",
+      "Bash(sort -t: -k3)",
+      "Bash(awk -F\"category:\" '{print $2}')",
+      "Bash(awk '{print $3}')",
+      "Bash(awk '{print $3, $NF}')",
+      "Bash(sed -i '249s#<Editor#<Editor\\\\n      rail=\"top\"#' src/tools/json-studio/JsonStudio.tsx)",
+      "Bash(sed -i '67s#<Editor#<Editor\\\\n      rail=\"top\"#' src/tools/json-studio/ui/TwoPane.tsx)",
+      "Bash(for i in $\\(seq 1 55\\); do grep -qE \"Export|Error|Failed|exit|○|Route \\\\\\(app\\\\\\)\" \"C:/Users/Admin/AppData/Local/Temp/claude/s/996432864888/scratchpad/build.log\" && break; sleep 10; done; tail -30 \"C:/Users/Admin/AppData/Local/Temp/claude/s/996432864888/scratchpad/build.log\")",
+      "PowerShell(Get-Process node -ErrorAction SilentlyContinue | Select-Object Id, CPU, @{n='MB';e={[int]\\($_.WorkingSet64/1MB\\)}}, StartTime | Format-Table)",
+      "PowerShell(Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Select-Object ProcessId, @{n='Cmd';e={$_.CommandLine.Substring\\(0,[Math]::Min\\(160,$_.CommandLine.Length\\)\\)}} | Format-Table -Wrap; Get-Date)",
+      "PowerShell(Get-Process -Id 7572,19028 -ErrorAction SilentlyContinue | Select-Object Id, CPU, @{n='MB';e={[int]\\($_.WorkingSet64/1MB\\)}}, StartTime; Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 7572 } | Select-Object ProcessId, Name)"
     ]
   }
 }

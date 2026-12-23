@@ -143,8 +143,11 @@ export const Editor = ({
   sideLabel = 'Settings',
   tab,
   onTab,
+  rail = 'side',
 }: {
   tabs: EditorTab[];
+  /** Desktop: 'side' (default) is an icon column on the left; 'top' is a tab bar across the top, with the open panel still on the left. */
+  rail?: 'side' | 'top';
   /** 'info' puts every panel hint behind a small ⓘ instead of showing the text. */
   hints?: 'text' | 'info';
   /** Optional right-hand panel (desktop) shown under the canvas on phones, e.g. settings of the selected item. */
@@ -179,9 +182,33 @@ export const Editor = ({
 
   return (
     <HintMode.Provider value={hints}>
-    <div data-editor className="rounded-[24px] bg-white dark:bg-[#0b0b0b] border border-gray-200 dark:border-white/10 overflow-hidden lg:h-[clamp(620px,calc(100vh-150px),920px)] flex flex-col lg:flex-row">
+    <div data-editor className={cn('rounded-[24px] bg-white dark:bg-[#0b0b0b] border border-gray-200 dark:border-white/10 overflow-hidden lg:h-[clamp(620px,calc(100vh-150px),920px)] flex flex-col', rail === 'side' && 'lg:flex-row')}>
+      {/* tab bar across the top (desktop) */}
+      {rail === 'top' && (
+        <nav aria-label="Editor panels" className="hidden lg:flex items-center gap-1 shrink-0 border-b border-gray-100 dark:border-white/10 px-3 py-2 overflow-x-auto">
+          {tabs.map((t) => {
+            const on = open === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setOpen(on ? null : t.id)}
+                aria-pressed={on}
+                className={cn(
+                  'group shrink-0 rounded-[12px] pl-2 pr-3.5 py-1.5 flex items-center gap-2 text-[13px] font-medium transition-colors',
+                  on ? 'bg-ft-lilac text-ft-ink dark:bg-ft-purple/20 dark:text-white' : 'text-gray-600 dark:text-gray-400 hover:bg-ft-mist dark:hover:bg-white/5 hover:text-ft-ink dark:hover:text-white',
+                )}
+              >
+                <TabMark icon={t.icon} on={on} />
+                {t.label}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+      <div className={rail === 'top' ? 'flex-1 min-h-0 flex flex-col lg:flex-row' : 'contents'}>
       {/* icon bar (desktop) */}
-      <nav aria-label="Editor panels" className="hidden lg:flex flex-col items-center gap-1 w-[84px] shrink-0 border-r border-gray-100 dark:border-white/10 py-3 overflow-y-auto">
+      <nav aria-label="Editor panels" className={cn('hidden flex-col items-center gap-1 w-[84px] shrink-0 border-r border-gray-100 dark:border-white/10 py-3 overflow-y-auto', rail === 'side' && 'lg:flex')}>
         {tabs.map((t) => {
           const on = open === t.id;
           return (
@@ -281,6 +308,7 @@ export const Editor = ({
           })}
         </nav>
         {active && !desktop && <div className="px-4 sm:px-6 pb-6 pt-2">{active.content}</div>}
+      </div>
       </div>
     </div>
     </HintMode.Provider>
