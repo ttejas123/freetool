@@ -125,7 +125,7 @@ const Menu = ({ label, icon, items, className }: { label: string; icon?: React.R
         <ChevronDown className="h-3.5 w-3.5 opacity-60" />
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-30 mt-1.5 min-w-[180px] rounded-xl border border-gray-200 bg-white p-1 dark:border-white/15 dark:bg-gray-900">
+        <div role="menu" className="absolute left-0 bottom-full z-30 mb-1.5 min-w-[180px] rounded-xl border border-gray-200 bg-white p-1 dark:border-white/15 dark:bg-gray-900">
           {items.map((it) => (
             <button
               key={it.label}

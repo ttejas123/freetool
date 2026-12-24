@@ -12,12 +12,12 @@ import { rowTitle } from './Studio';
  *
  *   Desktop                                   Phone
  *   ┌──┬────────────┬───────────────────────┐ ┌──────────────────┐
- *   │Aa│ Text     × │ toolbar      [Save]   │ │ toolbar  [Save]  │
- *   │◧ │ controls   │ ┌───────────────────┐ │ │ ┌──────────────┐ │
- *   │🎨│ for this   │ │      canvas       │ │ │ │    canvas    │ │
- *   │⟋ │ tab only   │ │   (fits the area) │ │ │ └──────────────┘ │
- *   │  │            │ └───────────────────┘ │ │ Aa ◧ 🎨 ⟋  tabs │
- *   │  │            │ footer note           │ │ panel of the tab │
+ *   │Aa│ Text     × │ ┌───────────────────┐ │ │ ┌──────────────┐ │
+ *   │◧ │ controls   │ │      canvas       │ │ │ │    canvas    │ │
+ *   │🎨│ for this   │ │   (fits the area) │ │ │ └──────────────┘ │
+ *   │⟋ │ tab only   │ └───────────────────┘ │ │ note             │
+ *   │  │            │                       │ │ toolbar  [Save]  │
+ *   │  │            │ note  toolbar [Save]  │ │ Aa ◧ 🎨 ⟋  tabs │
  *   └──┴────────────┴───────────────────────┘ └──────────────────┘
  *
  * One panel is open at a time. Clicking the open tab again closes it so the canvas gets more room.
@@ -155,9 +155,9 @@ export const Editor = ({
   sideLabel?: string;
   /** The canvas fills the whole stage (for tools with their own zoom and pan); `aspect` is then ignored. */
   fill?: boolean;
-  /** Left side of the top bar (picture size, replay…). */
+  /** Tools in the bottom bar, on the right before the actions (picture size, replay…). Menus in it should open upwards. */
   toolbar?: React.ReactNode;
-  /** Right side of the top bar (download buttons). */
+  /** Far right of the bottom bar (download buttons). */
   actions?: React.ReactNode;
   /** Width / height of the picture. */
   aspect: number;
@@ -249,14 +249,9 @@ export const Editor = ({
 
       {/* stage */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 py-3 border-b border-gray-100 dark:border-white/10">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">{toolbar}</div>
-          <div className="flex items-center gap-2">{actions}</div>
-        </div>
         {fill ? (
           <div className="flex-1 min-h-0 flex flex-col">
             <div className={cn('relative h-[62vh] min-h-[320px] lg:h-auto lg:min-h-0 lg:flex-1 overflow-hidden', canvasClassName)}>{canvas}</div>
-            {footer && <div className="px-4 py-2.5 border-t border-gray-100 dark:border-white/10 text-[13px] text-gray-500 dark:text-gray-400">{footer}</div>}
           </div>
         ) : (
           <div className="flex-1 min-h-0 bg-ft-mist/70 dark:bg-white/[0.03] p-4 sm:p-6 lg:p-10 flex flex-col">
@@ -268,7 +263,19 @@ export const Editor = ({
                 {canvas}
               </div>
             </div>
-            {footer && <div className="pt-4 text-center text-sm text-gray-500 dark:text-gray-400">{footer}</div>}
+          </div>
+        )}
+        {/* bottom bar: the note or status on the left; the toolbar, then the actions, on the right */}
+        {(footer || toolbar || actions) && (
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 sm:px-4 py-2.5 border-t border-gray-100 dark:border-white/10">
+            {/* a 15rem basis makes the tools wrap onto their own line on narrow screens instead of squeezing the note */}
+            <div className="flex-1 basis-60 min-w-0 text-[13px] text-gray-500 dark:text-gray-400">{footer}</div>
+            {(toolbar || actions) && (
+              <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
+                {toolbar}
+                {actions && <div className="flex items-center gap-2">{actions}</div>}
+              </div>
+            )}
           </div>
         )}
       </div>
