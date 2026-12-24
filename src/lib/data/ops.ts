@@ -6,6 +6,7 @@
  * Row identity: steps that keep rows one-to-one (filter, sort, sample…) carry the source row of
  * each output row, so cells stay editable. Steps that make new rows (join, group, pivot…) do not.
  */
+import { patternProblem } from './safeRegex';
 import { makeColumn, uniqueNames, type Column, type Dataset } from './dataset';
 import { castValue, type CastTo, type DateOrder } from './cast';
 import { arith, compile, evaluate, isNum, isTrue, type RunErrors } from './expr';
@@ -105,21 +106,13 @@ const rng = (seed: number) => {
 
 /* ---------------- safe regular expressions ---------------- */
 
-const MAX_PATTERN = 300;
 const MAX_REGEX_TEXT = 100_000;
 
 /** Refuses patterns that can take exponential time (nested repeats, back-references). */
 export const safeRegex = (pattern: string, flags: string): RegExp => {
-  if (pattern.length > MAX_PATTERN) throw new DataError(`The pattern is longer than ${MAX_PATTERN} characters.`);
-  if (/\\[1-9]|\\k</.test(pattern)) throw new DataError('Back-references (\\1, \\k<name>) are not allowed in patterns.');
-  // a group that repeats and contains a repeat: (a+)+, (\w*)*, (a|aa)+
-  if (/\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,?\d*\})(?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\d+,?\d*\})/.test(pattern) || /\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)\s*[+*]/.test(pattern))
-    throw new DataError('This pattern repeats a group that itself repeats, which can take forever on some text. Simplify it.');
-  try {
-    return new RegExp(pattern, flags);
-  } catch (e) {
-    throw new DataError(`The pattern is not valid: ${(e as Error).message.replace(/^Invalid regular expression: /, '')}`);
-  }
+  const problem = patternProblem(pattern, flags);
+  if (problem) throw new DataError(problem);
+  return new RegExp(pattern, flags);
 };
 
 /* ---------------- aggregation ---------------- */

@@ -1,368 +1,582 @@
 'use client';
 
 /*
- * Diff Checker in the Canva-style editor:
- *   panels Compare / Clean up / Summary on the left,
- *   a page in the middle (the two texts side by side, then the changes),
- *   view switch, Swap and Sample in the top bar, Download patch and Copy on the right.
+ * Diff Checker: a comparison studio that runs in the browser.
+ *   Left panels: what to compare (mode), options and ignore rules, summary, export, history.
+ *   Canvas: the inputs (text boxes or file slots, collapsible) above the result for the mode.
+ *   Bottom bar: Swap, Sample, Clear, Inputs, Full screen; Report and Copy on the right.
+ * Every comparison runs in a worker on this device; nothing is uploaded.
  */
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, BarChart3, GitCompareArrows, Sparkles, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeftRight, BarChart3, Download, FileUp, History, LayoutGrid, MessageSquareText, Maximize2, Minimize2, PanelTopClose, PanelTopOpen, SlidersHorizontal, X } from 'lucide-react';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { Editor, PanelSection, ToolbarSegment, toolbarSecondary } from '@/components/tools/Editor';
-import { Switch } from '@/components/tools/Studio';
-import { CopyAction, DownloadAction, Page, PageSection, PageTextarea, StatTile, ToggleRow, saveText, usePageAspect, useWide } from '@/components/tools/TextKit';
+import { Editor, toolbarSecondary } from '@/components/tools/Editor';
+import { CopyAction, saveText } from '@/components/tools/TextKit';
 import { cn } from '@/lib/utils';
-import { SAMPLE_A, SAMPLE_B, diffStats, fold, inlineParts, lineRows, patch, prepare, type DiffOptions, type Granularity, type Row, type Shown } from './utils';
+import { detectFile, detectText, modeInfo, type Mode } from '@/lib/compare/detect';
+import { sniffStructured, type StructFormat } from '@/lib/compare/structure';
+import { detectLang, langFromName } from '@/lib/compare/code';
+import { defaultRules, type Rules } from '@/lib/compare/rules';
+import { reportHtml, safeName } from '@/lib/compare/report';
+import { saveHistory, type HistoryEntry } from '@/lib/compare/history';
+import { newId, notesTable, type DiffNote, type NoteAnchor, type Project, type ProjectInput } from '@/lib/compare/projects';
+import { takeHandoff, sendHandoff } from '@/lib/handoff/client';
+import { SAMPLES } from './samples';
+import { FileSlot, emptyInput, readInput, textInput, type Input } from './ui/kit';
+import type { Outcome } from './ui/useJob';
+import { TextView, defaultTextSettings, type TextSettings } from './ui/TextView';
+import { StructView, defaultStructSettings, type StructSettings } from './ui/StructView';
+import { TableView, defaultTableSettings, type TableSettings } from './ui/TableView';
+import { LogView, defaultLogSettings, type LogSettings } from './ui/LogView';
+import { HtmlView, defaultHtmlSettings, type HtmlSettings } from './ui/HtmlView';
+import { BinaryView } from './ui/BinaryView';
+import { MergeView } from './ui/MergeView';
+import { DocView, defaultDocSettings, type DocSettings } from './ui/DocView';
+import { PdfView, defaultPdfSettings, type PdfSettings } from './ui/PdfView';
+import { ImageView, defaultImageSettings, type ImageSettings } from './ui/ImageView';
+import { FolderView, defaultFolderSettings, type FolderSettings } from './ui/FolderView';
+import { BatchView } from './ui/BatchView';
+import { NotesPanel } from './ui/NotesPanel';
+import { ProjectsPanel } from './ui/ProjectsPanel';
+import { ExportPanel, FolderOptionsPanel, HistoryPanel, ImageOptionsPanel, LogOptionsPanel, ModePanel, PdfOptionsPanel, RulesPanel, StructOptions, SummaryPanel, TableOptionsPanel, TextOptions } from './ui/panels';
 
-type Layout = 'split' | 'unified';
+/** Modes whose inputs are typed or pasted text. */
+const TEXT_MODES: Mode[] = ['text', 'code', 'json', 'xml', 'yaml', 'html', 'log', 'merge', 'table', 'docx'];
+/** Modes that use only files. */
+const FILE_MODES: Mode[] = ['pdf', 'image', 'folder', 'binary', 'batch'];
 
-const ADD = 'bg-[#dcfce7] dark:bg-[#14532d]/50';
-const DEL = 'bg-[#fee2e2] dark:bg-[#7f1d1d]/50';
-const ADD_MARK = 'bg-[#86efac] dark:bg-[#16a34a]/60 rounded-[3px]';
-const DEL_MARK = 'bg-[#fca5a5] dark:bg-[#dc2626]/60 rounded-[3px]';
-
-/** One side of a changed line, with the words that differ marked. */
-const Marked = ({ a, b, side, ignoreCase }: { a: string; b: string; side: 'left' | 'right'; ignoreCase: boolean }) => {
-  const parts = useMemo(() => (a.length + b.length > 4000 ? null : inlineParts(a, b, 'words', { ignoreCase })), [a, b, ignoreCase]);
-  if (!parts) return <>{side === 'left' ? a : b}</>;
-  return (
-    <>
-      {parts.map((p, i) => {
-        if (side === 'left' && p.added) return null;
-        if (side === 'right' && p.removed) return null;
-        return (
-          <span key={i} className={p.removed ? DEL_MARK : p.added ? ADD_MARK : undefined}>
-            {p.value}
-          </span>
-        );
-      })}
-    </>
-  );
+const ACCEPT: Partial<Record<Mode, string>> = {
+  json: '.json,.jsonc,.json5,.geojson,.har,application/json',
+  xml: '.xml,.xsd,.xsl,.svg,.plist,.csproj,.config,text/xml',
+  yaml: '.yaml,.yml,.toml,.env,.properties,.ini',
+  table: '.csv,.tsv,.tab,.txt,.xlsx,.xlsm,.xls,.xlsb,.ods',
+  pdf: '.pdf,application/pdf',
+  docx: '.docx,.docm,.dotx,.odt,.rtf,.md,.markdown,.html,.htm,.txt,.pdf',
+  image: 'image/*,.avif,.bmp',
+  html: '.html,.htm,.xhtml',
+  log: '.log,.txt,.out,.jsonl,.ndjson',
+  folder: '.zip',
+  batch: '.zip',
 };
 
-const Num = ({ n }: { n?: number }) => <span className="w-8 sm:w-10 shrink-0 select-none pr-2 text-right text-gray-400 tabular-nums">{n ?? ''}</span>;
+/** Files that stay as bytes (not shown in a text box) in text modes. */
+const binaryDoc = (name: string, bytes: Uint8Array | null) => !!bytes && /\.(?:xlsx|xlsm|xls|xlsb|ods|docx|docm|dotx|odt|pdf)$/i.test(name);
 
-const FoldRow = ({ count, onOpen }: { count: number; onOpen: () => void }) => (
-  <button type="button" onClick={onOpen} className="w-full my-0.5 rounded-md bg-ft-lilac/60 dark:bg-white/5 py-1 text-center font-sans text-xs text-ft-purple dark:text-ft-violet hover:bg-ft-lilac">
-    ⋯ {count} unchanged {count === 1 ? 'line' : 'lines'}. Show
-  </button>
-);
-
-const SplitView = ({ rows, ignoreCase, onOpen }: { rows: Shown[]; ignoreCase: boolean; onOpen: () => void }) => (
-  <div className="min-w-0">
-    {rows.map((r, i) =>
-      r.type === 'fold' ? (
-        <FoldRow key={`f${i}`} count={r.count} onOpen={onOpen} />
-      ) : (
-        <div key={i} className="grid grid-cols-2 gap-1">
-          {(['left', 'right'] as const).map((side) => {
-            const s = r[side];
-            const tone = !s ? 'bg-gray-50 dark:bg-white/[0.02]' : r.type === 'same' ? '' : side === 'left' ? DEL : ADD;
-            return (
-              <div key={side} className={cn('flex min-w-0 rounded-sm', tone)}>
-                <Num n={s?.n} />
-                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-2">{s ? r.type === 'change' ? <Marked a={r.left!.text} b={r.right!.text} side={side} ignoreCase={ignoreCase} /> : s.text || ' ' : ''}</span>
-              </div>
-            );
-          })}
-        </div>
-      ),
-    )}
-  </div>
-);
-
-const UnifiedView = ({ rows, ignoreCase, onOpen }: { rows: Shown[]; ignoreCase: boolean; onOpen: () => void }) => (
-  <div className="min-w-0">
-    {rows.map((r, i) => {
-      if (r.type === 'fold') return <FoldRow key={`f${i}`} count={r.count} onOpen={onOpen} />;
-      const line = (sign: string, s: Row['left'], side: 'left' | 'right', tone: string, k: string) => (
-        <div key={k} className={cn('flex min-w-0 rounded-sm', tone)}>
-          <Num n={s?.n} />
-          <span className="w-4 shrink-0 select-none text-gray-400">{sign}</span>
-          <span className="min-w-0 flex-1 whitespace-pre-wrap break-words pr-2">{r.type === 'change' ? <Marked a={r.left!.text} b={r.right!.text} side={side} ignoreCase={ignoreCase} /> : s?.text || ' '}</span>
-        </div>
-      );
-      if (r.type === 'same') return line(' ', r.right, 'right', '', `${i}`);
-      if (r.type === 'del') return line('−', r.left, 'left', DEL, `${i}`);
-      if (r.type === 'add') return line('+', r.right, 'right', ADD, `${i}`);
-      return [line('−', r.left, 'left', DEL, `${i}a`), line('+', r.right, 'right', ADD, `${i}b`)];
-    })}
-  </div>
-);
-
-const InlineView = ({ a, b, g, ignoreCase }: { a: string; b: string; g: 'words' | 'chars'; ignoreCase: boolean }) => {
-  const parts = useMemo(() => inlineParts(a, b, g, { ignoreCase }), [a, b, g, ignoreCase]);
+const SideBox = ({ id, label, input, mode, onText, onFile, onClear }: { id: string; label: string; input: Input; mode: Mode; onText: (t: string) => void; onFile: (f: File) => void; onClear: () => void }) => {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const asFile = binaryDoc(input.name, input.bytes);
   return (
-    <p className="whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-ft-ink dark:text-white">
-      {parts.map((p, i) =>
-        p.added ? (
-          <ins key={i} className={cn(ADD_MARK, 'no-underline ml-0.5 px-0.5')}>
-            {p.value}
-          </ins>
-        ) : p.removed ? (
-          <del key={i} className={cn(DEL_MARK, 'px-0.5 decoration-[#dc2626]/60')}>
-            {p.value}
-          </del>
-        ) : (
-          <span key={i}>{p.value}</span>
-        ),
+    <div
+      className={cn('flex min-h-0 min-w-0 flex-1 flex-col', over && 'bg-ft-lilac/50 dark:bg-ft-purple/10')}
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        const f = e.dataTransfer.files[0];
+        if (f) onFile(f);
+      }}
+    >
+      <div className="flex shrink-0 items-center gap-2 px-3 pt-2">
+        <label htmlFor={id} className="text-xs font-medium uppercase tracking-[0.14em] text-gray-400">
+          {label}
+        </label>
+        {input.name && <span className="min-w-0 truncate text-xs text-gray-500" title={input.name}>{input.name}</span>}
+        {input.encoding && input.encoding !== 'utf-8' && <span className="text-[11px] text-gray-400">{input.encoding}</span>}
+        {input.eol && input.eol !== 'LF' && <span className="text-[11px] text-gray-400">{input.eol}</span>}
+        <span className="flex-1" />
+        <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-gray-500 hover:bg-ft-mist hover:text-ft-ink dark:hover:bg-white/10" aria-label={`${label}: open a file`}>
+          <FileUp className="h-3.5 w-3.5" /> Open
+        </button>
+        {(input.text || input.bytes) && (
+          <button type="button" onClick={onClear} className="rounded-md p-0.5 text-gray-400 hover:text-ft-ink" aria-label={`Clear ${label}`}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <input
+          ref={fileRef}
+          type="file"
+          accept={ACCEPT[mode]}
+          className="sr-only"
+          tabIndex={-1}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) onFile(f);
+            e.target.value = '';
+          }}
+        />
+      </div>
+      {asFile ? (
+        <div className="m-3 flex flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 text-center text-sm text-gray-500 dark:border-white/15">
+          <span>
+            <span className="block font-semibold text-ft-ink dark:text-white">{input.name}</span>
+            {(input.size / 1024).toFixed(1)} KB · compared as a file
+          </span>
+        </div>
+      ) : (
+        <textarea
+          id={id}
+          value={input.text}
+          onChange={(e) => onText(e.target.value)}
+          spellCheck={false}
+          placeholder={`Paste here, drop a file, or press Open`}
+          className="min-h-0 w-full flex-1 resize-none bg-transparent px-3 py-2 font-mono text-[13px] leading-relaxed text-ft-ink placeholder:text-gray-300 focus:outline-none dark:text-white dark:placeholder:text-gray-600"
+        />
       )}
-    </p>
+    </div>
   );
 };
 
 export default function DiffChecker() {
-  const [left, setLeft] = useState('');
-  const [right, setRight] = useState('');
-  const [deb, setDeb] = useState({ left: '', right: '' });
-  const [g, setG] = useState<Granularity>('lines');
-  const [layout, setLayout] = useState<Layout>('split');
-  const [onlyChanges, setOnlyChanges] = useState(true);
-  const [opened, setOpened] = useState(false);
-  const [o, setO] = useState<DiffOptions>({ ignoreSpace: false, ignoreCase: false, ignoreBlank: false, json: false, sortLines: false });
-  const wide = useWide();
-  const aspect = usePageAspect(1.2, 0.5);
-  const set = (patchO: Partial<DiffOptions>) => setO((x) => ({ ...x, ...patchO }));
+  const [mode, setModeRaw] = useState<Mode>('text');
+  const [a, setA] = useState<Input>(emptyInput(''));
+  const [b, setB] = useState<Input>(emptyInput(''));
+  const [base, setBase] = useState<Input>(emptyInput(''));
+  const [rules, setRules] = useState<Rules>(defaultRules());
+  const [textS, setTextS] = useState<TextSettings>(defaultTextSettings());
+  const [structS, setStructS] = useState<StructSettings>(defaultStructSettings());
+  const [tableS, setTableS] = useState<TableSettings>(defaultTableSettings());
+  const [logS, setLogS] = useState<LogSettings>(defaultLogSettings());
+  const [htmlS, setHtmlS] = useState<HtmlSettings>(defaultHtmlSettings());
+  const [docS, setDocS] = useState<DocSettings>(defaultDocSettings());
+  const [pdfS, setPdfS] = useState<PdfSettings>(defaultPdfSettings());
+  const [imageS, setImageS] = useState<ImageSettings>(defaultImageSettings());
+  const [folderS, setFolderS] = useState<FolderSettings>(defaultFolderSettings());
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [inputsOpen, setInputsOpen] = useState(true);
+  const [note, setNote] = useState('');
+  const [recommended, setRecommended] = useState<Mode | null>(null);
+  const [full, setFull] = useState(false);
+  const [historyTick, setHistoryTick] = useState(0);
+  const [tab, setTab] = useState<string | null>('mode');
+  const [notes, setNotes] = useState<DiffNote[]>([]);
+  const [notePick, setNotePick] = useState('');
+  const [project, setProject] = useState<{ id: string; name: string; created: string } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  const setMode = useCallback((m: Mode) => {
+    setModeRaw(m);
+    setOutcome(null);
+    setRecommended(null);
+  }, []);
+  const onOutcome = useCallback((o: Outcome | null) => setOutcome(o), []);
+
+  // a hand-off from another tool lands on the second side
+  useEffect(() => {
+    takeHandoff('diff-checker')
+      .then((h) => {
+        if (!h?.text) return;
+        const d = detectText(h.text, h.textName ?? '');
+        setB(textInput(h.textName ?? `from ${h.from}`, h.text));
+        setMode(d.mode);
+        setNote(`Opened from ${h.from}. Add the other version on the left.`);
+      })
+      .catch(() => undefined);
+  }, [setMode]);
+
+  /* ---------- inputs ---------- */
+
+  const load = useCallback(
+    async (f: File, side: 'a' | 'b' | 'base') => {
+      try {
+        const head = new Uint8Array(await f.slice(0, 64 * 1024).arrayBuffer());
+        const d = detectFile(f.name, head);
+        const keepBytes = !d.text || FILE_MODES.includes(mode);
+        const inp = await readInput(f, d.text);
+        if (!keepBytes && !binaryDoc(f.name, inp.bytes)) inp.bytes = mode === 'binary' ? inp.bytes : null;
+        (side === 'a' ? setA : side === 'b' ? setB : setBase)(inp);
+        const empty = side === 'a' ? !b.text && !b.bytes : !a.text && !a.bytes;
+        // pick the mode for the file when the other side is empty, otherwise suggest it
+        if (d.mode !== mode && mode !== 'merge' && mode !== 'batch') {
+          if (empty) setMode(d.mode);
+          else setRecommended(d.mode);
+        }
+        setNote('');
+      } catch (e) {
+        setNote((e as Error).message);
+      }
+    },
+    [mode, a, b, setMode],
+  );
+
+  const loadFolder = (files: File[], side: 'a' | 'b') => {
+    const first = files[0]?.webkitRelativePath?.split('/')[0] || `${files.length} files`;
+    (side === 'a' ? setA : setB)({ name: first, text: '', bytes: null, size: files.reduce((n, f) => n + f.size, 0), files });
+  };
+
+  const swap = () => {
+    setA(b);
+    setB(a);
+  };
+  const clear = () => {
+    setA(emptyInput(''));
+    setB(emptyInput(''));
+    setBase(emptyInput(''));
+    setOutcome(null);
+    setNote('');
+    setNotes([]);
+    setProject(null);
+  };
+  const sample = SAMPLES[mode];
+  const useSample = () => {
+    if (!sample) return;
+    setA(textInput(sample.nameA, sample.a));
+    setB(textInput(sample.nameB, sample.b));
+    if (sample.base) setBase(textInput('base.conf', sample.base));
+    if (mode === 'table') setTableS((x) => ({ ...x, keysText: 'id' }));
+  };
+
+  // the whole page accepts two dropped files at once
+  const onDropBoth = (e: React.DragEvent) => {
+    const files = [...e.dataTransfer.files];
+    if (files.length === 2 && !FILE_MODES.includes(mode)) {
+      e.preventDefault();
+      e.stopPropagation();
+      void load(files[0], 'a').then(() => load(files[1], 'b'));
+    }
+  };
+
+  /* ---------- derived ---------- */
+
+  const structFormat: StructFormat = useMemo(() => {
+    if (structS.format !== 'auto') return structS.format;
+    const byName = (n: string) => (/\.toml$/i.test(n) ? 'toml' : /(?:^|\.)env(?:\.|$)/i.test(n) ? 'env' : /\.ya?ml$/i.test(n) ? 'yaml' : /\.json5?c?$/i.test(n) ? 'json' : /\.(?:xml|svg|xsd|plist)$/i.test(n) ? 'xml' : null);
+    const guess = byName(a.name) ?? byName(b.name) ?? sniffStructured(a.text) ?? sniffStructured(b.text);
+    if (mode === 'xml') return 'xml';
+    if (mode === 'json') return guess === 'json' || !guess ? 'json' : guess;
+    return guess && guess !== 'json' && guess !== 'xml' ? guess : 'yaml';
+  }, [structS.format, a.name, b.name, a.text, b.text, mode]);
+
+  const lang = useMemo(() => (textS.lang !== 'auto' ? textS.lang : (langFromName(a.name) ?? langFromName(b.name) ?? detectLang(b.text || a.text)).id), [textS.lang, a.name, b.name, a.text, b.text]);
+
+  /* ---------- history ---------- */
 
   useEffect(() => {
-    const t = window.setTimeout(() => setDeb({ left, right }), left.length + right.length > 100_000 ? 350 : 120);
-    return () => window.clearTimeout(t);
-  }, [left, right]);
+    if (!outcome?.history) return;
+    const t = setTimeout(() => {
+      saveHistory({ mode, nameA: a.name || 'First', nameB: b.name || 'Second', headline: outcome.summary.headline, settings: { mode, rules, ...((outcome.history?.settings as object) ?? {}) }, textA: outcome.history?.textA, textB: outcome.history?.textB })
+        .then((saved) => saved && setHistoryTick((x) => x + 1))
+        .catch(() => undefined);
+    }, 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outcome]);
 
-  const a = useMemo(() => prepare(deb.left, o), [deb.left, o]);
-  const b = useMemo(() => prepare(deb.right, o), [deb.right, o]);
-  const both = !!(a.trim() && b.trim());
-  const rows = useMemo(() => (both ? lineRows(a, b, o) : []), [a, b, o, both]);
-  const st = useMemo(() => diffStats(rows), [rows]);
-  const shown = useMemo(() => (onlyChanges && !opened ? fold(rows, 2) : rows), [rows, onlyChanges, opened]);
-  const capped = shown.length > 6000;
-  const identical = both && st.added + st.removed + st.changed === 0;
-  const patchText = useMemo(() => (both && !identical ? patch(a, b) : ''), [a, b, both, identical]);
-  const looksJson = /^\s*[[{]/.test(left) && /^\s*[[{]/.test(right);
+  const openHistory = (e: HistoryEntry) => {
+    const st = (e.settings ?? {}) as { rules?: Rules };
+    setMode(e.mode as Mode);
+    if (st.rules) setRules({ ...defaultRules(), ...st.rules });
+    if (e.textA !== undefined) setA(textInput(e.nameA, e.textA));
+    if (e.textB !== undefined) setB(textInput(e.nameB, e.textB));
+    setNote(e.textA === undefined ? 'Settings restored. Contents were not kept; add the files again.' : '');
+  };
 
-  /* ---------- panels ---------- */
+  /* ---------- notes and projects ---------- */
 
-  const comparePanel = (
-    <>
-      <PanelSection title="Compare by">
-        <ToolbarSegment
-          label="Compare by"
-          value={g}
-          onChange={setG}
-          options={[
-            { value: 'lines', label: 'Lines' },
-            { value: 'words', label: 'Words' },
-            { value: 'chars', label: 'Letters' },
-          ]}
-        />
-      </PanelSection>
-      {g === 'lines' && (
-        <PanelSection title="Show">
-          <ToolbarSegment
-            label="Layout"
-            value={layout}
-            onChange={setLayout}
-            options={[
-              { value: 'split', label: 'Side by side' },
-              { value: 'unified', label: 'One column' },
-            ]}
+  const noted = useMemo(() => new Set(notes.map((n) => n.anchor).filter(Boolean)), [notes]);
+  const noteOn = useCallback((anchor: NoteAnchor) => {
+    setNotePick(anchor.key);
+    setTab('notes');
+  }, []);
+  // reports carry the notes as their last section
+  const reported = useMemo<Outcome | null>(() => {
+    if (!outcome || !notes.length) return outcome;
+    return {
+      ...outcome,
+      report: () => {
+        const r = outcome.report();
+        return { ...r, sections: [...r.sections, { kind: 'table', title: 'Notes', ...notesTable(notes, outcome.anchors) }] };
+      },
+    };
+  }, [outcome, notes]);
+
+  const snapshot = (id: string | null, name: string): Project => {
+    const keep = (i: Input): ProjectInput => ({ name: i.name, text: i.text, bytes: i.bytes, size: i.size, encoding: i.encoding, eol: i.eol });
+    const now = new Date().toISOString();
+    return {
+      id: id ?? newId(),
+      name,
+      created: id && project?.id === id ? project.created : now,
+      updated: now,
+      mode,
+      settings: { rules, textS, structS, tableS, logS, htmlS, docS, pdfS, imageS, folderS },
+      inputs: { a: keep(a), b: keep(b), ...(mode === 'merge' ? { base: keep(base) } : {}) },
+      notes,
+    };
+  };
+  const openProject = (p: Project) => {
+    const st = p.settings as Partial<{ rules: Rules; textS: TextSettings; structS: StructSettings; tableS: TableSettings; logS: LogSettings; htmlS: HtmlSettings; docS: DocSettings; pdfS: PdfSettings; imageS: ImageSettings; folderS: FolderSettings }>;
+    setMode(p.mode as Mode);
+    setRules({ ...defaultRules(), ...st.rules });
+    setTextS({ ...defaultTextSettings(), ...st.textS });
+    setStructS({ ...defaultStructSettings(), ...st.structS });
+    setTableS({ ...defaultTableSettings(), ...st.tableS });
+    setLogS({ ...defaultLogSettings(), ...st.logS });
+    setHtmlS({ ...defaultHtmlSettings(), ...st.htmlS });
+    setDocS({ ...defaultDocSettings(), ...st.docS });
+    setPdfS({ ...defaultPdfSettings(), ...st.pdfS });
+    setImageS({ ...defaultImageSettings(), ...st.imageS });
+    setFolderS({ ...defaultFolderSettings(), ...st.folderS });
+    setA({ ...p.inputs.a });
+    setB({ ...p.inputs.b });
+    setBase(p.inputs.base ? { ...p.inputs.base } : emptyInput(''));
+    setNotes(p.notes);
+    setNotePick('');
+    setProject({ id: p.id, name: p.name, created: p.created });
+    setNote('');
+  };
+  const projectWarning =
+    mode === 'batch'
+      ? 'Batch file pairs are not kept in a project; only the settings are.'
+      : a.files?.length || b.files?.length
+        ? 'Folders picked from disk are not kept in a project. Open them as ZIP files to keep them.'
+        : undefined;
+
+  /* ---------- full screen ---------- */
+
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void root.current?.requestFullscreen?.().catch(() => undefined);
+  };
+
+  /* ---------- hand-offs out ---------- */
+
+  const sends = useMemo(() => {
+    const out: { label: string; run: () => Promise<string> }[] = [];
+    if (mode === 'json' && b.text) out.push({ label: 'Second file in JSON Studio', run: () => sendHandoff({ from: 'diff-checker', to: 'json-formatter', colors: [], text: b.text, textName: b.name || 'document.json' }) });
+    if (mode === 'table' && b.text && !b.bytes) out.push({ label: 'Second table in Data Converter', run: () => sendHandoff({ from: 'diff-checker', to: 'data-converter', colors: [], text: b.text, textName: b.name || 'data.csv' }) });
+    if (mode === 'table' && outcome) out.push({ label: 'Changes in Data Converter', run: async () => sendHandoff({ from: 'diff-checker', to: 'data-converter', colors: [], text: String(await outcome.extras[0].make()), textName: 'table-changes.csv' }) });
+    if (mode === 'pdf' && b.bytes) out.push({ label: 'Both PDFs in Merge PDF', run: () => sendHandoff({ from: 'diff-checker', to: 'merge-pdf', colors: [], files: [new Blob([a.bytes as BlobPart]), new Blob([b.bytes as BlobPart])], fileNames: [a.name, b.name] }) });
+    return out;
+  }, [mode, a, b, outcome]);
+
+  /* ---------- view ---------- */
+
+  const view = (() => {
+    switch (mode) {
+      case 'text':
+      case 'code':
+        return <TextView a={a} b={b} rules={rules} code={mode === 'code'} s={textS} set={(p) => setTextS((x) => ({ ...x, ...p }))} lang={lang} onOutcome={onOutcome} noted={noted} onNote={noteOn} />;
+      case 'json':
+      case 'xml':
+      case 'yaml':
+        return <StructView a={a} b={b} s={structS} set={(p) => setStructS((x) => ({ ...x, ...p }))} format={structFormat} onOutcome={onOutcome} />;
+      case 'table':
+        return <TableView a={a} b={b} s={tableS} set={(p) => setTableS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'log':
+        return <LogView a={a} b={b} s={logS} set={(p) => setLogS((x) => ({ ...x, ...p }))} rules={rules} onOutcome={onOutcome} />;
+      case 'html':
+        return <HtmlView a={a} b={b} s={htmlS} set={(p) => setHtmlS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'binary':
+        return <BinaryView a={a} b={b} onOutcome={onOutcome} />;
+      case 'merge':
+        return <MergeView base={base} a={a} b={b} onOutcome={onOutcome} />;
+      case 'docx':
+        return <DocView a={a} b={b} s={docS} set={(p) => setDocS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'pdf':
+        return <PdfView a={a} b={b} s={pdfS} set={(p) => setPdfS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'image':
+        return <ImageView a={a} b={b} s={imageS} set={(p) => setImageS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'folder':
+        return <FolderView a={a} b={b} s={folderS} set={(p) => setFolderS((x) => ({ ...x, ...p }))} onOutcome={onOutcome} />;
+      case 'batch':
+        return (
+          <BatchView
+            a={a}
+            b={b}
+            onOutcome={onOutcome}
+            onOpen={(m, x, y) => {
+              const asInput = (v: { name: string; bytes: Uint8Array }): Input => {
+                const d = detectFile(v.name, v.bytes);
+                return d.text && !binaryDoc(v.name, v.bytes) ? { ...textInput(v.name, new TextDecoder().decode(v.bytes)), bytes: m === 'binary' ? v.bytes : null } : { name: v.name, text: '', bytes: v.bytes, size: v.bytes.length };
+              };
+              setA(asInput(x));
+              setB(asInput(y));
+              setMode(m);
+            }}
           />
-          <ToggleRow title="Only the changes" hint="Hide long runs of lines that are the same">
-            <Switch
-              checked={onlyChanges}
-              onChange={() => {
-                setOnlyChanges(!onlyChanges);
-                setOpened(false);
-              }}
-              label="Only the changes"
-            />
-          </ToggleRow>
-        </PanelSection>
-      )}
-      <PanelSection title="Ignore">
-        <ToggleRow title="Spaces" hint="Indents and extra spaces">
-          <Switch checked={o.ignoreSpace} onChange={() => set({ ignoreSpace: !o.ignoreSpace })} label="Ignore spaces" />
-        </ToggleRow>
-        <ToggleRow title="Capital letters" hint="“Hello” matches “hello”">
-          <Switch checked={o.ignoreCase} onChange={() => set({ ignoreCase: !o.ignoreCase })} label="Ignore capital letters" />
-        </ToggleRow>
-        <ToggleRow title="Empty lines">
-          <Switch checked={o.ignoreBlank} onChange={() => set({ ignoreBlank: !o.ignoreBlank })} label="Ignore empty lines" />
-        </ToggleRow>
-      </PanelSection>
-    </>
-  );
+        );
+    }
+  })();
 
-  const cleanPanel = (
-    <>
-      <PanelSection>
-        <ToggleRow title="Compare as JSON" hint="Formats both and sorts keys, so only real changes show">
-          <Switch checked={o.json} onChange={() => set({ json: !o.json })} label="Compare as JSON" />
-        </ToggleRow>
-        {looksJson && !o.json && (
-          <button type="button" onClick={() => set({ json: true })} className="mb-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-ft-purple hover:underline">
-            <Sparkles className="w-3.5 h-3.5" /> These look like JSON. Turn it on
-          </button>
-        )}
-        <ToggleRow title="Sort lines A–Z" hint="For lists where order doesn’t matter">
-          <Switch checked={o.sortLines} onChange={() => set({ sortLines: !o.sortLines })} label="Sort lines" />
-        </ToggleRow>
-      </PanelSection>
-      <PanelSection title="Texts">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={cn(toolbarSecondary, 'w-full')}
-            disabled={!both}
-            onClick={() => {
-              setLeft(a);
-              setRight(b);
-              setO((x) => ({ ...x, json: false, sortLines: false, ignoreBlank: false }));
-            }}
-            title="Put the cleaned-up versions in the boxes"
-          >
-            Keep cleaned
-          </button>
-          <button
-            type="button"
-            className={cn(toolbarSecondary, 'w-full')}
-            onClick={() => {
-              setLeft('');
-              setRight('');
-            }}
-          >
-            <X className="w-4 h-4" /> Clear both
-          </button>
+  const textMode = TEXT_MODES.includes(mode);
+  const slotHint: Partial<Record<Mode, string>> = { pdf: 'Drop a PDF', image: 'Drop an image', folder: 'Drop a ZIP or choose a folder', batch: 'Choose a folder or drop a ZIP', binary: 'Drop any file' };
+  const inputs = textMode ? (
+    <div className={cn('flex shrink-0 flex-col border-b border-gray-100 dark:border-white/10 md:flex-row', mode === 'merge' ? 'h-[40%]' : 'h-[34%]')}>
+      <SideBox id="diff-a" label={mode === 'merge' ? 'Mine' : 'First'} input={a} mode={mode} onText={(t) => setA((x) => ({ ...x, text: t, bytes: binaryDoc(x.name, x.bytes) ? null : x.bytes, size: t.length }))} onFile={(f) => load(f, 'a')} onClear={() => setA(emptyInput(''))} />
+      {mode === 'merge' && (
+        <div className="flex min-h-0 min-w-0 flex-1 border-t border-dashed border-gray-200 dark:border-white/10 md:border-l md:border-t-0">
+          <SideBox id="diff-base" label="Base (common ancestor)" input={base} mode={mode} onText={(t) => setBase((x) => ({ ...x, text: t, size: t.length }))} onFile={(f) => load(f, 'base')} onClear={() => setBase(emptyInput(''))} />
         </div>
-      </PanelSection>
-    </>
-  );
-
-  const summaryPanel = both ? (
-    <PanelSection>
-      <div className="grid grid-cols-2 gap-2">
-        <StatTile label="Same" value={`${st.similarity}%`} />
-        <StatTile label="Lines changed" value={st.changed} />
-        <StatTile label="Lines added" value={<span className="text-[#15803d]">+{st.added}</span>} />
-        <StatTile label="Lines removed" value={<span className="text-[#b91c1c]">−{st.removed}</span>} />
-        <StatTile label="Original lines" value={a.split('\n').length} />
-        <StatTile label="Changed lines" value={b.split('\n').length} />
-      </div>
-    </PanelSection>
-  ) : (
-    <p className="text-sm text-gray-500 dark:text-gray-400">Add both texts to see a summary.</p>
-  );
-
-  /* ---------- page ---------- */
-
-  const editors = (
-    <div className={cn('flex shrink-0', wide ? 'flex-row h-[38%]' : 'flex-col h-[44%]')}>
-      <PageSection label="Original" htmlFor="diff-a" className={wide ? 'basis-1/2' : 'basis-1/2'}>
-        <PageTextarea id="diff-a" value={left} onChange={setLeft} mono placeholder="Paste the first version" />
-      </PageSection>
-      <PageSection label="Changed" htmlFor="diff-b" divider={!wide} className={cn('basis-1/2', wide && 'border-l border-dashed border-gray-200 dark:border-white/10')}>
-        <PageTextarea id="diff-b" value={right} onChange={setRight} mono placeholder="Paste the new version" />
-      </PageSection>
-    </div>
-  );
-
-  const result = !both ? (
-    <p className="text-[15px] text-gray-300 dark:text-gray-600">Changes show here once both boxes have text.</p>
-  ) : identical ? (
-    <p className="text-[15px] font-medium text-[#15803d]">No differences. The two texts match{o.ignoreSpace || o.ignoreCase || o.ignoreBlank || o.json || o.sortLines ? ' with the options you chose' : ''}.</p>
-  ) : g === 'lines' ? (
-    <div className="font-mono text-[12.5px] sm:text-[13px] leading-[1.6] text-ft-ink dark:text-white">
-      {layout === 'split' && wide ? (
-        <SplitView rows={capped ? shown.slice(0, 6000) : shown} ignoreCase={o.ignoreCase} onOpen={() => setOpened(true)} />
-      ) : (
-        <UnifiedView rows={capped ? shown.slice(0, 6000) : shown} ignoreCase={o.ignoreCase} onOpen={() => setOpened(true)} />
       )}
-      {capped && <p className="mt-2 font-sans text-sm text-gray-500">Showing the first 6,000 lines. Download the patch for all of it.</p>}
+      <div className="flex min-h-0 min-w-0 flex-1 border-t border-dashed border-gray-200 dark:border-white/10 md:border-l md:border-t-0">
+        <SideBox id="diff-b" label={mode === 'merge' ? 'Theirs' : 'Second'} input={b} mode={mode} onText={(t) => setB((x) => ({ ...x, text: t, bytes: binaryDoc(x.name, x.bytes) ? null : x.bytes, size: t.length }))} onFile={(f) => load(f, 'b')} onClear={() => setB(emptyInput(''))} />
+      </div>
     </div>
   ) : (
-    <InlineView a={a} b={b} g={g} ignoreCase={o.ignoreCase} />
+    <div className="grid shrink-0 grid-cols-1 gap-2 border-b border-gray-100 p-3 dark:border-white/10 sm:grid-cols-2">
+      {(['a', 'b'] as const).map((side) => (
+        <FileSlot
+          key={side}
+          label={side === 'a' ? 'First' : 'Second'}
+          input={side === 'a' ? a : b}
+          accept={ACCEPT[mode]}
+          hint={slotHint[mode]}
+          folder={mode === 'folder' || mode === 'batch'}
+          onFolder={(files) => loadFolder(files, side)}
+          onFile={(f) => load(f, side)}
+          onClear={() => (side === 'a' ? setA : setB)(emptyInput(''))}
+          className="min-h-[104px]"
+        />
+      ))}
+    </div>
   );
 
-  const page = (
-    <Page>
-      {editors}
-      <PageSection
-        label={both && !identical ? `${st.changed + st.added + st.removed} ${st.changed + st.added + st.removed === 1 ? 'difference' : 'differences'}` : 'Differences'}
-        accent
-        tint
-        divider
-        action={
-          both && !identical ? (
-            <span className="text-xs tabular-nums">
-              <span className="text-[#15803d]">+{st.added + st.changed}</span> <span className="text-[#b91c1c]">−{st.removed + st.changed}</span>
-            </span>
-          ) : null
-        }
-      >
-        <div className="flex-1 min-h-0 overflow-auto">{result}</div>
-      </PageSection>
-    </Page>
-  );
+  const optionsPanel = (() => {
+    const rulesPanel = <RulesPanel rules={rules} set={setRules} code={mode === 'code'} />;
+    switch (mode) {
+      case 'text':
+      case 'code':
+        return (
+          <>
+            <TextOptions s={textS} set={(p) => setTextS((x) => ({ ...x, ...p }))} code={mode === 'code'} detected={lang} />
+            {rulesPanel}
+          </>
+        );
+      case 'log':
+        return (
+          <>
+            <LogOptionsPanel s={logS} set={(p) => setLogS((x) => ({ ...x, ...p }))} />
+            {rulesPanel}
+          </>
+        );
+      case 'json':
+      case 'xml':
+      case 'yaml':
+        return <StructOptions s={structS} set={(p) => setStructS((x) => ({ ...x, ...p }))} detected={structFormat} />;
+      case 'table':
+        return <TableOptionsPanel s={tableS} set={(p) => setTableS((x) => ({ ...x, ...p }))} />;
+      case 'image':
+        return <ImageOptionsPanel s={imageS} set={(p) => setImageS((x) => ({ ...x, ...p }))} />;
+      case 'pdf':
+        return <PdfOptionsPanel s={pdfS} set={(p) => setPdfS((x) => ({ ...x, ...p }))} />;
+      case 'folder':
+        return <FolderOptionsPanel s={folderS} set={(p) => setFolderS((x) => ({ ...x, ...p }))} />;
+      default:
+        return <p className="text-sm text-gray-500 dark:text-gray-400">This mode has no extra options.</p>;
+    }
+  })();
+
+  const has = !!(a.text || a.bytes || a.files || b.text || b.bytes || b.files || base.text);
+  const quickReport = () => {
+    if (!reported) return;
+    const r = reported.report();
+    saveText(reportHtml(r), `${safeName(r.title)}.html`, 'text/html;charset=utf-8');
+  };
 
   return (
-    <div className="w-full">
-      <SEOHelmet title="Diff Checker — Compare Two Texts or JSON and See Every Change" description="Paste two versions and see what changed, line by line or word by word. Ignore spaces or capitals, compare JSON with sorted keys, hide unchanged lines and download a patch." />
+    <div className="w-full" ref={root} onDrop={onDropBoth} onDragOver={(e) => e.preventDefault()}>
+      <SEOHelmet
+        title="Diff Checker — Compare Text, Code, JSON, Excel, PDF, Word, Images and Folders"
+        description="Compare two versions of text, code, JSON, XML, YAML, CSV or Excel, PDF, Word, images, HTML, logs, folders, ZIP or binary files. Three-way merge, batch compare, reports. Runs in your browser; nothing is uploaded."
+      />
       <Editor
+        rail="top"
         hints="info"
+        fill
+        aspect={1.4}
+        tab={tab}
+        onTab={setTab}
         tabs={[
-          { id: 'compare', label: 'Compare', icon: GitCompareArrows, content: comparePanel },
-          { id: 'clean', label: 'Clean up', icon: Sparkles, content: cleanPanel },
-          { id: 'summary', label: 'Summary', icon: BarChart3, content: summaryPanel },
+          { id: 'mode', label: 'Mode', icon: LayoutGrid, content: <ModePanel mode={mode} setMode={setMode} recommended={recommended} /> },
+          { id: 'options', label: 'Options', icon: SlidersHorizontal, content: optionsPanel },
+          { id: 'summary', label: 'Summary', icon: BarChart3, content: <SummaryPanel summary={outcome?.summary ?? null} /> },
+          { id: 'notes', label: notes.length ? `Notes (${notes.length})` : 'Notes', icon: MessageSquareText, content: <NotesPanel anchors={outcome?.anchors} notes={notes} setNotes={setNotes} pick={notePick} setPick={setNotePick} hasResult={!!outcome} /> },
+          { id: 'export', label: 'Export', icon: Download, content: <ExportPanel outcome={reported} sends={sends} /> },
+          {
+            id: 'history',
+            label: 'Saved',
+            icon: History,
+            content: (
+              <>
+                <ProjectsPanel snapshot={snapshot} current={project} defaultName={`${a.name || 'First'} vs ${b.name || 'Second'}`} onOpen={openProject} onSaved={(p) => setProject({ id: p.id, name: p.name, created: p.created })} warning={projectWarning} />
+                <HistoryPanel onOpen={openHistory} refresh={historyTick} />
+              </>
+            ),
+          },
         ]}
-        aspect={aspect}
+        canvas={
+          <div className="absolute inset-0 flex flex-col bg-white dark:bg-[#141414]">
+            {(note || recommended) && (
+              <div className="flex shrink-0 items-center gap-2 border-b border-gray-100 bg-ft-mist/70 px-3 py-1.5 text-[13px] text-gray-700 dark:border-white/10 dark:bg-white/5 dark:text-gray-200" role="status">
+                <span className="min-w-0 flex-1">{note || `These look like ${modeInfo(recommended!).name} files.`}</span>
+                {recommended && (
+                  <button type="button" className="font-semibold text-ft-purple hover:underline" onClick={() => setMode(recommended)}>
+                    Compare as {modeInfo(recommended).name}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  className="text-gray-400 hover:text-ft-ink"
+                  onClick={() => {
+                    setNote('');
+                    setRecommended(null);
+                  }}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+            {inputsOpen && inputs}
+            <div className="min-h-0 flex-1">{view}</div>
+          </div>
+        }
         toolbar={
           <>
-            <ToolbarSegment
-              label="Compare by"
-              value={g}
-              onChange={setG}
-              options={[
-                { value: 'lines', label: 'Lines' },
-                { value: 'words', label: 'Words' },
-                { value: 'chars', label: 'Letters' },
-              ]}
-            />
-            <button
-              type="button"
-              className={toolbarSecondary}
-              onClick={() => {
-                setLeft(right);
-                setRight(left);
-              }}
-              disabled={!left && !right}
-              aria-label="Swap the two texts"
-            >
-              <ArrowLeftRight className="w-4 h-4" />
+            <span className="hidden text-xs font-medium text-gray-500 md:inline">{modeInfo(mode).name}</span>
+            <button type="button" className={toolbarSecondary} onClick={() => setInputsOpen((x) => !x)} aria-label={inputsOpen ? 'Hide the inputs' : 'Show the inputs'} aria-pressed={!inputsOpen}>
+              {inputsOpen ? <PanelTopClose className="h-4 w-4" /> : <PanelTopOpen className="h-4 w-4" />}
+              <span className="hidden sm:inline">{inputsOpen ? 'Hide inputs' : 'Inputs'}</span>
+            </button>
+            <button type="button" className={toolbarSecondary} onClick={swap} disabled={!has || mode === 'merge'} aria-label="Swap the two sides">
+              <ArrowLeftRight className="h-4 w-4" />
               <span className="hidden sm:inline">Swap</span>
             </button>
-            {!left && !right && (
-              <button
-                type="button"
-                className={toolbarSecondary}
-                onClick={() => {
-                  setLeft(SAMPLE_A);
-                  setRight(SAMPLE_B);
-                }}
-              >
+            {has ? (
+              <button type="button" className={toolbarSecondary} onClick={clear} aria-label="Clear both sides">
+                <X className="h-4 w-4" />
+                <span className="hidden sm:inline">Clear</span>
+              </button>
+            ) : sample ? (
+              <button type="button" className={toolbarSecondary} onClick={useSample}>
                 Sample
               </button>
-            )}
+            ) : null}
+            <button type="button" className={toolbarSecondary} onClick={toggleFull} aria-label={full ? 'Leave full screen' : 'Full screen'}>
+              {full ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
           </>
         }
         actions={
           <>
-            <DownloadAction onClick={() => saveText(patchText, 'changes.diff', 'text/x-diff')} disabled={!patchText} label="Patch" />
-            <CopyAction text={patchText} label="Copy" />
+            <button type="button" className={toolbarSecondary} onClick={quickReport} disabled={!outcome} aria-label="Download an HTML report">
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">Report</span>
+            </button>
+            {outcome?.copy !== undefined && <CopyAction text={outcome.copy} label="Copy" />}
           </>
         }
-        canvas={page}
-        footer={both ? (identical ? 'The texts match' : `${st.similarity}% the same · ${st.changed} changed, ${st.added} added, ${st.removed} removed lines`) : 'Compared on your device. Nothing is uploaded.'}
+        footer={outcome?.footer ?? 'Compared on your device. Nothing is uploaded.'}
       />
     </div>
   );

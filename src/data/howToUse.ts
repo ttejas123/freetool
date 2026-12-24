@@ -169,9 +169,9 @@ export const HOW_TO_USE: Record<string, Steps> = {
     { title: 'Convert and download', scene: 'download', label: 'report.pdf' },
   ],
   'diff-checker': [
-    { title: 'Paste both versions', scene: 'paste', label: 'Hello world' },
-    { title: 'Compare by lines, words or letters', scene: 'pick', options: ['Lines', 'Words', 'Letters'] },
-    { title: 'See what changed', scene: 'result', label: '1 word changed' },
+    { title: 'Paste or drop both versions', scene: 'paste', label: 'config.json' },
+    { title: 'Pick a mode and what to ignore', scene: 'pick', options: ['Text', 'JSON', 'Excel', 'PDF'] },
+    { title: 'Review the changes and download a report', scene: 'result', label: '3 changes' },
   ],
   'parquet-converter': [
     { title: 'Add files, paste data or open a link', scene: 'upload', label: 'orders.parquet' },

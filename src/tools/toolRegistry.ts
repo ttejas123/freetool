@@ -665,21 +665,25 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'diff-checker',
     name: 'Diff Checker',
-    description: 'Paste two versions and see exactly what changed, line by line or word by word. Ignore spaces or capitals, compare JSON fairly, and download a patch.',
+    description: 'Compare two versions of text, code, JSON, XML, YAML, CSV or Excel, PDF, Word, images, HTML, logs, folders or any file. Ignore what does not matter, merge three ways and download a report. Runs in your browser.',
     path: 'diff-checker',
     category: 'Developer',
-    tags: ['diff', 'compare', 'text', 'json', 'code diff', 'mergely'],
-    inputType: ['text', 'json'],
-    outputType: ['text', 'json'],
+    tags: ['diff', 'compare', 'text compare', 'code diff', 'json diff', 'xml diff', 'yaml diff', 'csv compare', 'excel compare', 'pdf compare', 'word compare', 'image compare', 'folder compare', 'zip compare', 'hex diff', 'three-way merge', 'patch'],
+    inputType: ['text', 'json', 'csv', 'excel', 'pdf', 'word', 'image', 'any'],
+    outputType: ['text', 'json', 'csv', 'excel', 'pdf'],
+    acceptsHandoff: true,
     icon: FileDiff,
     type: 'heavy',
     component: lazy(() => import('./diff-checker')),
     faqIcon: FileDiff,
     faq: [
-      { question: "What’s the difference between Lines, Words and Letters?", answer: "Lines shows the two versions side by side and marks the changed words inside each line. Words and Letters show one flowing text with removed parts in red and new parts in green, which suits essays and short strings." },
-      { question: "Can I compare JSON objects?", answer: "Yes. Turn on Compare as JSON in Clean up. Both sides are formatted and their keys sorted, so only real changes show." },
-      { question: "Can I ignore small differences?", answer: "Yes. You can ignore spaces, capital letters and empty lines, or sort lines A–Z for lists where order doesn’t matter." },
-      { question: "Is my data privacy protected?", answer: "Yes, the entire comparison logic runs in your browser's memory. No text is sent to our servers, keeping your notes 100% secure." }
+      { question: "What can I compare?", answer: "Plain text, source code in about 25 languages, JSON, XML, YAML, TOML and .env files, CSV, TSV and Excel workbooks, PDFs, Word, OpenDocument and Markdown documents, images, HTML pages, log files, folders and ZIP files, and any binary file byte by byte. There is also a three-way merge and a batch mode for many file pairs." },
+      { question: "Can I ignore small differences?", answer: "Yes. Ignore spacing, indentation, trailing spaces, blank lines, capitals, line endings, punctuation, comments or line order, plus timestamps, UUIDs and request IDs. Add your own words, lines or regular expressions, set a tolerance for numbers, or use a preset for logs, API responses, code or config files. The original text is never changed; lines that only match after your rules are marked." },
+      { question: "How are JSON, YAML and XML compared?", answer: "By meaning. Key order, spacing and quoting do not count. Lists can be matched by position, by a key such as id, or in any order, and paths can be ignored. You get each change with its path and line, and can download a JSON Patch (RFC 6902) or Merge Patch (RFC 7386). XML entities are never expanded and YAML is read safely." },
+      { question: "Does it compare Excel formulas?", answer: "Yes. Rows can be matched by key columns, and saved values, formulas and number formats are compared separately. Formulas are compared as text; they are never run or recalculated, so results are the values the file saved. You can download the changes as CSV or an annotated workbook." },
+      { question: "How does PDF comparison work?", answer: "Text is read page by page and pages are matched by content, so inserted, removed and moved pages are found. Changed lines are boxed on the rendered pages. A visual mode compares pixels, and scanned pages can be read with OCR. Layout and reading order in PDFs are a best guess." },
+      { question: "Is anything uploaded?", answer: "No. Every comparison runs in your browser, in a background worker. Files are not sent anywhere, HTML previews run with scripts removed in a locked sandbox, and history is off unless you turn it on (it stays in this browser)." },
+      { question: "Can I add notes and come back later?", answer: "Yes. Add a note to any change, or double-click a changed line, and notes appear in every report. Save the comparison as a project to keep both versions, your settings and notes in this browser, or export it as a .diffproj file to open somewhere else." }
     ]
   },
   {

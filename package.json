@@ -16,6 +16,7 @@
     "test:merge-pdf": "node scripts/test-tools.mjs merge-pdf",
     "test:word-to-pdf": "node scripts/test-tools.mjs word-to-pdf",
     "test:data-converter": "node scripts/test-tools.mjs data-converter",
+    "test:diff-checker": "node scripts/test-tools.mjs diff-checker",
     "test:json-studio": "node scripts/test-tools.mjs json-studio",
     "test": "node scripts/test-tools.mjs json-studio && node scripts/test-tools.mjs data-converter"
   },

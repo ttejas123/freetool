@@ -95,16 +95,12 @@ const add = (out: Unpacked, path: string, bytes: Uint8Array, l: Limits) => {
   out.files.push({ name, bytes });
 };
 
-export const unpack = (bytes: Uint8Array, name: string, l: Limits): Unpacked => {
-  const out: Unpacked = { files: [], skipped: [] };
-  if (isGzip(bytes)) {
-    const inner = gunzip(bytes, l);
-    const base = baseName(name).replace(/\.(gz|tgz)$/i, (m) => (m.toLowerCase() === '.tgz' ? '.tar' : ''));
-    if (/\.tar$/i.test(base) || (inner.length > 262 && new TextDecoder().decode(inner.subarray(257, 262)) === 'ustar')) untar(inner, l, out);
-    else add(out, base || 'data', inner, l);
-    return out;
-  }
-  if (!isZip(bytes)) throw new DataError('This is not a ZIP or GZIP archive.');
+/**
+ * Every file in a ZIP archive with its path as stored (not cleaned: callers decide what to do with
+ * folders and "..", see lib/compare/folder.ts). Limits are counted while unpacking.
+ */
+export const readZipEntries = (bytes: Uint8Array, l: Limits): { name: string; bytes: Uint8Array }[] => {
+  if (!isZip(bytes)) throw new DataError('This is not a ZIP archive.');
   let total = 0;
   const pending: { name: string; chunks: Uint8Array[]; size: number }[] = [];
   let failure: Error | null = null;
@@ -141,11 +137,24 @@ export const unpack = (bytes: Uint8Array, name: string, l: Limits): Unpacked => 
     if (!failure) failure = e instanceof DataError ? e : new DataError('This ZIP archive is damaged or uses a compression method this tool cannot read.');
   }
   if (failure) throw failure;
-  for (const e of pending) {
+  return pending.map((e) => {
     const b = new Uint8Array(e.size);
     let p = 0;
     for (const c of e.chunks) b.set(c, (p += c.length) - c.length);
-    add(out, e.name, b, l);
+    return { name: e.name, bytes: b };
+  });
+};
+
+export const unpack = (bytes: Uint8Array, name: string, l: Limits): Unpacked => {
+  const out: Unpacked = { files: [], skipped: [] };
+  if (isGzip(bytes)) {
+    const inner = gunzip(bytes, l);
+    const base = baseName(name).replace(/\.(gz|tgz)$/i, (m) => (m.toLowerCase() === '.tgz' ? '.tar' : ''));
+    if (/\.tar$/i.test(base) || (inner.length > 262 && new TextDecoder().decode(inner.subarray(257, 262)) === 'ustar')) untar(inner, l, out);
+    else add(out, base || 'data', inner, l);
+    return out;
   }
+  if (!isZip(bytes)) throw new DataError('This is not a ZIP or GZIP archive.');
+  for (const e of readZipEntries(bytes, l)) add(out, e.name, e.bytes, l);
   return out;
 };

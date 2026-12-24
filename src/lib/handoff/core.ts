@@ -20,6 +20,7 @@ export const HANDOFF_TARGETS = {
   'data-converter': '/data-converter/',
   'sql-playground': '/sql-playground/',
   'json-formatter': '/json-formatter/',
+  'diff-checker': '/diff-checker/',
 } as const;
 export type HandoffTarget = keyof typeof HANDOFF_TARGETS;
 

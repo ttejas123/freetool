@@ -169,7 +169,7 @@ export const tools: Tool[] = [
   {
     id: 'diff-checker',
     name: 'Diff Checker',
-    description: 'Compare text and JSON differences with side-by-side or inline view.',
+    description: 'Compare text, code, JSON, Excel, PDF, Word, images, folders and files. Merge, ignore rules and reports.',
     category: 'Developer',
     path: '/diff-checker',
     icon: FileDiff,
