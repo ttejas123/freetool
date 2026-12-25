@@ -38,7 +38,7 @@ type PbType = { fullName: string; name: string; fieldsArray: PbField[]; nestedAr
 type PbEnum = { values: Record<string, number>; valuesById: Record<number, string> };
 const isEnum = (t: unknown): t is PbEnum => !!t && typeof t === 'object' && 'valuesById' in t;
 
-class Wire {
+export class Wire {
   p = 0;
   view: DataView;
   constructor(
@@ -233,7 +233,7 @@ export const protoMessages = async (schema: string): Promise<string[]> => {
   return names;
 };
 
-const parseSchema = async (schema: string) => {
+export const parseSchema = async (schema: string) => {
   if (!schema.trim()) throw new DataError('Add the .proto schema for this file (Read options → Schema).');
   if (schema.length > 2_000_000) throw new DataError('This schema is too large (2 MB at most).');
   const { parse } = await import('protobufjs');

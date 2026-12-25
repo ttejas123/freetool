@@ -21,6 +21,7 @@ export const HANDOFF_TARGETS = {
   'sql-playground': '/sql-playground/',
   'json-formatter': '/json-formatter/',
   'diff-checker': '/diff-checker/',
+  'compression-tool': '/compression-tool/',
 } as const;
 export type HandoffTarget = keyof typeof HANDOFF_TARGETS;
 

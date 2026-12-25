@@ -689,10 +689,10 @@ export const toolRegistry: RegistryTool[] = [
   {
     id: 'compression-tool',
     name: 'Compression Tool',
-    description: 'Pack text, JSON or files with gzip, zlib or deflate into Base64, URL-safe or hex text, and unpack them again. It detects the method for you.',
+    description: 'Compress and decompress with gzip, Brotli, Zstandard, LZ4, Snappy, LZMA, bzip2 and more; encode Base64, hex or Base85; benchmark algorithms on your data, compare JSON with MessagePack, CBOR, Protobuf and Avro, and open ZIP and TAR archives. All in your browser.',
     path: 'compression-tool',
     category: 'Data',
-    tags: ['compress', 'gzip', 'zlib', 'deflate', 'decompress', 'base64', 'gz', 'data', 'payload', 'size reduction'],
+    tags: ['compress', 'decompress', 'gzip', 'zlib', 'deflate', 'brotli', 'zstd', 'zstandard', 'lz4', 'snappy', 'lzma', 'bzip2', 'lz-string', 'base64', 'base32', 'base58', 'base85', 'hex', 'benchmark', 'messagepack', 'cbor', 'protobuf', 'avro', 'zip', 'tar', 'checksum', 'crc32', 'sha256', 'http compression', 'content-encoding', 'payload', 'size reduction'],
     inputType: ['text', 'json'],
     outputType: ['text', 'json'],
     acceptsHandoff: true,
@@ -701,10 +701,12 @@ export const toolRegistry: RegistryTool[] = [
     component: lazy(() => import('./compression-tool')),
     faqIcon: Minimize2,
     faq: [
-      { question: "Gzip, Zlib or Raw deflate: which should I pick?", answer: "Gzip for .gz files and web servers. Zlib for most code libraries (it's the default here). Raw deflate is a few bytes smaller but has no header, so the other side must know to expect it. The Sizes tab compares all three." },
-      { question: "What results can I expect?", answer: "JSON and repetitive text often shrink by 70–90%. Very short text can end up bigger once written as Base64, because packing needs some room for itself." },
-      { question: "Can I unpack data from other apps?", answer: "Yes. Paste Base64, URL-safe Base64 or hex, or drop a .gz file. Detect works out whether it's gzip, zlib or raw deflate." },
-      { question: "Is anything uploaded?", answer: "No. Packing and unpacking run in your browser, for text and files alike." }
+      { question: "Gzip, Brotli or Zstandard: which should I use?", answer: "For web responses, Brotli gives the smallest files for pre-compressed static assets and gzip is accepted everywhere. Zstandard is fast at every level and close to Brotli in size at high levels, which suits logs, storage and APIs you control. The Benchmark tab measures all of them on your own data and explains each recommendation." },
+      { question: "Is compressed or Base64 data encrypted?", answer: "No. Anyone can unpack compressed data or decode Base64. They make data smaller or safe to paste, not secret. To keep something confidential, encrypt it (compress first, then encrypt)." },
+      { question: "Why did my data get bigger?", answer: "Very short input, random data, and files that are already compressed (JPEG, PNG, MP4, ZIP) have no repetition left to remove, so the header and Base64 overhead make them larger. Text, JSON, CSV, logs and code usually shrink by 60–90%." },
+      { question: "Can it detect how data was compressed?", answer: "Formats with a header (gzip, zlib, Zstandard, LZ4 frame, bzip2, .lzma, ZIP, TAR) are recognised from their first bytes and confirmed with a test decode, and the confidence is shown. Raw Deflate, Brotli and raw Snappy have no header, so they can only be guessed; you can always pick the algorithm yourself." },
+      { question: "Which serialization format is smallest?", answer: "Binary formats such as MessagePack, CBOR, Protobuf and Avro are usually smaller than JSON before compression, but the gap often shrinks after gzip or Zstandard because JSON's repeated keys compress well. The Serialization tab measures both and lists any value a format cannot represent exactly." },
+      { question: "Is anything uploaded?", answer: "No. Compression, benchmarks, archives and checksums run in your browser, in background workers. Nothing is sent to a server or to analytics. Presets and history keep settings only; your data is stored only if you save a project yourself." }
     ]
   },
   {

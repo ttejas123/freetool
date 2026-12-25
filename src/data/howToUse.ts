@@ -180,8 +180,8 @@ export const HOW_TO_USE: Record<string, Steps> = {
   ],
   'compression-tool': [
     { title: 'Paste text or drop a file', scene: 'paste', label: '{"items":[…]}' },
-    { title: 'Pick Pack or Unpack', scene: 'pick', options: ['Pack', 'Unpack', 'Gzip', 'Zlib'] },
-    { title: 'Copy the smaller result', scene: 'copy', label: '68% smaller' },
+    { title: 'Pick an algorithm or a workspace', scene: 'pick', options: ['Gzip', 'Brotli', 'Zstandard', 'Benchmark'] },
+    { title: 'Copy or download the result', scene: 'copy', label: '91% smaller' },
   ],
   'data-visualizer': [
     { title: 'Add a CSV or JSON file', scene: 'upload', label: 'sales.csv' },

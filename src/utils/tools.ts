@@ -177,7 +177,7 @@ export const tools: Tool[] = [
   {
     id: 'compression-tool',
     name: 'Compression Tool',
-    description: 'Gzip compress and decompress text or JSON payloads instantly.',
+    description: 'Compress, decode and benchmark data: gzip, Brotli, Zstandard, LZ4, Base64, archives and more.',
     category: 'Data',
     path: '/compression-tool',
     icon: Minimize2,

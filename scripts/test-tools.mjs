@@ -31,6 +31,7 @@ const SUITES = {
   'word-to-pdf': ['tools/word-to-pdf/engine', 'tools/word-to-pdf/__tests__', 'tools/merge-pdf/engine', 'lib/pdf', 'lib/handoff'],
   'json-studio': ['lib/devdata', 'lib/devdata/json', 'lib/devdata/query', 'lib/devdata/compare', 'lib/devdata/transform', 'lib/devdata/schema', 'lib/devdata/codegen', 'lib/devdata/codegen/targets', 'lib/devdata/convert', 'lib/devdata/xml', 'lib/devdata/yaml', 'lib/devdata/codefmt', 'lib/devdata/text', 'lib/devdata/__tests__', 'lib/data', 'lib/data/readers', 'lib/data/writers', 'tools/base64-encoder', 'tools/compression-tool', 'tools/random-data'],
   'diff-checker': ['lib/compare', 'lib/compare/__tests__', 'lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/devdata', 'lib/devdata/json', 'lib/devdata/compare', 'lib/devdata/xml', 'lib/devdata/yaml', 'lib/devdata/codefmt', 'tools/word-to-pdf/engine', 'tools/merge-pdf/engine', 'lib/pdf'],
+  'compression-tool': ['lib/pack', 'lib/pack/vendor', 'lib/pack/__tests__', 'lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/compare', 'lib/devdata', 'lib/devdata/json', 'lib/devdata/compare', 'lib/devdata/xml', 'lib/devdata/yaml', 'lib/devdata/codefmt', 'tools/word-to-pdf/engine', 'tools/merge-pdf/engine', 'lib/pdf', 'tools/compression-tool'],
   'data-converter': ['lib/data', 'lib/data/readers', 'lib/data/writers', 'lib/data/__tests__', 'tools/data-converter/worker', 'tools/data-converter/__tests__', 'lib/handoff'],
 };
 /** Files that need a browser (DOM, workers, ONNX Runtime) and are not loaded by the tests. */
