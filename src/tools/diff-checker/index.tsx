@@ -484,7 +484,10 @@ export default function DiffChecker() {
   };
 
   return (
-    <div className="w-full" ref={root} onDrop={onDropBoth} onDragOver={(e) => e.preventDefault()}>
+    <div
+      className={full ? 'h-screen w-full overflow-auto bg-white p-2 dark:bg-[#0b0b0b] [&_[data-editor]]:lg:h-[calc(100vh-16px)]' : 'w-full'}
+      ref={root}
+      onDrop={onDropBoth} onDragOver={(e) => e.preventDefault()}>
       <SEOHelmet
         title="Diff Checker — Compare Text, Code, JSON, Excel, PDF, Word, Images and Folders"
         description="Compare two versions of text, code, JSON, XML, YAML, CSV or Excel, PDF, Word, images, HTML, logs, folders, ZIP or binary files. Three-way merge, batch compare, reports. Runs in your browser; nothing is uploaded."
