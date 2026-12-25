@@ -1,284 +1,249 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Mail, MessageCircle, Phone, MapPin, Send, Twitter, Github, Linkedin, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowUpRight, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { toast } from '@/store/toastStore';
+
+/*
+ * /contact: a quiet, editorial page. One large statement with the email as the main link,
+ * the other ways to reach us as a short action list, and a form with underline fields. Almost no colour —
+ * ink on white (white on near-black in dark mode). Submissions go to Supabase
+ * (contact_submissions). Arriving from a service link (/contact?service=E-commerce) pre-fills
+ * the message and picks "Business Inquiry".
+ */
+
+const REASONS = ['Business Inquiry', 'Feature Request', 'Report a Bug', 'Technical Support', 'Other'];
+const EMPTY = { firstName: '', lastName: '', email: '', phoneNumber: '', message: '', services: [] as string[] };
+
+const EMAIL = 'tthakare73@gmail.com';
+const PHONE = '+91 8433841610';
+const PHONE_HREF = 'tel:+918433841610';
+const ADDRESS = 'Shiv-shakti so, A-35, 0/4, Sector-15, near Aayappa Mandir, Navi Mumbai, Maharashtra 400708, India';
+const MAPS_HREF = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`;
+
+const ink = 'text-gray-900 dark:text-white';
+const muted = 'text-gray-500 dark:text-gray-400';
+const hairline = 'border-gray-200 dark:border-white/10';
+
+/** Underline field: large type, a hairline that turns ink on focus. */
+const field = `w-full bg-transparent border-0 border-b ${hairline} rounded-none px-0 py-3 text-xl md:text-2xl font-light tracking-[-0.02em] ${ink} placeholder:text-gray-300 dark:placeholder:text-gray-600 outline-none focus:border-gray-900 dark:focus:border-white transition-colors`;
+
+/** One prompt of the form: a small label beside the field. */
+const Step = ({ title, htmlFor, children }: { title: string; htmlFor?: string; children: React.ReactNode }) => (
+  <div className={`grid md:grid-cols-[120px_minmax(0,1fr)] gap-3 md:gap-8 py-8 border-t ${hairline}`}>
+    <label htmlFor={htmlFor} className={`text-sm ${muted} md:pt-4`}>
+      {title}
+    </label>
+    <div>{children}</div>
+  </div>
+);
+
+/** One thing to do: large light title, optional note, and an arrow that turns on hover. */
+const Action = ({ href, title, note, external }: { href: string; title: string; note?: string; external?: boolean }) => (
+  <a
+    href={href}
+    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+    className={`group flex items-start justify-between gap-6 py-6 border-t ${hairline}`}
+  >
+    <span>
+      <span className={`block text-2xl md:text-[28px] font-light tracking-[-0.03em] leading-tight ${ink}`}>{title}</span>
+      {note && <span className={`block mt-1.5 text-[15px] ${muted}`}>{note}</span>}
+    </span>
+    <ArrowUpRight
+      className={`w-6 h-6 mt-1 shrink-0 ${ink} transition-transform duration-500 group-hover:rotate-45`}
+      aria-hidden="true"
+    />
+  </a>
+);
+
+const lineLink =
+  'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[length:0%_1px] bg-[position:0_100%] hover:bg-[length:100%_1px] transition-[background-size] duration-500';
 
 export const Contact = () => {
-  const [submitted, setSubmitted] = useState(false);
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    message: '',
-    services: [] as string[]
-  });
+  const [form, setForm] = useState(EMPTY);
+  const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
 
   // Arriving from a service link (e.g. /contact?service=E-commerce): pre-fill the inquiry.
   useEffect(() => {
     const service = new URLSearchParams(window.location.search).get('service');
     if (!service) return;
-    setFormData((f) => ({
+    setForm((f) => ({
       ...f,
       message: f.message || `Hi! I'm interested in your ${service} services.`,
       services: f.services.includes('Business Inquiry') ? f.services : [...f.services, 'Business Inquiry'],
     }));
   }, []);
 
-  const servicesList = [
-    'Feature Request',
-    'Report a Bug',
-    'Business Inquiry',
-    'Technical Support',
-    'Other'
-  ];
+  const toggleReason = (r: string) =>
+    setForm((f) => ({ ...f, services: f.services.includes(r) ? f.services.filter((s) => s !== r) : [...f.services, r] }));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    
     try {
-      const { error } = await supabase
-        .from('contact_submissions')
-        .insert([{
-          first_name: formData.firstName,
-          last_name: formData.lastName,
-          email: formData.email,
-          phone: formData.phoneNumber,
-          message: formData.message,
-          services: formData.services
-        }]);
-
+      const { error } = await supabase.from('contact_submissions').insert([
+        {
+          first_name: form.firstName.trim(),
+          last_name: form.lastName.trim(),
+          email: form.email.trim(),
+          phone: form.phoneNumber.trim(),
+          message: form.message.trim(),
+          services: form.services,
+        },
+      ]);
       if (error) throw error;
-      
-      setSubmitted(true);
-      setFormData({
-        firstName: '',
-        lastName: '',
-        email: '',
-        phoneNumber: '',
-        message: '',
-        services: []
-      });
-      setTimeout(() => setSubmitted(false), 5000);
+      setSent(true);
+      setForm(EMPTY);
     } catch (err) {
       console.error('Submission error:', err);
-      alert('Something went wrong. Please try again later.');
+      toast.error(`Couldn't send your message. Please try again, or email ${EMAIL}.`);
     } finally {
       setLoading(false);
     }
   };
 
-  const toggleService = (service: string) => {
-    setFormData((prev: typeof formData) => ({
-      ...prev,
-      services: prev.services.includes(service)
-        ? prev.services.filter((s: string) => s !== service)
-        : [...prev.services, service]
-    }));
-  };
-
   return (
-    <div className="min-h-screen bg-transparent py-16 px-4 sm:px-6 lg:px-8">
-      
-      <div className="max-w-7xl mx-auto">
-        {/* Header Section */}
-        <div className="text-center mb-16 animate-fade-in">
-          <h1 className="text-4xl md:text-6xl font-extrabold text-gray-900 dark:text-white tracking-tight mb-4">
-            Contact our team
+    <div className="pt-28 md:pt-40 pb-28 md:pb-40">
+      <div className="container mx-auto px-6">
+        {/* Statement */}
+        <section className="max-w-5xl">
+          {/* <Eyebrow className={muted}>Contact</Eyebrow> */}
+          <h1
+            className={`mt-6 text-[clamp(3rem,8vw,7.5rem)] font-light tracking-[-0.055em] leading-[0.92] ${ink}`}
+          >
+            Let&rsquo;s make
+            <br />
+            something good.
           </h1>
-          <p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            Got any questions about the platform or looking to collaborate? We're here to help. 
-            Chat with us and get onboard in less than 5 minutes.
-          </p>
-        </div>
+          <p className={`mt-10 text-lg ${muted}`}>Write to us directly</p>
+          <a
+            href={`mailto:${EMAIL}`}
+            className={`group mt-2 inline-flex items-center gap-3 text-2xl md:text-4xl font-light tracking-[-0.03em] ${ink}`}
+          >
+            <span className={lineLink}>{EMAIL}</span>
+            <ArrowUpRight className="w-6 h-6 md:w-8 md:h-8 shrink-0 transition-transform duration-500 group-hover:rotate-45" aria-hidden="true" />
+          </a>
+        </section>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16">
-          {/* Contact Form Section */}
-          <div className="bg-white dark:bg-[#0A0A0A] p-8 md:p-12 rounded-[32px] border border-gray-100 dark:border-white/5 shadow-2xl relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-br from-brand-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            
-            <form onSubmit={handleSubmit} className="relative z-10 space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label htmlFor="firstName" className="text-sm font-medium text-gray-700 dark:text-gray-300">First name</label>
-                  <input
-                    type="text"
-                    id="firstName"
-                    required
-                    placeholder="First name"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D0D0D] text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-600"
-                    onChange={(e) => setFormData({...formData, firstName: e.target.value})}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label htmlFor="lastName" className="text-sm font-medium text-gray-700 dark:text-gray-300">Last name</label>
-                  <input
-                    type="text"
-                    id="lastName"
-                    required
-                    placeholder="Last name"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D0D0D] text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-600"
-                    onChange={(e) => setFormData({...formData, lastName: e.target.value})}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                <input
-                  type="email"
-                  id="email"
-                  required
-                  placeholder="you@company.com"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D0D0D] text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-600"
-                  onChange={(e) => setFormData({...formData, email: e.target.value})}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="phone" className="text-sm font-medium text-gray-700 dark:text-gray-300">Phone number</label>
-                <input
-                  type="tel"
-                  id="phone"
-                  placeholder="+1 (555) 000-0000"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D0D0D] text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-600"
-                  onChange={(e) => setFormData({...formData, phoneNumber: e.target.value})}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label htmlFor="message" className="text-sm font-medium text-gray-700 dark:text-gray-300">Message</label>
-                <textarea
-                  id="message"
-                  required
-                  rows={4}
-                  placeholder="Leave us a message..."
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0D0D0D] text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500/50 focus:border-brand-500 outline-none transition-all placeholder:text-gray-400 dark:placeholder:text-gray-600 resize-none"
-                  onChange={(e) => setFormData({...formData, message: e.target.value})}
-                ></textarea>
-              </div>
-
-              <div className="space-y-4">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Select reason</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {servicesList.map((service) => (
-                    <label 
-                      key={service}
-                      className={`flex items-center gap-3 px-4 py-2 rounded-lg border cursor-pointer transition-all ${
-                        formData.services.includes(service)
-                        ? 'border-brand-500 bg-brand-50 dark:bg-brand-900/10 text-brand-600 dark:text-brand-400 shadow-sm'
-                        : 'border-gray-100 dark:border-white/5 hover:bg-gray-50 dark:hover:bg-white/5'
-                      }`}
-                    >
-                      <input 
-                        type="checkbox" 
-                        className="hidden" 
-                        checked={formData.services.includes(service)}
-                        onChange={() => toggleService(service)}
-                      />
-                      <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                        formData.services.includes(service) ? 'border-brand-500 bg-brand-500' : 'border-gray-300 dark:border-gray-700'
-                      }`}>
-                        {formData.services.includes(service) && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                      </div>
-                      <span className="text-sm">{service}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-xl shadow-gray-200 dark:shadow-none flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : submitted ? (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 animate-in zoom-in" />
-                    Sent successfully
-                  </>
-                ) : (
-                  <>
-                    Send message
-                    <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-                  </>
-                )}
-              </button>
-            </form>
-          </div>
-
-          {/* Contact Info Section */}
-          <div className="flex flex-col justify-center space-y-12">
-            <div className="space-y-6">
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/20 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0">
-                  <MessageCircle className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">Chat with us</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">Speak to our friendly team via live chat.</p>
-                  <div className="flex flex-col gap-2">
-                    <a href="https://twitter.com/tejasthakare73" className="flex items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity">
-                      <Twitter className="w-4 h-4" /> Start active chat
-                    </a>
-                    <a href="mailto:tthakare73@gmail.com" className="flex items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity">
-                      <Mail className="w-4 h-4" /> Shoot us an email
-                    </a>
-                    <a href="https://github.com/ttejas123" className="flex items-center gap-2 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:opacity-80 transition-opacity">
-                      <Github className="w-4 h-4" /> Message on GitHub
-                    </a>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/20 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0">
-                  <Phone className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">Call us</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">Available for critical issues Mon-Fri, 6:30pm to 11:30pm IST.</p>
-                  <a href="tel:+918433841610" className="text-brand-600 dark:text-brand-400 font-bold text-lg hover:underline transition-all">
-                    +91 8433841610
+        <div className="mt-24 md:mt-36 grid lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] gap-16 lg:gap-24">
+          {/* Other ways to reach us */}
+          <aside aria-label="Other ways to reach us" className="order-last lg:order-first">
+            <Action href={`mailto:${EMAIL}`} title="Write an email" note={EMAIL} />
+            <Action href={PHONE_HREF} title="Call for urgent issues" note={`${PHONE} `} />
+            <Action href={MAPS_HREF} title="Visit the studio" note="Sector-15, Navi Mumbai" external />
+            <ul className={`flex items-center gap-2 pt-6 border-t ${hairline} text-[13px] font-medium ${ink}`}>
+              {[
+                { label: 'X', name: 'X (Twitter)', href: 'https://twitter.com/tejasthakare73' },
+                { label: 'GH', name: 'GitHub', href: 'https://github.com/ttejas123' },
+                { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/tejas-thakare-041281152/' },
+              ].map((x, i) => (
+                <li key={x.label} className="flex items-center gap-2">
+                  {i > 0 && <span aria-hidden="true" className={muted}>/</span>}
+                  <a href={x.href} target="_blank" rel="noopener noreferrer" aria-label={x.name} className="hover:text-ft-purple transition-colors">
+                    {x.label}
                   </a>
-                </div>
-              </div>
+                </li>
+              ))}
+            </ul>
+          </aside>
 
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/20 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0">
-                  <MapPin className="w-6 h-6" />
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-1">Visit us</h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-4">Chat to us in person at our HQ.</p>
-                  <p className="text-sm font-medium text-gray-900 dark:text-white">
-                    Shiv-shakti so, A-35, 0/4, Sector-15, Near Aayappa Mandir, <br />
-                    Navi Mumbai, Maharashtra, India 400708
+          {/* Form */}
+          <section aria-labelledby="contact-form-title">
+            {sent ? (
+              <div role="status" className={`py-8 border-t ${hairline}`}>
+                <h2 id="contact-form-title" className={`text-[clamp(2.75rem,6vw,5.5rem)] font-light tracking-[-0.05em] leading-[0.95] ${ink}`}>
+                  Thank you.
+                </h2>
+                <p className={`mt-6 max-w-md text-lg ${muted}`}>
+                  Your message is with us. We read every one and will reply to your email soon.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSent(false)}
+                  className={`mt-10 text-[15px] ${ink} ${lineLink} bg-[length:100%_1px] hover:bg-[length:0%_1px]`}
+                >
+                  Write another message
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit}>
+                <h2 id="contact-form-title" className="sr-only">
+                  Send us a message
+                </h2>
+
+                <Step title="Name" htmlFor="firstName">
+                  <div className="grid sm:grid-cols-2 gap-x-8">
+                    <input id="firstName" required autoComplete="given-name" placeholder="First name" aria-label="First name" value={form.firstName} onChange={set('firstName')} className={field} />
+                    <input id="lastName" required autoComplete="family-name" placeholder="Last name" aria-label="Last name" value={form.lastName} onChange={set('lastName')} className={field} />
+                  </div>
+                </Step>
+
+                <Step title="Contact" htmlFor="email">
+                  <div className="grid sm:grid-cols-2 gap-x-8">
+                    <input id="email" type="email" required autoComplete="email" placeholder="Email" aria-label="Email" value={form.email} onChange={set('email')} className={field} />
+                    <input id="phone" type="tel" autoComplete="tel" placeholder="Phone (optional)" aria-label="Phone (optional)" value={form.phoneNumber} onChange={set('phoneNumber')} className={field} />
+                  </div>
+                </Step>
+
+                <Step title="About">
+                  <div role="group" aria-label="What is it about?" className="flex flex-wrap gap-x-6 gap-y-3 md:pt-4">
+                    {REASONS.map((r) => {
+                      const on = form.services.includes(r);
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggleReason(r)}
+                          className={`inline-flex items-center gap-2 text-[17px] transition-colors ${on ? ink : `${muted} hover:text-gray-900 dark:hover:text-white`}`}
+                        >
+                          <span
+                            className={`w-2 h-2 rounded-full border transition-colors ${on ? 'bg-current border-current' : 'border-current'}`}
+                            aria-hidden="true"
+                          />
+                          {r}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Step>
+
+                <Step title="Message" htmlFor="message">
+                  <textarea
+                    id="message"
+                    required
+                    rows={4}
+                    placeholder="Tell us what you have in mind"
+                    value={form.message}
+                    onChange={set('message')}
+                    className={`${field} resize-none leading-snug`}
+                  />
+                </Step>
+
+                <div className={`flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-8 pt-10 border-t ${hairline}`}>
+                  <p className={`text-[13px] ${muted} max-w-xs`}>
+                    We only use your details to reply.{' '}
+                    <a href="/privacy-policy" className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white">
+                      Privacy policy
+                    </a>
                   </p>
+                  <button type="submit" disabled={loading} className={`group inline-flex items-center gap-5 self-end ${ink} disabled:opacity-60 disabled:cursor-not-allowed`}>
+                    <span className="text-xl md:text-2xl font-light tracking-[-0.02em]">{loading ? 'Sending' : 'Send message'}</span>
+                    <span
+                      className="w-14 h-14 md:w-16 md:h-16 rounded-full bg-ft-ink text-white dark:bg-white dark:text-ft-ink flex items-center justify-center transition-transform duration-500 group-hover:rotate-45 group-disabled:rotate-0"
+                      aria-hidden="true"
+                    >
+                      {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ArrowUpRight className="w-5 h-5" />}
+                    </span>
+                  </button>
                 </div>
-              </div>
-            </div>
-
-            <div className="pt-8 border-t border-gray-100 dark:border-white/5">
-              <h4 className="text-sm font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-6">Social Connect</h4>
-              <div className="flex gap-6">
-                <a href="#" className="w-10 h-10 rounded-full bg-gray-50 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:bg-brand-500 hover:text-white transition-all transform hover:-translate-y-1">
-                  <Twitter className="w-5 h-5" />
-                </a>
-                <a href="https://www.github.com/ttejas123" className="w-10 h-10 rounded-full bg-gray-50 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:bg-brand-500 hover:text-white transition-all transform hover:-translate-y-1">
-                  <Github className="w-5 h-5" />
-                </a>
-                <a href="https://www.linkedin.com/in/tejas-thakare-041281152/" className="w-10 h-10 rounded-full bg-gray-50 dark:bg-white/5 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:bg-brand-500 hover:text-white transition-all transform hover:-translate-y-1">
-                  <Linkedin className="w-5 h-5" />
-                </a>
-              </div>
-            </div>
-          </div>
+              </form>
+            )}
+          </section>
         </div>
       </div>
     </div>
