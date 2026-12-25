@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toolRegistry } from '@/tools/toolRegistry';
@@ -16,6 +17,7 @@ import {
   Twitter, 
   Eye, 
   Compass,
+  X,
 } from 'lucide-react';
 import { ToastContainer } from '../ui/Toast';
 import { trackPageView } from '@/lib/analytics';
@@ -44,6 +46,25 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  // Phones: the header search icon opens a full-width search box in place of the header row.
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const navInputRef = useRef<HTMLInputElement>(null);
+
+  const openMobileSearch = () => {
+    // Render the box synchronously so focus() runs inside the tap and the phone keyboard opens.
+    flushSync(() => {
+      setMobileSearchOpen(true);
+      setShowSearchDropdown(true);
+      setIsMobileMenuOpen(false);
+    });
+    navInputRef.current?.focus();
+  };
+
+  const closeSearch = () => {
+    setShowSearchDropdown(false);
+    if (mobileSearchOpen) setNavSearch('');
+    setMobileSearchOpen(false);
+  };
 
   const handleSearch = (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -52,7 +73,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       ? `/tools?search=${encodeURIComponent(term)}`
       : `/tools`;
 
-    setShowSearchDropdown(false);
+    closeSearch();
     setNavSearch('');
     window.location.href = url;
   };
@@ -116,7 +137,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [pathname]);
-  const headerHidden = isHeaderHidden && !isMobileMenuOpen && !showSearchDropdown;
+  const headerHidden = isHeaderHidden && !isMobileMenuOpen && !showSearchDropdown && !mobileSearchOpen;
 
   // Close the + menu when clicking anywhere outside the header.
   const headerRef = useRef<HTMLElement>(null);
@@ -163,6 +184,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowSearchDropdown(false);
+        setMobileSearchOpen(false);
         setIsMobileMenuOpen(false);
       }
     };
@@ -206,17 +228,31 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
           <div className="w-full max-w-[1920px] mx-auto px-4 md:px-6 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
             {/* Left: search pill */}
             <div className="flex items-center justify-start">
-              <a
-                href="/tools"
+              <button
+                type="button"
+                onClick={openMobileSearch}
                 className="md:hidden w-9 h-9 rounded-full bg-ft-purple text-white flex items-center justify-center"
                 aria-label="Search tools"
+                aria-expanded={mobileSearchOpen}
               >
                 <Search className="w-4 h-4" />
-              </a>
+              </button>
 
-              <form onSubmit={handleSearch} className="relative hidden md:block w-full max-w-[300px]">
+              <form
+                onSubmit={handleSearch}
+                role="search"
+                className={
+                  mobileSearchOpen
+                    ? 'absolute inset-0 z-30 flex items-center gap-2 px-4 bg-white dark:bg-[#050505] md:relative md:inset-auto md:z-auto md:block md:px-0 md:bg-transparent md:dark:bg-transparent md:w-full md:max-w-[300px]'
+                    : 'relative hidden md:block w-full max-w-[300px]'
+                }
+              >
+                <div className="relative z-20 flex-1">
                 <input
+                  ref={navInputRef}
                   type="text"
+                  inputMode="search"
+                  enterKeyHint="search"
                   placeholder={`Search ${toolRegistry.length}+ tools`}
                   value={navSearch}
                   onChange={(e) => {
@@ -234,6 +270,17 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 >
                   <Search className="w-3.5 h-3.5" />
                 </button>
+                </div>
+                {mobileSearchOpen && (
+                  <button
+                    type="button"
+                    onClick={closeSearch}
+                    className="relative z-20 md:hidden shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/5"
+                    aria-label="Close search"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                )}
 
                 {/* Search Results Dropdown */}
                 <AnimatePresence>
@@ -241,15 +288,15 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                     <>
                       <div
                         className="fixed inset-0 z-10"
-                        onClick={() => setShowSearchDropdown(false)}
+                        onClick={closeSearch}
                       />
                       <motion.div
                         initial={{ opacity: 0, y: 10, scale: 0.95 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute top-full mt-3 left-0 w-[400px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 rounded-[20px] shadow-2xl overflow-hidden z-20"
+                        className="absolute top-full mt-1 left-3 right-3 md:mt-3 md:left-0 md:right-auto md:w-[400px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 rounded-[20px] shadow-2xl overflow-hidden z-20"
                       >
-                        <div className="p-2 max-h-[450px] overflow-y-auto custom-scrollbar">
+                        <div className="p-2 max-h-[min(450px,calc(100dvh-120px))] overflow-y-auto overscroll-contain custom-scrollbar">
                           {searchResults.length > 0 ? (
                             <div className="flex flex-col gap-1">
                               {searchResults.map((result) => {
@@ -263,7 +310,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                                     onClick={(e) => {
                                       e.preventDefault();
                                       window.location.href = `/${tool.path}`;
-                                      setShowSearchDropdown(false);
+                                      closeSearch();
                                     }}
                                     className="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/5 transition-all text-left group"
                                   >
