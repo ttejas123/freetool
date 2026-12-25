@@ -412,7 +412,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .slide-in-right {
+    .slide-in-right,
+    .on-scroll {
       opacity: 1;
       transform: none;
       transition: none;
