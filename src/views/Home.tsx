@@ -157,7 +157,7 @@ export const Home = () => {
           <HeroWordmark>
             <HeroTitle />
             <p className="mt-6 text-lg md:text-xl text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1">
-              Free, private, instant.
+              Create. Convert. Optimize
             </p>
           </HeroWordmark>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 anim-fade-up anim-delay-2">
@@ -222,7 +222,7 @@ export const Home = () => {
         </section>
       )}
 
-      <ToolsBento />
+      <AllTools allTools={rankedTools} />
 
       <ServicesRow />
 
@@ -230,7 +230,7 @@ export const Home = () => {
 
       <PopularTools tools={rankedTools.slice(0, 4)} />
 
-      <AllTools allTools={rankedTools} />
+      <ToolsBento />
 
       <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-32">
         {/* Missing something? */}
