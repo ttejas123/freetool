@@ -25,6 +25,7 @@ import { getCachedMetrics } from '@/lib/toolStats';
 import { CommandPalette } from '../ui/CommandPalette';
 import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
 import { SiteFooter } from './SiteFooter';
+import { NAV_LINKS } from '@/data/nav';
 
 import { useToolSearch } from '@/utils/searchAi';
 import { SEARCH_LIST_ID, SearchPanel, searchOptionId } from './SearchPanel';
@@ -381,15 +382,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   className="absolute top-full right-4 sm:right-6 mt-2 w-[calc(100%-2rem)] sm:w-80 rounded-[18px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 shadow-2xl p-3"
                 >
                   <nav className="flex flex-col">
-                    {[
-                      { label: 'All tools', href: '/tools' },
-                      { label: 'Services', href: '/services' },
-                      { label: 'Roadmap', href: '/#upcoming' },
-                      { label: 'Blogs', href: '/blogs' },
-                      { label: 'Tech news', href: '/tech-news' },
-                      { label: 'About', href: '/about' },
-                      { label: 'Contact', href: '/contact' },
-                    ].map((item) => (
+                    {NAV_LINKS.map((item) => (
                       <a
                         key={item.href}
                         href={item.href}

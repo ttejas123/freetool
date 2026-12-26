@@ -1,42 +1,44 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { toast } from '@/store/toastStore';
 import { LogoIcon, LogoText } from '../ui/Logo';
+import { Gap } from '../ui/Gap';
+import { NAV_LINKS } from '@/data/nav';
 
 /*
- * Site footer: logo + socials, a "missing a tool?" pitch with the phone number, a
- * "Get new tools first" signup (saved to contact_submissions, tagged as newsletter),
- * and a bottom row of links and the copyright.
+ * Site footer, in the same printed style as /roadmap, /about and /contact: the newsletter signup as one
+ * sentence with gaps (saved to contact_submissions, tagged as newsletter), the links, the phone number
+ * and socials, then the FREETOOL name edge to edge with the bird sitting on it.
  */
 
 const PHONE = '+91 8433841610';
 
-/* Add Facebook / LinkedIn here once the pages exist: { label: 'FB', href: '…' }, { label: 'IN', href: '…' } */
 const SOCIALS = [
   { label: 'X', name: 'X (Twitter)', href: 'https://twitter.com/tejasthakare73' },
   { label: 'GH', name: 'GitHub', href: 'https://github.com/ttejas123' },
+  { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/tejas-thakare-041281152/' },
 ];
 
-const LINKS = [
-  { label: 'Browse tools', href: '/tools' },
-  { label: 'About us', href: '/about' },
-  { label: 'Submit tool', href: '/contact' },
-  { label: 'Privacy policy', href: '/privacy-policy' },
-];
-
-const field =
-  'w-full bg-transparent border-0 border-b border-ft-violet dark:border-white/20 px-0 py-3 text-[15px] text-ft-ink dark:text-white placeholder:text-gray-500 focus:outline-none focus:border-ft-ink dark:focus:border-white transition-colors';
+const underlined =
+  'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_100%] bg-[length:0%_1px] hover:bg-[length:100%_1px] transition-[background-size] duration-500';
 
 const SignupForm = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [sending, setSending] = useState(false);
+  const [state, setState] = useState<'idle' | 'sending' | 'done'>('idle');
+  const [wrong, setWrong] = useState<'name' | 'email' | null>(null);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setSending(true);
+    const field = (n: string) => e.currentTarget.elements.namedItem(n) as HTMLInputElement;
+    const missing = !name.trim() ? 'name' : !field('email').validity.valid ? 'email' : null;
+    if (missing) {
+      setWrong(missing);
+      field(missing).focus();
+      return;
+    }
+    setState('sending');
     try {
       // loaded on submit: the client throws at import when Supabase env vars are missing,
       // and the footer is on every page
@@ -52,39 +54,45 @@ const SignupForm = () => {
         },
       ]);
       if (error) throw error;
-      toast.success("You're on the list. New tools will land in your inbox first.");
-      setName('');
-      setEmail('');
+      setState('done');
     } catch {
       toast.error('Could not sign you up right now. Please try again.');
-    } finally {
-      setSending(false);
+      setState('idle');
     }
   };
 
+  const sentence = 'text-[clamp(1.75rem,4.1vw,4.75rem)] font-light leading-[1.3] tracking-[-0.045em]';
+
+  if (state === 'done')
+    return (
+      <p role="status" className={sentence}>
+        Thank you, {name.trim()}. You&rsquo;ll hear first.
+      </p>
+    );
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <label htmlFor="footer-name" className="sr-only">Name</label>
-      <input id="footer-name" required autoComplete="name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} className={field} />
-      <label htmlFor="footer-email" className="sr-only">Email</label>
-      <input
-        id="footer-email"
-        type="email"
-        required
-        autoComplete="email"
-        placeholder="Email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        className={field}
-      />
-      <button
-        type="submit"
-        disabled={sending}
-        className="mt-3 h-12 rounded-xl bg-ft-ink dark:bg-white text-white dark:text-ft-ink text-sm font-semibold uppercase tracking-[0.04em] flex items-center justify-center gap-2 transition-opacity hover:opacity-90 disabled:opacity-60"
-      >
-        {sending && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-        Send
-      </button>
+    <form noValidate onSubmit={submit} aria-label="Get new tools first">
+      <p className={sentence}>
+        Tell{' '}
+        <Gap label="your name" name="name" required autoComplete="name" value={name} onChange={(e) => { setWrong(null); setName(e.target.value); }} wrong={wrong === 'name' && 'footer-error'} />{' '}
+        at{' '}
+        <Gap label="your email" name="email" type="email" required autoComplete="email" value={email} onChange={(e) => { setWrong(null); setEmail(e.target.value); }} wrong={wrong === 'email' && 'footer-error'} />{' '}
+        when a new tool is ready.
+      </p>
+      <div className="mt-6 md:mt-7 flex flex-wrap items-center gap-x-6 gap-y-4">
+        <button
+          type="submit"
+          disabled={state === 'sending'}
+          className="rounded-full bg-ft-ink text-white dark:bg-white dark:text-ft-ink px-8 py-4 text-lg font-light tracking-[-0.02em] hover:opacity-80 transition-opacity disabled:opacity-60"
+        >
+          {state === 'sending' ? 'Sending' : 'Keep me posted'}
+        </button>
+        {wrong && (
+          <p id="footer-error" role="alert" className="text-base text-rose-600 dark:text-rose-400">
+            {wrong === 'name' ? 'Please add your name.' : 'Please add a correct email.'}
+          </p>
+        )}
+      </div>
     </form>
   );
 };
@@ -93,7 +101,7 @@ const SignupForm = () => {
  * The footer logo is complete at rest. With a mouse over empty footer space, the bird fades
  * out of the logo and fades in at the pointer, as the cursor. When the normal cursor comes back
  * (over a link, button or field, or leaving the footer), the pointer bird fades out and the
- * bird fades back in on the FREETOOL logo. Cursor rules: .footer-bird-cursor in index.css.
+ * bird fades back in on the FREETOOL name. Cursor rules: .footer-bird-cursor in index.css.
  * The swap is driven by data-bird on the footer, so pointer moves never re-render React.
  */
 const CURSOR_W = 72; // bird width while it is the cursor, px
@@ -141,72 +149,56 @@ export const SiteFooter = () => {
       />
     </div>
 
-    <div className="px-6 md:px-9 pt-6 pb-6 border-t border-gray-200/70 dark:border-white/5 flex flex-col">
-      {/* Top: logo + socials */}
-      <div className="flex items-start justify-between gap-6">
-        <a href="/" aria-label="FreeTool home" className="flex flex-col items-center gap-2.5">
-          {/* the logo bird: hides while the bird is the cursor */}
-          <LogoIcon
-            className={`block w-[104px] md:w-[136px] h-auto group-data-[bird=cursor]/bird:opacity-0 group-data-[bird=cursor]/bird:scale-75 ${swap}`}
-          />
-          <LogoText className="w-[100px] md:w-[128px] h-auto" />
-        </a>
-        <ul className="flex items-center gap-2 pt-3 text-[13px] font-medium">
-          {SOCIALS.map((s, i) => (
-            <li key={s.label} className="flex items-center gap-2">
-              {i > 0 && <span aria-hidden="true">/</span>}
-              <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.name} className="hover:text-ft-purple transition-colors">
-                {s.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
+    <div className="mx-auto max-w-[1920px] px-4 md:px-6 pt-10 md:pt-14 pb-5 border-t border-gray-200/70 dark:border-white/5">
+      <SignupForm />
 
-      {/* Middle: pitch + phone | signup */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-[minmax(0,500px)_1fr_minmax(0,450px)] gap-10 lg:gap-14 py-12 lg:py-14 items-center">
-        <div>
-          <p className="text-2xl md:text-[28px] font-medium leading-[1.2] tracking-[-0.03em]">
-            Missing a tool? We build fast —{' '}
-            <span className="text-gray-500 dark:text-gray-400">
-              our roadmap is driven by our community. Submit a request and we’ll aim to ship it in record time.
-            </span>
-          </p>
-          <a href={`tel:${PHONE.replace(/\s/g, '')}`} className="group mt-8 lg:mt-10 inline-block text-2xl md:text-[28px] tracking-[-0.02em]">
-            {PHONE}
-            <span className="block mt-3 h-px w-6 bg-ft-ink dark:bg-white transition-all duration-300 group-hover:w-full" />
-          </a>
-        </div>
-
-        <div className="hidden lg:block" />
-
-        <div>
-          <h2 className="text-5xl md:text-[56px] font-medium leading-[1.02] tracking-[-0.04em]">
-            Get new
-            <br />
-            tools first
-          </h2>
-          <p className="mt-4 mb-5 text-[13px] uppercase tracking-[0.02em]">New tools and updates, straight from the team.</p>
-          <SignupForm />
-        </div>
-      </div>
-
-      {/* Bottom: links + copyright */}
-      <div className="flex flex-col-reverse md:flex-row md:items-end justify-between gap-6">
+      <div className="mt-12 md:mt-16 flex flex-col md:flex-row md:items-end justify-between gap-x-16 gap-y-7">
         <nav aria-label="Footer">
-          <ul className="flex flex-wrap gap-x-7 gap-y-2 text-[15px] font-medium">
-            {LINKS.map((l) => (
+          <ul className="grid grid-cols-2 sm:grid-cols-[repeat(4,auto)] whitespace-nowrap gap-x-10 lg:gap-x-20 gap-y-3 text-xl md:text-2xl font-light tracking-[-0.025em]">
+            {NAV_LINKS.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="hover:text-ft-purple transition-colors">
+                <a href={l.href} className={`pb-0.5 ${underlined}`}>
                   {l.label}
                 </a>
               </li>
             ))}
           </ul>
         </nav>
-        <p className="text-[13px] uppercase tracking-[0.02em] whitespace-nowrap">
-          (&nbsp;&nbsp;©{new Date().getFullYear()} FreeTool. All rights reserved&nbsp;&nbsp;)
-        </p>
+        <div className="flex md:flex-col items-center md:items-end justify-between gap-3">
+          <a href={`tel:${PHONE.replace(/\s/g, '')}`} className={`pb-0.5 text-xl md:text-2xl font-light tracking-[-0.025em] whitespace-nowrap ${underlined}`}>
+            {PHONE}
+          </a>
+          <ul className="flex items-center gap-2 text-[13px] font-medium">
+            {SOCIALS.map((s, i) => (
+              <li key={s.label} className="flex items-center gap-2">
+                {i > 0 && <span aria-hidden="true">/</span>}
+                <a href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.name} className="py-2 hover:text-ft-purple transition-colors">
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* The name, edge to edge. The bird sits on it, and leaves while it is the cursor. */}
+      <a href="/" aria-label="FreeTool home" className="block mt-10">
+        <LogoIcon
+          className={`block w-[24%] h-auto ml-auto mr-[3%] mb-[1%] group-data-[bird=cursor]/bird:opacity-0 group-data-[bird=cursor]/bird:scale-75 ${swap}`}
+        />
+        <LogoText className="block w-full h-auto" />
+      </a>
+
+      <div className="mt-5 md:mt-6 flex items-center justify-between gap-6 text-[13px] text-gray-500 dark:text-gray-400">
+        <p>&copy; {new Date().getFullYear()} FreeTool</p>
+        <ul className="flex gap-6">
+          <li>
+            <a href="/privacy-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Privacy</a>
+          </li>
+          <li>
+            <a href="/terms/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Terms</a>
+          </li>
+        </ul>
       </div>
     </div>
   </footer>
