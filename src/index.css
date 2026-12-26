@@ -202,6 +202,13 @@
 .why-shrink { animation: whyShrink 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both; }
 @media (prefers-reduced-motion: reduce) { .why-upload, .why-shrink { animation: none; } }
 
+/* Home "Today in tech." (TodayInTech.tsx): the active story's progress bar. When it finishes the next
+   story shows, so pausing the bar (hover, off screen) pauses the rotation. No auto-rotation with reduced motion. */
+@keyframes newsProgress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.news-progress { transform-origin: left; animation: newsProgress 6s linear forwards; }
+.news-paused .news-progress { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .news-progress { animation: none; transform: scaleX(1); opacity: 0.35; } }
+
 /* the tool's icon hops along its track on hover; steps() keeps it pixel-like */
 @keyframes roadmapHop { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-5px) rotate(-6deg); } }
 .group:hover .roadmap-rider { animation: roadmapHop 0.6s steps(2, jump-none) infinite; }
