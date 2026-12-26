@@ -26,7 +26,7 @@ import { PixelatedIcon, Reveal, SectionTitle } from "./StudioSections";
 
 type Task = { id: string; label: string; icon: LucideIcon; tools: string[] };
 
-/** Jobs people come to do, and the tools that do them (a tool can help with several). */
+/** Jobs people come to do, and the tools that do them (a tool can help with several). The order fills three even columns. */
 const TASKS: Task[] = [
   {
     id: "image",
@@ -48,6 +48,12 @@ const TASKS: Task[] = [
     label: "Work with PDFs & docs",
     icon: FileText,
     tools: ["merge-pdf", "word-to-pdf", "ocr-tool", "parquet-converter"],
+  },
+  {
+    id: "maths",
+    label: "Quick maths",
+    icon: Calculator,
+    tools: ["unit-converter", "bmi-calculator", "timestamp-converter"],
   },
   {
     id: "data",
@@ -77,6 +83,12 @@ const TASKS: Task[] = [
     ],
   },
   {
+    id: "secure",
+    label: "Stay secure",
+    icon: Lock,
+    tools: ["password-generator", "hash-generator", "base64-encoder"],
+  },
+  {
     id: "code",
     label: "Code helpers",
     icon: Code2,
@@ -88,12 +100,6 @@ const TASKS: Task[] = [
       "timestamp-converter",
       "pipeline-builder",
     ],
-  },
-  {
-    id: "secure",
-    label: "Stay secure",
-    icon: Lock,
-    tools: ["password-generator", "hash-generator", "base64-encoder"],
   },
   {
     id: "share",
@@ -114,12 +120,6 @@ const TASKS: Task[] = [
       "pixel-art",
     ],
   },
-  {
-    id: "maths",
-    label: "Quick maths",
-    icon: Calculator,
-    tools: ["unit-converter", "bmi-calculator", "timestamp-converter"],
-  },
 ];
 
 const ACCENTS = [
@@ -136,27 +136,27 @@ const ICON_INKS = [
   "text-ft-lime",
 ];
 
-/** One tool as a link: pixel icon and name; on hover it slides in behind an accent bar. */
+/** One tool as a link: pixel icon and name; on hover it slides in behind an accent bar and shows its arrow. */
 const ToolLink = ({ tool, accent }: { tool: RegistryTool; accent: string }) => (
   <a
     href={`/${tool.path}/`}
     onClick={() => recordToolView(tool.id)}
-    className="group relative flex items-center gap-3 py-2.5 border-b border-gray-100 dark:border-white/5 last:border-0 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+    className="group relative flex items-center gap-3 py-3.5 border-b border-gray-100 dark:border-white/5 last:border-0 text-gray-800 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white transition-colors"
   >
     {/* accent bar, grows in on hover */}
     <span
       className={`absolute left-0 top-1/2 -translate-y-1/2 h-6 w-1 rounded-full origin-center scale-y-0 transition-transform duration-300 group-hover:scale-y-100 ${accent}`}
       aria-hidden="true"
     />
-    <span className="flex items-center gap-3 min-w-0 flex-1 transition-transform duration-300 group-hover:translate-x-3">
+    <span className="flex items-center gap-4 min-w-0 flex-1 transition-transform duration-300 group-hover:translate-x-3">
       <PixelatedIcon
         icon={tool.icon}
-        className="w-5 h-5 shrink-0 text-gray-400 dark:text-gray-500 group-hover:text-gray-900 dark:group-hover:text-white transition-colors"
+        className="w-5 h-5 shrink-0 text-gray-900 dark:text-white"
       />
-      <span className="truncate text-[15px]">{tool.name}</span>
+      <span className="truncate text-base md:text-[17px] font-light tracking-[-0.01em]">{tool.name}</span>
     </span>
     <ArrowUpRight
-      className="w-4 h-4 shrink-0 text-gray-300 dark:text-gray-600 transition-all duration-300 group-hover:text-ft-purple group-hover:rotate-45"
+      className="w-4 h-4 shrink-0 opacity-0 -translate-x-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0 group-focus-visible:opacity-100 group-focus-visible:translate-x-0"
       aria-hidden="true"
     />
   </a>
@@ -187,7 +187,7 @@ export const AllTools = ({
       id="browse"
       className="mx-auto max-w-[1920px] px-3 md:px-4 mb-32 scroll-mt-24"
     >
-      <Reveal className="mb-8 px-1 md:px-2 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <Reveal className="mb-10 md:mb-16 px-1 md:px-2 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <SectionTitle>
           What do you
           <br />
@@ -195,7 +195,7 @@ export const AllTools = ({
         </SectionTitle>
         <a
           href="/tools"
-          className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
+          className="group inline-flex items-center gap-2 text-base md:text-lg font-light text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
         >
           Browse all {allTools.length} tools{" "}
           <span className="transition-transform duration-300 group-hover:translate-x-0.5">
@@ -204,22 +204,22 @@ export const AllTools = ({
         </a>
       </Reveal>
 
-      {/* Every task with its tools, all visible */}
+      {/* Every task with its tools, all visible. Columns, not a grid, so a short list leaves no hole under it */}
       <div className="px-1 md:px-2">
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-12 gap-y-12">
+        <div className="sm:columns-2 lg:columns-3 gap-x-12 xl:gap-x-20 -mb-14 md:-mb-20">
           {tasks.map((t, i) => (
-            <div key={t.id}>
-              <h3 className="flex items-center gap-3 pb-3 mb-1 border-b border-gray-900 dark:border-white text-gray-900 dark:text-white">
+            <div key={t.id} className="break-inside-avoid pb-14 md:pb-20">
+              <h3 className="flex items-center gap-4 pb-4 mb-1 border-b border-gray-900 dark:border-white text-gray-900 dark:text-white">
                 <span
                   className={`w-9 h-9 shrink-0 rounded-[10px] bg-[#232323] grid place-items-center ${ICON_INKS[i % ICON_INKS.length]}`}
                   aria-hidden="true"
                 >
                   <PixelatedIcon icon={t.icon} className="w-5 h-5" />
                 </span>
-                <span className="flex-1 text-lg md:text-xl font-medium tracking-[-0.02em]">
+                <span className="flex-1 text-xl md:text-2xl font-normal tracking-[-0.035em]">
                   {t.label}
                 </span>
-                <span className="text-xs tabular-nums text-gray-400">
+                <span className="text-sm font-light tabular-nums text-gray-500 dark:text-gray-400">
                   {t.items.length}
                 </span>
               </h3>
