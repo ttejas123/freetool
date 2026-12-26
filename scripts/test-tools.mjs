@@ -22,6 +22,7 @@ const src = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 /** Folders (relative to src/) each tool's tests need. Browser-only files are skipped below. */
 const SUITES = {
+  search: ['utils', 'utils/__tests__', 'data', 'tools'],
   'svg-tracer': ['tools/svg-tracer/core', 'tools/svg-tracer/worker', 'tools/svg-tracer/__tests__', 'lib/image'],
   'remove-background': ['tools/remove-background/core', 'tools/remove-background/ai', 'tools/remove-background/__tests__', 'lib/image'],
   'image-filter': ['tools/image-filter/engine', 'tools/image-filter/engine/filters', 'tools/image-filter/__tests__'],

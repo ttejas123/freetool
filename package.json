@@ -19,7 +19,8 @@
     "test:diff-checker": "node scripts/test-tools.mjs diff-checker",
     "test:compression-tool": "node scripts/test-tools.mjs compression-tool",
     "test:json-studio": "node scripts/test-tools.mjs json-studio",
-    "test": "node scripts/test-tools.mjs json-studio && node scripts/test-tools.mjs data-converter"
+    "test:search": "node scripts/test-tools.mjs search",
+    "test": "node scripts/test-tools.mjs search && node scripts/test-tools.mjs json-studio && node scripts/test-tools.mjs data-converter"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1015.0",

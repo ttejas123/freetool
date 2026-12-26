@@ -15,7 +15,6 @@ import {
   Plus,
   Github, 
   Twitter, 
-  Eye, 
   Compass,
   X,
 } from 'lucide-react';
@@ -27,16 +26,11 @@ import { CommandPalette } from '../ui/CommandPalette';
 import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
 import { SiteFooter } from './SiteFooter';
 
-const getCategoryColor = (category: string) => {
-  const cat = category.toLowerCase();
-  if (cat.includes('dev')) return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
-  if (cat.includes('ai')) return 'bg-purple-500/10 text-purple-500 border-purple-500/20';
-  if (cat.includes('media')) return 'bg-pink-500/10 text-pink-500 border-pink-500/20';
-  if (cat.includes('security')) return 'bg-green-500/10 text-green-500 border-green-500/20';
-  return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
-};
+import { useToolSearch } from '@/utils/searchAi';
+import { SEARCH_LIST_ID, SearchPanel, searchOptionId } from './SearchPanel';
 
-import { getSearchResults, escapeRegex } from '@/utils/search';
+/** Shown before anything is typed when there are no recent tools or view counts yet. */
+const STARTERS = ['image-compressor', 'merge-pdf', 'remove-background', 'word-to-pdf', 'qr-generator', 'ocr-tool', 'json-formatter', 'password-generator', 'diff-checker'];
 
 export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useAppStore();
@@ -61,6 +55,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   };
 
   const closeSearch = () => {
+    setActiveResult(-1);
     setShowSearchDropdown(false);
     if (mobileSearchOpen) setNavSearch('');
     setMobileSearchOpen(false);
@@ -78,28 +73,46 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
     window.location.href = url;
   };
 
-  const searchResults = useMemo(() => {
-    const term = navSearch.trim();
-    const results = getSearchResults(term, toolRegistry);
-    if (!term) return results.slice(0, 10);
-    return results;
-  }, [navSearch]);
+  const outcome = useToolSearch(navSearch, toolRegistry, showSearchDropdown);
+  /** The tools listed in the panel: search results, or recent and popular tools before typing. */
+  const panelTools = useMemo(() => {
+    if (!showSearchDropdown) return [];
+    if (navSearch.trim()) return outcome.results.map((r) => r.tool);
+    let recent: string[] = [];
+    try {
+      recent = JSON.parse(localStorage.getItem('recentTools') ?? '[]');
+    } catch {
+      // unreadable: just show the popular ones
+    }
+    const metrics = getCachedMetrics();
+    const popular = Object.values(metrics)
+      .sort((a, b) => (Number(b.views) || 0) - (Number(a.views) || 0))
+      .map((m) => m.id);
+    return [...new Set([...(Array.isArray(recent) ? recent.slice(0, 3) : []), ...popular, ...STARTERS])]
+      .flatMap((id) => toolRegistry.find((t) => t.id === id) ?? [])
+      .slice(0, 9);
+  }, [showSearchDropdown, navSearch, outcome]);
 
-  const highlightMatch = (text: string, term: string) => {
-    if (!term) return text;
-    const parts = text.split(new RegExp(`(${escapeRegex(term)})`, 'gi'));
-    return (
-      <span>
-        {parts.map((part, i) => 
-          part.toLowerCase() === term.toLowerCase() ? (
-            <mark key={i} className="bg-amber-400/30 text-amber-900 dark:text-amber-200 rounded px-0.5">{part}</mark>
-          ) : part
-        )}
-      </span>
-    );
+  // Tool picked with the arrow keys; -1 means none, so Enter opens the full results page.
+  const [activeResult, setActiveResult] = useState(-1);
+  const typeSearch = (text: string) => {
+    setNavSearch(text);
+    setActiveResult(-1);
+    setShowSearchDropdown(true);
   };
-
-  const metrics = useMemo(() => getCachedMetrics(), []);
+  const onSearchKey = (e: React.KeyboardEvent) => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && panelTools.length) {
+      e.preventDefault();
+      const n = panelTools.length;
+      const next = e.key === 'ArrowDown' ? (activeResult + 1) % n : (Math.max(activeResult, 0) - 1 + n) % n;
+      setActiveResult(next);
+      document.getElementById(searchOptionId(next))?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter' && panelTools[activeResult]) {
+      e.preventDefault();
+      window.location.href = `/${panelTools[activeResult].path}/`;
+      closeSearch();
+    }
+  };
 
   useEffect(() => {
     useToolStore.persist.rehydrate();
@@ -141,6 +154,22 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
 
   // Close the + menu when clicking anywhere outside the header.
   const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!showSearchDropdown) return;
+    const onAway = (e: Event) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setShowSearchDropdown(false);
+        setMobileSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onAway);
+    document.addEventListener('focusin', onAway);
+    return () => {
+      document.removeEventListener('mousedown', onAway);
+      document.removeEventListener('focusin', onAway);
+    };
+  }, [showSearchDropdown]);
+
   useEffect(() => {
     if (!isMobileMenuOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -243,8 +272,8 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 role="search"
                 className={
                   mobileSearchOpen
-                    ? 'absolute inset-0 z-30 flex items-center gap-2 px-4 bg-white dark:bg-[#050505] md:relative md:inset-auto md:z-auto md:block md:px-0 md:bg-transparent md:dark:bg-transparent md:w-full md:max-w-[300px]'
-                    : 'relative hidden md:block w-full max-w-[300px]'
+                    ? 'absolute inset-0 z-30 flex items-center gap-2 px-4 bg-white dark:bg-[#050505] md:relative md:inset-auto md:z-auto md:block md:px-0 md:bg-transparent md:dark:bg-transparent md:w-full md:max-w-[40vw]'
+                    : `relative hidden md:block w-full transition-[max-width] duration-300 ${showSearchDropdown ? 'max-w-[40vw]' : 'max-w-[300px]'}`
                 }
               >
                 <div className="relative z-20 flex-1">
@@ -253,13 +282,20 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                   type="text"
                   inputMode="search"
                   enterKeyHint="search"
-                  placeholder={`Search ${toolRegistry.length}+ tools`}
+                  placeholder={showSearchDropdown ? 'Type a tool name, or describe what you need' : `Search ${toolRegistry.length}+ tools`}
                   value={navSearch}
-                  onChange={(e) => {
-                    setNavSearch(e.target.value);
+                  onChange={(e) => typeSearch(e.target.value)}
+                  onKeyDown={onSearchKey}
+                  onFocus={() => {
                     setShowSearchDropdown(true);
+                    setIsMobileMenuOpen(false);
                   }}
-                  onFocus={() => setShowSearchDropdown(true)}
+                  onClick={() => setShowSearchDropdown(true)}
+                  autoComplete="off"
+                  role="combobox"
+                  aria-expanded={showSearchDropdown}
+                  aria-controls={SEARCH_LIST_ID}
+                  aria-activedescendant={activeResult >= 0 ? searchOptionId(activeResult) : undefined}
                   aria-label="Search tools"
                   className="w-full pl-5 pr-12 py-2.5 bg-ft-mist dark:bg-white/5 border border-transparent dark:border-white/10 rounded-full text-sm text-gray-900 dark:text-gray-200 placeholder:text-ft-purple/80 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-ft-purple/20 transition-all duration-200"
                 />
@@ -281,99 +317,6 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                     <X className="w-5 h-5" />
                   </button>
                 )}
-
-                {/* Search Results Dropdown */}
-                <AnimatePresence>
-                  {showSearchDropdown && (
-                    <>
-                      <div
-                        className="fixed inset-0 z-10"
-                        onClick={closeSearch}
-                      />
-                      <motion.div
-                        initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                        className="absolute top-full mt-1 left-3 right-3 md:mt-3 md:left-0 md:right-auto md:w-[400px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 rounded-[20px] shadow-2xl overflow-hidden z-20"
-                      >
-                        <div className="p-2 max-h-[min(450px,calc(100dvh-120px))] overflow-y-auto overscroll-contain custom-scrollbar">
-                          {searchResults.length > 0 ? (
-                            <div className="flex flex-col gap-1">
-                              {searchResults.map((result) => {
-                                const { tool, matchField, matchSnippet } = result;
-                                const stats = metrics[tool.id] || { views: 0 };
-                                const catClass = getCategoryColor(tool.category);
-                                return (
-                                  <button
-                                    key={tool.id}
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      window.location.href = `/${tool.path}`;
-                                      closeSearch();
-                                    }}
-                                    className="w-full flex items-center gap-4 p-3 rounded-2xl hover:bg-gray-100 dark:hover:bg-white/5 transition-all text-left group"
-                                  >
-                                    <div className={`w-10 h-10 flex items-center justify-center rounded-xl ${catClass.split(' ')[0]} ${catClass.split(' ')[1]} border ${catClass.split(' ')[2]}`}>
-                                      <tool.icon className="w-5 h-5" />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center justify-between gap-2 mb-0.5">
-                                        <span className="font-semibold text-sm text-gray-900 dark:text-white truncate">
-                                          {highlightMatch(tool.name, navSearch)}
-                                        </span>
-                                        <span className="text-[10px] font-medium uppercase tracking-wider text-gray-400">
-                                          {tool.category}
-                                        </span>
-                                      </div>
-                                      <div className="flex flex-col gap-1">
-                                        {matchField && (
-                                          <div className="flex items-center gap-1.5 text-[10px] text-gray-400 italic">
-                                            <span className="font-bold uppercase tracking-wider bg-black/5 dark:bg-white/5 px-1 rounded">
-                                              {matchField}
-                                            </span>
-                                            <span className="truncate">
-                                              {highlightMatch(matchSnippet, navSearch)}
-                                            </span>
-                                          </div>
-                                        )}
-                                        <div className="flex items-center gap-1.5 text-[10px] text-gray-500 font-medium">
-                                          <Eye className="w-3 h-3" />
-                                          {stats.views.toLocaleString()} views
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <div className="py-8 px-4 text-center">
-                              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gray-100 dark:bg-white/5 mb-3 text-gray-400">
-                                <Search className="w-6 h-6" />
-                              </div>
-                              <p className="text-sm font-semibold text-gray-900 dark:text-white">No tools found</p>
-                              <p className="text-xs text-gray-500 mt-1">Try a different search term</p>
-                            </div>
-                          )}
-
-                          <div className="mt-2 pt-2 border-t border-gray-100 dark:border-white/5 px-2 pb-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                handleSearch();
-                              }}
-                              className="w-full py-2 text-xs font-semibold text-ft-purple dark:text-white hover:bg-ft-mist dark:hover:bg-white/10 rounded-xl transition-all"
-                            >
-                              {navSearch.trim() ? `View all results for "${navSearch}"` : 'View all tools'}
-                            </button>
-                          </div>
-                        </div>
-                      </motion.div>
-                    </>
-                  )}
-                </AnimatePresence>
               </form>
             </div>
 
@@ -395,7 +338,10 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 Browse tools
               </a>
               <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                onClick={() => {
+                  closeSearch();
+                  setIsMobileMenuOpen(!isMobileMenuOpen);
+                }}
                 className="w-10 h-10 -mr-2 rounded-full flex items-center justify-center text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
                 aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={isMobileMenuOpen}
@@ -407,6 +353,21 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
               </button>
             </div>
           </div>
+
+          {showSearchDropdown && (
+            <SearchPanel
+              query={navSearch}
+              tools={panelTools}
+              outcome={outcome}
+              active={activeResult}
+              onActive={setActiveResult}
+              onExample={(text) => {
+                typeSearch(text);
+                navInputRef.current?.focus();
+              }}
+              onClose={closeSearch}
+            />
+          )}
 
           {/* Menu (opened by the + button) */}
           <AnimatePresence>

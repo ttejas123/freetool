@@ -15,7 +15,8 @@ import {
 } from '@/lib/toolStats';
 import { toast } from '@/store/toastStore';
 import { trackPageView } from '@/lib/analytics';
-import { getSearchResults } from '@/utils/search';
+import { useToolSearch } from '@/utils/searchAi';
+import { CorrectedNote } from '@/components/layout/SearchPanel';
 import { ArrowDot } from '@/components/home/StudioSections';
 import { ToolArt } from '@/components/home/ToolArt';
 
@@ -157,9 +158,11 @@ export const ToolsDirectory = () => {
     []
   );
 
+  const outcome = useToolSearch(searchTerm, toolRegistry, !!searchTerm);
+
   const tools = useMemo(() => {
     const term = searchTerm.trim();
-    let list = term ? getSearchResults(term, toolRegistry).map((r) => r.tool) : toolRegistry;
+    let list = term ? outcome.results.map((r) => r.tool) : toolRegistry;
     if (category !== 'All') list = list.filter((t) => t.category === category);
     if (term) return list; // keep search relevance order
     // same numbers the cards show: live stats when loaded, otherwise the per-tool fallback
@@ -173,7 +176,7 @@ export const ToolsDirectory = () => {
       return [...list].sort((a, b) => views(b) + upvotes(b) * 5 - (views(a) + upvotes(a) * 5) || newer(a, b));
     if (sortBy === 'upvotes') return [...list].sort((a, b) => upvotes(b) - upvotes(a) || views(b) - views(a) || newer(a, b));
     return [...list].sort(newer); // newest first
-  }, [searchTerm, category, sortBy, metrics]);
+  }, [searchTerm, outcome, category, sortBy, metrics]);
 
   return (
     <div className="pt-28 md:pt-36 pb-28">
@@ -199,7 +202,7 @@ export const ToolsDirectory = () => {
         >
           <input
             type="search"
-            placeholder={`Search ${toolRegistry.length}+ tools — JSON, PDF, QR, colours…`}
+            placeholder={`Search ${toolRegistry.length}+ tools, or describe what you need`}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             aria-label="Search tools"
@@ -248,6 +251,7 @@ export const ToolsDirectory = () => {
             <p className="text-xs text-gray-500 mt-0.5">
               {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
             </p>
+            {tools.length > 0 && <CorrectedNote corrected={outcome.corrected} className="mt-0.5" />}
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">
@@ -288,7 +292,7 @@ export const ToolsDirectory = () => {
                 <Search className="w-7 h-7 text-gray-400" />
               </div>
               <h3 className="text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white mb-2">No tools found</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Try a broader term or another category.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Try describing the task in other words, or another category.</p>
             </div>
           )}
         </div>

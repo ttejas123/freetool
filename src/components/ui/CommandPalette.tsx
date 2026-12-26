@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Command, ArrowRight, Zap, Star, Clock } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { toolRegistry, type RegistryTool } from '@/tools/toolRegistry';
-import { getSearchResults, escapeRegex } from '@/utils/search';
+import { useToolSearch } from '@/utils/searchAi';
+import { CorrectedNote, Highlighted } from '../layout/SearchPanel';
 
 export const CommandPalette = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -36,14 +37,12 @@ export const CommandPalette = () => {
     }
   }, [isOpen]);
 
-  const searchResults = useMemo(() => {
-    const results = getSearchResults(query, toolRegistry);
-    if (!query) return results.slice(0, 5);
-    return results.slice(0, 8);
-  }, [query]);
+  const outcome = useToolSearch(query, toolRegistry, isOpen);
+  const searchResults = outcome.results.slice(0, query.trim() ? 8 : 5);
 
   // Handle keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!searchResults.length) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setSelectedIndex(prev => (prev + 1) % searchResults.length);
@@ -61,21 +60,6 @@ export const CommandPalette = () => {
     router.push(`/${tool.path}`);
     setIsOpen(false);
   };
-
-  const highlightMatch = (text: string, term: string) => {
-    if (!term) return text;
-    const parts = text.split(new RegExp(`(${escapeRegex(term)})`, 'gi'));
-    return (
-      <span>
-        {parts.map((part, i) => 
-          part.toLowerCase() === term.toLowerCase() ? (
-            <mark key={i} className="bg-amber-400/30 text-amber-900 dark:text-amber-200 rounded px-0.5">{part}</mark>
-          ) : part
-        )}
-      </span>
-    );
-  };
-
 
   return (
     <>
@@ -103,10 +87,13 @@ export const CommandPalette = () => {
                 <Search className="w-5 h-5 text-gray-400" />
                 <input
                   ref={inputRef}
-                  placeholder="What tool do you need? (Try 'JSON' or 'PDF')"
+                  placeholder="Type a tool name, or describe what you need"
                   className="flex-1 bg-transparent border-none outline-none text-lg text-gray-900 dark:text-gray-100 placeholder-gray-500"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setSelectedIndex(0);
+                  }}
                 />
                 <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-gray-100 dark:bg-white/5 border border-gray-200 dark:border-white/10 text-[10px] font-bold text-gray-500 uppercase tracking-widest">
                    Esc
@@ -116,6 +103,7 @@ export const CommandPalette = () => {
               <div className="max-h-[60vh] overflow-y-auto p-2">
                 {searchResults.length > 0 ? (
                   <div className="space-y-1">
+                    <CorrectedNote corrected={outcome.corrected} className="px-4 pt-2" />
                     <div className="px-4 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center justify-between">
                        Tools & Utilities
                        {!query && <span className="flex items-center gap-1"><Star className="w-3 h-3 text-amber-500" /> Popular</span>}
@@ -136,19 +124,8 @@ export const CommandPalette = () => {
                              <result.tool.icon className="w-5 h-5" />
                            </div>
                            <div className="text-left">
-                              <div className="font-bold">{highlightMatch(result.tool.name, query)}</div>
-                              {result.matchField ? (
-                                <div className={`text-[10px] mt-1 flex items-center gap-1.5 ${index === selectedIndex ? 'text-white/70' : 'text-gray-400'}`}>
-                                  <span className="font-bold uppercase tracking-wider bg-black/10 dark:bg-white/10 px-1.5 py-0.5 rounded">
-                                    {result.matchField}
-                                  </span>
-                                  <span className="line-clamp-1 italic font-medium">
-                                    {highlightMatch(result.matchSnippet, query)}
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className={`text-xs ${index === selectedIndex ? 'text-white/70' : 'text-gray-500'}`}>{result.tool.category}</div>
-                              )}
+                              <div className="font-bold"><Highlighted text={result.tool.name} isHit={outcome.isHit} /></div>
+                              <div className={`text-xs ${index === selectedIndex ? 'text-white/70' : 'text-gray-500'}`}>{result.reason || result.tool.category}</div>
                            </div>
                         </div>
                         {index === selectedIndex && (
