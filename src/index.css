@@ -140,19 +140,19 @@
 .svc-load { opacity: 0; transform-origin: left; }
 .svc-grow { transform-origin: left; }
 .svc-rise { transform-origin: bottom; }
-.group:hover .svc-pop { animation: svcPop 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.group:hover .svc-grow { animation: svcGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.group:hover .svc-rise { animation: svcRise 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.group:hover .svc-type { animation: svcType 500ms steps(18, end) var(--d, 0ms) both; }
-.group:hover .svc-tick { animation: svcTick 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
-.group:hover .svc-bump { animation: svcBump 450ms ease-out var(--d, 0ms) both; }
-.group:hover .svc-scroll { animation: svcScroll 2.6s ease-in-out 200ms infinite alternate; }
-.group:hover .svc-caret { animation: svcBlink 0.9s steps(1) var(--d, 0ms) infinite; opacity: 1; }
-.group:hover .svc-spin { animation: svcSpin 1.6s linear infinite; }
-.group:hover .svc-ring { animation: svcRing 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.group:hover .svc-load { animation: svcLoad 900ms ease-out both; }
+:is(.group:hover, .svc-play) .svc-pop { animation: svcPop 450ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-grow { animation: svcGrow 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-rise { animation: svcRise 600ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-type { animation: svcType 500ms steps(18, end) var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-tick { animation: svcTick 380ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-bump { animation: svcBump 450ms ease-out var(--d, 0ms) both; }
+:is(.group:hover, .svc-play) .svc-scroll { animation: svcScroll 2.6s ease-in-out 200ms infinite alternate; }
+:is(.group:hover, .svc-play) .svc-caret { animation: svcBlink 0.9s steps(1) var(--d, 0ms) infinite; opacity: 1; }
+:is(.group:hover, .svc-play) .svc-spin { animation: svcSpin 1.6s linear infinite; }
+:is(.group:hover, .svc-play) .svc-ring { animation: svcRing 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+:is(.group:hover, .svc-play) .svc-load { animation: svcLoad 900ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .group:hover :is(.svc-pop, .svc-grow, .svc-rise, .svc-type, .svc-tick, .svc-bump, .svc-scroll, .svc-caret, .svc-spin, .svc-ring, .svc-load) {
+  :is(.group:hover, .svc-play) :is(.svc-pop, .svc-grow, .svc-rise, .svc-type, .svc-tick, .svc-bump, .svc-scroll, .svc-caret, .svc-spin, .svc-ring, .svc-load) {
     animation: none;
   }
 }
