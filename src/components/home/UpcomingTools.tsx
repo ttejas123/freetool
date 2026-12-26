@@ -1,49 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Bell,
-  CheckCircle2,
-  Flag,
-  GraduationCap,
-  Loader2,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUpRight, Bell, CheckCircle2, Flag } from "lucide-react";
+import { STAGES, UPCOMING, stageOf, type Upcoming } from "@/data/roadmap";
+import { NotifyForm } from "../roadmap/NotifyForm";
 import { PixelatedIcon, Reveal, SectionTitle } from "./StudioSections";
 
 /*
  * "Coming soon." — what's being built next, as a small project timeline: stage columns
  * (Planning → Making → Testing → Ready) over one lane per tool; the tool icon rides its track towards a finish flag
  * and a "Notify me" action that opens an email field under the lane.
- * Sign-ups go to Supabase's tool_notifications table.
+ * The list is in data/roadmap.ts, shared with /roadmap.
  */
-
-type Upcoming = {
-  id: string;
-  name: string;
-  description: string;
-  progress: number;
-  icon: LucideIcon;
-};
-
-const UPCOMING: Upcoming[] = [
-  {
-    id: "crypto-portfolio",
-    name: "Wealth Tracker",
-    description:
-      "See all your money and crypto in one place. We don’t collect your data.",
-    progress: 40,
-    icon: Wallet,
-  },
-  {
-    id: "student-planner",
-    name: "Academic OS",
-    description: "Keep your classes, notes and due dates in one place.",
-    progress: 10,
-    icon: GraduationCap,
-  },
-];
 
 const ICON_INKS = [
   "text-ft-orange",
@@ -51,98 +19,6 @@ const ICON_INKS = [
   "text-ft-lime",
   "text-white",
 ];
-
-/** Roadmap columns: each covers a third of the track; the flag at the end is launch. */
-const STAGES = ["Planning", "Making", "Testing"];
-const stageOf = (progress: number) =>
-  STAGES[
-    Math.min(Math.floor(progress / (100 / STAGES.length)), STAGES.length - 1)
-  ];
-
-const isEmail = (value: string) =>
-  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
-
-const NotifyForm = ({
-  toolId,
-  onDone,
-}: {
-  toolId: string;
-  onDone: () => void;
-}) => {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
-  const [error, setError] = useState("");
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!isEmail(email)) {
-      setError("Please enter a correct email.");
-      setStatus("error");
-      return;
-    }
-    setStatus("sending");
-    try {
-      const { supabase } = await import("@/lib/supabase");
-      const { error: dbError } = await supabase
-        .from("tool_notifications")
-        .insert([{ tool_id: toolId, email: email.trim() }]);
-      // 23505 = already signed up for this tool: treat as success
-      if (dbError && dbError.code !== "23505") throw dbError;
-      onDone();
-    } catch (err) {
-      console.error("Notification sign-up failed:", err);
-      setError("Something went wrong. Please try again.");
-      setStatus("error");
-    }
-  };
-
-  return (
-    <form onSubmit={submit} noValidate className="anim-fade-up">
-      <div className="flex items-center gap-2 p-1 rounded-full bg-ft-mist dark:bg-white/5 max-w-md">
-        <label htmlFor={`notify-${toolId}`} className="sr-only">
-          Email address
-        </label>
-        <input
-          id={`notify-${toolId}`}
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          placeholder="you@email.com"
-          value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            if (status === "error") setStatus("idle");
-          }}
-          autoFocus
-          aria-invalid={status === "error"}
-          aria-describedby={
-            status === "error" ? `notify-error-${toolId}` : undefined
-          }
-          className="flex-1 min-w-0 bg-transparent px-4 text-sm text-gray-900 dark:text-white placeholder:text-ft-purple/70 outline-none"
-        />
-        <button
-          type="submit"
-          disabled={status === "sending"}
-          className="shrink-0 rounded-full bg-ft-purple text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
-        >
-          {status === "sending" ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            "Notify me"
-          )}
-        </button>
-      </div>
-      {status === "error" && (
-        <p
-          id={`notify-error-${toolId}`}
-          className="mt-2 pl-4 text-xs text-rose-600"
-        >
-          {error}
-        </p>
-      )}
-    </form>
-  );
-};
 
 /** One tool's lane: who it is, how far along the track it is, and the notify action. */
 const Lane = ({ tool, index }: { tool: Upcoming; index: number }) => {
@@ -269,10 +145,22 @@ export const UpcomingTools = () => (
         <br />
         soon.
       </SectionTitle>
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        New tools we&rsquo;re making. We&rsquo;ll email you when they&rsquo;re
-        ready.
-      </p>
+      <div className="flex flex-col md:items-end gap-4">
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          New tools we&rsquo;re making. We&rsquo;ll email you when they&rsquo;re
+          ready.
+        </p>
+        <a
+          href="/roadmap/"
+          className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
+        >
+          Full roadmap{" "}
+          <ArrowUpRight
+            className="w-3.5 h-3.5 transition-transform group-hover:rotate-45"
+            aria-hidden="true"
+          />
+        </a>
+      </div>
     </Reveal>
 
     <div className="px-1 md:px-2">
