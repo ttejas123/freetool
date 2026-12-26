@@ -49,9 +49,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning className={figtree.variable}>
       <head>
         {/* Icons */}
-        <link rel="icon" type="image/webp" href="/favicon.webp" sizes="48x48" />
-        <link rel="icon" type="image/webp" href="/icon-192.webp" sizes="192x192" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.webp" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+        <link rel="icon" type="image/png" href="/icon-192.png?v=2" sizes="192x192" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 
         {/* Performance: Preconnect */}
         <link rel="preconnect" href="https://www.googletagmanager.com" />
