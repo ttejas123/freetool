@@ -12,6 +12,8 @@ import { fetchAll, SOURCES, timeAgo, type NewsItem, type NewsResult, type Source
  *   Hacker News front page as a numbered column, split by thin column rules;
  *   then a "Developers" section (Dev.to), an "Industry" section (TechCrunch) and
  *   more from Hacker News. A tab shows one source on its own; search lists matches.
+ * Ink on the plain page: no colour except the pictures, few small notes, full width. On phones the
+ * section cards become short rows.
  * Headlines use Newsreader (--font-news, loaded in app/tech-news/page.tsx), everything else the site's sans.
  * Every headline opens the original article in a new tab.
  */
@@ -31,13 +33,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'devto', label: 'Developers' },
   { id: 'hn', label: 'Hacker News' },
 ];
-const SECTION: Record<SourceId, { title: string; note: string }> = {
-  tc: { title: 'Industry', note: 'The latest from TechCrunch' },
-  devto: { title: 'Developers', note: 'Top posts on Dev.to today' },
-  hn: { title: 'Hacker News', note: 'The front page, ranked by readers' },
-};
+const SECTION: Record<SourceId, string> = { tc: 'Industry', devto: 'Developers', hn: 'Hacker News' };
 
 const ext = { target: '_blank', rel: 'noopener noreferrer' } as const;
+/** A picture's file name, without folder, size or query. */
+const file = (url?: string | null) => (url ?? '').split('?')[0].split('/').pop()?.replace(/-\d+x\d+(?=\.)/, '');
 const fmtNum = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n));
 
 /** "By Jane Doe · 3 h ago · 6 min read · 120 points · 45 comments", whatever the source has. */
@@ -53,8 +53,7 @@ const byline = (it: NewsItem, now: number, opts: { author?: boolean } = {}) =>
     .join(' · ');
 
 const Kicker = ({ item, label }: { item: NewsItem; label?: string }) => (
-  <p className={`flex items-center gap-2 ${kicker} ${muted}`}>
-    <span className={`w-1.5 h-1.5 rounded-full ${item.source.dot}`} aria-hidden="true" />
+  <p className={`${kicker} ${muted}`}>
     {label ?? (item.tags[0] ? `${item.source.name} · ${item.tags[0]}` : item.source.name)}
   </p>
 );
@@ -63,7 +62,7 @@ const Kicker = ({ item, label }: { item: NewsItem; label?: string }) => (
 const Picture = ({ item, className = 'aspect-[16/9]', eager = false }: { item: NewsItem; className?: string; eager?: boolean }) => {
   const [broken, setBroken] = useState(false);
   return (
-    <div className={`relative overflow-hidden rounded-[4px] bg-gray-100 dark:bg-white/[0.06] ${className}`}>
+    <div className={`relative overflow-hidden bg-gray-100 dark:bg-white/[0.06] ${className}`}>
       {item.image && !broken ? (
         <img
           src={item.image}
@@ -98,7 +97,7 @@ const LeadStory = ({ item, now }: { item: NewsItem; now: number }) => (
       <Picture item={item} eager />
       <div className="mt-5">
         <Kicker item={item} />
-        <h2 className={`mt-3 ${serif} text-[clamp(2rem,3.6vw,3.4rem)] font-medium leading-[1.04] tracking-[-0.02em] ${ink} ${headlineHover}`}>
+        <h2 className={`mt-3 ${serif} text-[clamp(2.1rem,3.9vw,4.75rem)] font-normal leading-[1.02] tracking-[-0.035em] text-pretty ${ink} ${headlineHover}`}>
           {item.title}
         </h2>
         {item.excerpt && <p className={`mt-4 ${serif} text-lg md:text-xl leading-[1.5] text-gray-700 dark:text-gray-300`}>{item.excerpt}</p>}
@@ -121,7 +120,7 @@ const Story = ({ item, now, picture = false, size = 'md' }: { item: NewsItem; no
       >
         {item.title}
       </h3>
-      {item.excerpt && <p className={`mt-2 text-[14px] leading-relaxed line-clamp-3 ${muted}`}>{item.excerpt}</p>}
+      {item.excerpt && <p className={`mt-2 text-[14px] leading-relaxed line-clamp-2 ${muted}`}>{item.excerpt}</p>}
     </a>
     <p className={`mt-3 text-[12px] ${muted}`}>{byline(item, now, { author: size === 'lg' })}</p>
   </article>
@@ -130,7 +129,7 @@ const Story = ({ item, now, picture = false, size = 'md' }: { item: NewsItem; no
 /** Numbered Hacker News line. */
 const Ranked = ({ item, n, now, compact = false }: { item: NewsItem; n: number; now: number; compact?: boolean }) => (
   <li className={`flex gap-4 py-4 border-t ${rule} first:border-t-0 first:pt-0`}>
-    <span className={`${serif} text-[28px] leading-none w-8 shrink-0 tabular-nums text-ft-orange`}>{n}</span>
+    <span className={`${serif} text-[28px] leading-none w-8 shrink-0 tabular-nums font-normal ${muted}`}>{n}</span>
     <div className="min-w-0">
       <a href={item.link} {...ext} className="group block">
         <span className={`${serif} text-[18px] leading-[1.25] font-medium ${ink} ${headlineHover}`}>{item.title}</span>
@@ -155,11 +154,8 @@ const Ranked = ({ item, n, now, compact = false }: { item: NewsItem; n: number; 
 
 /** Section opener: heavy rule, serif title, note and a link to the full section. */
 const SectionHead = ({ id, onOpen }: { id: SourceId; onOpen?: () => void }) => (
-  <div className={`flex items-end justify-between gap-6 border-t-[3px] ${heavy} pt-4 mb-8`}>
-    <div>
-      <h2 className={`${serif} text-4xl md:text-5xl font-medium tracking-[-0.02em] ${ink}`}>{SECTION[id].title}</h2>
-      <p className={`mt-1 text-[13px] ${muted}`}>{SECTION[id].note}</p>
-    </div>
+  <div className={`flex items-end justify-between gap-6 border-t ${heavy} pt-5 mb-8`}>
+    <h2 className={`${serif} text-4xl md:text-6xl font-normal tracking-[-0.035em] leading-[1] ${ink}`}>{SECTION[id]}</h2>
     {onOpen && (
       <button type="button" onClick={onOpen} className={`group inline-flex items-center gap-1.5 text-[13px] font-medium ${ink} shrink-0`}>
         See all <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
@@ -168,10 +164,25 @@ const SectionHead = ({ id, onOpen }: { id: SourceId; onOpen?: () => void }) => (
   </div>
 );
 
+/** A story in a section: picture, headline and time. A short row with a small picture on phones. */
+const Card = ({ item, now }: { item: NewsItem; now: number }) => (
+  <article>
+    <a href={item.link} {...ext} className="group flex flex-row-reverse sm:block justify-between gap-5">
+      <Picture item={item} className="w-28 h-20 sm:w-full sm:h-auto sm:aspect-[3/2] shrink-0 sm:mb-5" />
+      <div className="min-w-0">
+        <h3 className={`${serif} font-medium text-[20px] sm:text-[24px] leading-[1.15] tracking-[-0.015em] text-pretty ${ink} ${headlineHover}`}>{item.title}</h3>
+        <p className={`mt-2 sm:mt-3 text-[13px] ${muted}`}>
+          {[timeAgo(item.time, now), item.readMinutes ? `${item.readMinutes} min read` : ''].filter(Boolean).join(' · ')}
+        </p>
+      </div>
+    </a>
+  </article>
+);
+
 const CardGrid = ({ items, now }: { items: NewsItem[]; now: number }) => (
-  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-12">
+  <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-7 sm:gap-y-14">
     {items.map((it) => (
-      <Story key={it.id} item={it} now={now} picture />
+      <Card key={it.id} item={it} now={now} />
     ))}
   </div>
 );
@@ -197,23 +208,25 @@ const FrontPage = ({ data, now, open }: { data: NewsResult; now: number; open: (
     return out;
   };
   const second = [...take(tc, 2), ...take(devto, 1)];
+  // one picture in this column, and never the lead's again (sources reuse pictures across a series)
+  const pictured = second.find((x) => x.image && file(x.image) !== file(lead?.image));
   const hnTop = take(hn, 6);
-  const developers = take(devto, 8);
-  const industry = take(tc, 8);
-  const hnMore = take(hn, 14);
+  const developers = take(devto, 4);
+  const industry = take(tc, 4);
+  const hnMore = take(hn, 8);
 
   return (
     <>
       <section className="grid lg:grid-cols-12 gap-y-10">
         <div className="lg:col-span-6 lg:pr-8">{lead && <LeadStory item={lead} now={now} />}</div>
         <div className={`lg:col-span-3 lg:px-8 lg:border-l ${rule} space-y-7 [&>*+*]:pt-7 [&>*+*]:border-t [&>*+*]:border-gray-200 dark:[&>*+*]:border-white/10`}>
-          {second.map((it, i) => (
-            <Story key={it.id} item={it} now={now} picture={i === 0} />
+          {second.map((it) => (
+            <Story key={it.id} item={it} now={now} picture={it === pictured} />
           ))}
         </div>
         {hnTop.length > 0 && (
           <aside className={`lg:col-span-3 lg:pl-8 lg:border-l ${rule}`} aria-labelledby="hn-top">
-            <div className={`border-t-[3px] ${heavy} lg:border-t-0 pt-4 lg:pt-0 mb-5 flex items-baseline justify-between`}>
+            <div className={`border-t ${heavy} lg:border-t-0 pt-4 lg:pt-0 mb-5 flex items-baseline justify-between`}>
               <h2 id="hn-top" className={`${serif} text-2xl font-medium ${ink}`}>
                 Hacker News
               </h2>
@@ -231,19 +244,19 @@ const FrontPage = ({ data, now, open }: { data: NewsResult; now: number; open: (
       </section>
 
       {developers.length > 0 && (
-        <section className="mt-20 md:mt-24">
+        <section className="mt-16 md:mt-24">
           <SectionHead id="devto" onOpen={() => open('devto')} />
           <CardGrid items={developers} now={now} />
         </section>
       )}
       {industry.length > 0 && (
-        <section className="mt-20 md:mt-24">
+        <section className="mt-16 md:mt-24">
           <SectionHead id="tc" onOpen={() => open('tc')} />
           <CardGrid items={industry} now={now} />
         </section>
       )}
       {hnMore.length > 0 && (
-        <section className="mt-20 md:mt-24">
+        <section className="mt-16 md:mt-24">
           <SectionHead id="hn" onOpen={() => open('hn')} />
           <RankedColumns items={hnMore} start={hnTop.length + 1} now={now} />
         </section>
@@ -307,7 +320,7 @@ const Results = ({ items, query, now }: { items: NewsItem[]; query: string; now:
 const Skeleton = () => (
   <div className="grid lg:grid-cols-12 gap-8" aria-hidden="true">
     <div className="lg:col-span-6 space-y-4">
-      <div className="aspect-[16/9] rounded-[4px] bg-gray-100 dark:bg-white/[0.06] animate-pulse" />
+      <div className="aspect-[16/9] bg-gray-100 dark:bg-white/[0.06] animate-pulse" />
       <div className="h-8 w-5/6 rounded bg-gray-100 dark:bg-white/[0.06] animate-pulse" />
       <div className="h-8 w-2/3 rounded bg-gray-100 dark:bg-white/[0.06] animate-pulse" />
     </div>
@@ -369,14 +382,13 @@ export const TechNews = () => {
   const allFailed = !loading && data && data.items.length === 0;
 
   return (
-    <div className="pt-24 md:pt-32 pb-28 md:pb-40">
+    <div className="pt-10 md:pt-12 pb-20 md:pb-28">
       <SEOHelmet title="Tech News: The Daily Brief" description="Today’s tech news from TechCrunch, Dev.to and Hacker News on one front page." />
-      <div className="container mx-auto px-6">
+      <div className="mx-auto max-w-[1920px] px-4 md:px-6">
         {/* Masthead */}
-        <header className={`border-b-[3px] ${heavy}`}>
+        <header className={`border-b ${heavy}`}>
           <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3 border-b ${rule} text-[12px] ${muted}`}>
             <span suppressHydrationWarning>{today}</span>
-            <span className="hidden md:inline">TechCrunch · Dev.to · Hacker News</span>
             <span className="inline-flex items-center gap-3">
               <span aria-live="polite">{loading ? 'Updating…' : data?.at ? `Updated ${timeAgo(data.at, now)}` : ''}</span>
               <button
@@ -390,10 +402,9 @@ export const TechNews = () => {
               </button>
             </span>
           </div>
-          <h1 className={`py-5 md:py-7 text-center ${serif} text-[clamp(3.2rem,10vw,9rem)] font-medium leading-[0.9] tracking-[-0.035em] ${ink}`}>
+          <h1 className={`pt-5 pb-7 md:pt-6 md:pb-10 text-center ${serif} text-[clamp(3.2rem,14.2vw,17.5rem)] font-normal leading-[0.86] tracking-[-0.045em] whitespace-nowrap ${ink}`}>
             The Daily Brief
           </h1>
-          <p className={`-mt-1 pb-5 text-center ${serif} italic text-lg md:text-xl ${muted}`}>Tech news for people who build things.</p>
         </header>
 
         {/* Sections and search */}
