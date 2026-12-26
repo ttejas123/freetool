@@ -59,7 +59,7 @@ export default async function ToolPage({ params }: ToolPageProps) {
   return (
     <ToolPageTemplate toolPath={slug}>
       <Suspense fallback={<PageLoader />}>
-        <ToolRenderer toolPath={slug} />
+        <ToolRenderer toolPath={slug} fallback={<PageLoader />} />
       </Suspense>
     </ToolPageTemplate>
   );

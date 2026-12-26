@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
 import { toast } from '@/store/toastStore';
 import { LongLine } from '@/components/about/Drawings';
 import { Gap } from '@/components/ui/Gap';
@@ -110,6 +109,7 @@ export const Contact = () => {
     }
     setLoading(true);
     try {
+      const { supabase } = await import('@/lib/supabase');
       const { error } = await supabase.from('contact_submissions').insert([
         {
           first_name: form.firstName.trim(),

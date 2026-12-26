@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toolRegistry } from '@/tools/toolRegistry';
 import { ErrorBoundary } from '../ErrorBoundary';
@@ -33,10 +33,14 @@ import { SEARCH_LIST_ID, SearchPanel, searchOptionId } from './SearchPanel';
 /** Shown before anything is typed when there are no recent tools or view counts yet. */
 const STARTERS = ['image-compressor', 'merge-pdf', 'remove-background', 'word-to-pdf', 'qr-generator', 'ocr-tool', 'json-formatter', 'password-generator', 'diff-checker'];
 
+const noSubscription = () => () => {};
+const readPopup = () => new URLSearchParams(window.location.search).get('popup') === 'true';
+
 export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useAppStore();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  // not useSearchParams: here, around every page, it would leave all of them out of the published HTML
+  const isPopup = useSyncExternalStore(noSubscription, readPopup, () => false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [navSearch, setNavSearch] = useState('');
@@ -223,14 +227,9 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    if (theme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    // from the store: on the first render `theme` is still the default, not the saved one
+    document.documentElement.classList.toggle('dark', useAppStore.getState().theme === 'dark');
   }, [theme]);
-
-  const isPopup = searchParams.get('popup') === 'true';
 
   const isFullScreen = currentMatchedTool?.fullScreen;
 

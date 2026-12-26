@@ -345,7 +345,7 @@ export const TechNews = () => {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('all');
   const [query, setQuery] = useState('');
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0); // set in the browser: the published HTML would keep the build's date
 
   const load = useCallback(async (fresh = false) => {
     setLoading(true);
@@ -359,8 +359,12 @@ export const TechNews = () => {
 
   useEffect(() => {
     load();
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
   }, [load]);
 
   const open = (t: Tab) => {
@@ -378,7 +382,7 @@ export const TechNews = () => {
     [data, q]
   );
 
-  const today = new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const today = now && new Date(now).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const allFailed = !loading && data && data.items.length === 0;
 
   return (
@@ -388,7 +392,7 @@ export const TechNews = () => {
         {/* Masthead */}
         <header className={`border-b ${heavy}`}>
           <div className={`flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-3 border-b ${rule} text-[12px] ${muted}`}>
-            <span suppressHydrationWarning>{today}</span>
+            <span>{today || '\u00a0'}</span>
             <span className="inline-flex items-center gap-3">
               <span aria-live="polite">{loading ? 'Updating…' : data?.at ? `Updated ${timeAgo(data.at, now)}` : ''}</span>
               <button

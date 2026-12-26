@@ -190,7 +190,7 @@ export const SiteFooter = () => {
       </a>
 
       <div className="mt-5 md:mt-6 flex items-center justify-between gap-6 text-[13px] text-gray-500 dark:text-gray-400">
-        <p>&copy; {new Date().getFullYear()} FreeTool</p>
+        <p suppressHydrationWarning>&copy; {new Date().getFullYear()} FreeTool</p>
         <ul className="flex gap-6">
           <li>
             <a href="/privacy-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Privacy</a>

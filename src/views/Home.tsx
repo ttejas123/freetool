@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { toolRegistry, type RegistryTool } from '../tools/toolRegistry';
 import { ArrowUpRight } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
 import {
   fetchAllToolMetrics,
   getCachedMetrics,
@@ -31,8 +30,6 @@ import type { BlogSummary } from '../data/blogs';
 import { HeroTitle, HeroWordmark } from '../components/home/HeroWordmark';
 
 export const Home = ({ posts }: { posts: BlogSummary[] }) => {
-  const searchParams = useSearchParams();
-
   const [mounted, setMounted] = useState(false);
   const [metrics, setMetrics] = useState<Record<string, ToolMetric>>({});
   const [recentTools, setRecentTools] = useState<RegistryTool[]>([]);
@@ -62,7 +59,7 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
     }, 0);
 
     return () => clearTimeout(timer);
-  }, [searchParams]);
+  }, []);
 
   useEffect(() => {
     trackPageView('/');
@@ -70,9 +67,9 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
 
   // Old links searched on the home page (/?search=…); searching now lives on /tools.
   useEffect(() => {
-    const q = searchParams.get('search');
+    const q = new URLSearchParams(window.location.search).get('search');
     if (q) window.location.replace(`/tools?search=${encodeURIComponent(q)}`);
-  }, [searchParams]);
+  }, []);
 
   const handleTogglePin = (toolId: string) => {
     try {
