@@ -26,6 +26,8 @@ import { AllTools } from '../components/home/AllTools';
 import { WhyFreeTool } from '../components/home/WhyFreeTool';
 import { HeroCollage } from '../components/home/HeroCollage';
 import { TodayInTech } from '../components/home/TodayInTech';
+import { FromTheBlog } from '../components/home/FromTheBlog';
+import type { BlogSummary } from '../data/blogs';
 import { HeroTitle, HeroWordmark } from '../components/home/HeroWordmark';
 
 /** Each category gets one of the studio pastels, so a tool's colour is stable everywhere. */
@@ -54,7 +56,7 @@ const MiniToolLink = ({ tool, children }: { tool: RegistryTool; children?: React
   </div>
 );
 
-export const Home = () => {
+export const Home = ({ posts }: { posts: BlogSummary[] }) => {
   const searchParams = useSearchParams();
 
   const [mounted, setMounted] = useState(false);
@@ -234,6 +236,8 @@ export const Home = () => {
       <ToolsBento />
 
       <TodayInTech />
+
+      <FromTheBlog posts={posts} />
 
       <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-32">
         {/* Missing something? */}

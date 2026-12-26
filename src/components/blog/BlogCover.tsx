@@ -69,13 +69,17 @@ const Braces = () => (
 
 const ART: Record<CoverArt, () => React.ReactElement> = { orbit: Orbit, arch: Arch, braces: Braces };
 
-export const BlogCover = ({ post, className = '' }: { post: BlogPost; className?: string }) => {
+/** The drawing on its tile. With children (text), the tile grows downwards and the drawing keeps the space above them. */
+export const BlogCover = ({ post, className = '', children }: { post: Pick<BlogPost, 'cover'>; className?: string; children?: React.ReactNode }) => {
   const Art = ART[post.cover];
   return (
-    <div className={`relative overflow-hidden rounded-[18px] ${TONE[post.cover]} ${className}`}>
-      <svg viewBox="0 0 1200 750" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="absolute inset-0 w-full h-full">
-        <Art />
-      </svg>
+    <div className={`relative flex flex-col overflow-hidden rounded-[18px] ${TONE[post.cover]} ${className}`}>
+      <div className={`relative flex-1 ${children ? '[mask-image:linear-gradient(to_bottom,black_78%,transparent)]' : ''}`}>
+        <svg viewBox="0 0 1200 750" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className="absolute inset-0 w-full h-full">
+          <Art />
+        </svg>
+      </div>
+      {children}
     </div>
   );
 };

@@ -13,6 +13,9 @@ export interface BlogPost {
   content: string;
 }
 
+/** What a link to a post needs, without its text. */
+export type BlogSummary = Omit<BlogPost, 'content'>;
+
 export const blogPosts: BlogPost[] = [
   {
     id: 'future-of-dev-tools',
