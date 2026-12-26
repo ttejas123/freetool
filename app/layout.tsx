@@ -82,7 +82,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <Suspense fallback={<div className="min-h-screen bg-white dark:bg-[#050505]" />}>
           <AppLayout>{children}</AppLayout>
         </Suspense>
