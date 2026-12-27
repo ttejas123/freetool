@@ -1,223 +1,215 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { ArrowUpRight, X } from "lucide-react";
-import type { RegistryTool } from "@/tools/toolRegistry";
-import { recordToolView } from "@/lib/toolStats";
-import { PASTELS, PixelatedIcon, Reveal, SectionTitle } from "./StudioSections";
-import { QUICK_TOOLS } from "./QuickTools";
-import { LiveArt } from "./LiveArt";
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import type { RegistryTool } from '@/tools/toolRegistry';
+import { recordToolView } from '@/lib/toolStats';
+import { PASTELS, PixelatedIcon, SectionHead } from './StudioSections';
+import { QUICK_TOOLS, STEPS } from './QuickTools';
+import { LiveArt } from './LiveArt';
 
 /*
- * "Popular Tools." as a playground in the studio style.
- * Left: the most-opened tools, each with its pixel icon on a dark tile (like the hero's icon wall).
- * Right: a big bento tile for the selected tool: its looping scene, label, title and arrow.
- * "Try it here" swaps the scene for the working mini tool, framed as a window card.
+ * "Popular tools.": the most-opened tools take the stage one by one, each one really working: type on the
+ * left, the result is the big picture on the right. The line under the stage fills, then the next tool
+ * comes. It waits under the pointer or while out of view, and stops for good once someone uses a tool.
  */
 
-/** First sentence of the tool's description, plain text, kept short. */
-const pitch = (html: string) => {
-  const text = html.replace(/<[^>]+>/g, "").trim();
-  const first = text.split(/(?<=\.)\s/)[0] ?? text;
-  return first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first;
+type StageProps = { tool: RegistryTool };
+
+/** Every tool has the same places: big words, what you type, the way into the full tool, the result. */
+const Stage = ({ tool, title, field, children }: StageProps & { title: string[]; field?: React.ReactNode; children: React.ReactNode }) => (
+  <div className="anim-fade-up grid h-full grid-rows-[auto_minmax(0,1fr)] gap-7 p-6 md:grid-cols-2 md:grid-rows-1 md:gap-12 md:p-10 lg:p-12">
+    <div className="flex min-w-0 flex-col">
+      <h3 className="text-[2.1rem] md:text-[clamp(2.4rem,5vw,6rem)] font-light leading-[1.02] tracking-[-0.055em]">
+        {title.map((line) => (
+          <span key={line} className="block">{line}</span>
+        ))}
+      </h3>
+      <div className="mt-6 md:mt-auto">
+        {field}
+        <a
+          href={`/${tool.path}/`}
+          onClick={() => recordToolView(tool.id)}
+          className="group mt-5 inline-flex items-center gap-2 text-base lg:text-lg font-light underline decoration-1 underline-offset-[6px] decoration-ft-ink/40 hover:decoration-current transition-colors"
+        >
+          Open {tool.name}
+          <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+    <div className="grid min-h-0 min-w-0 place-items-center">{children}</div>
+  </div>
+);
+
+const Field = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
+  <input
+    aria-label={label}
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    maxLength={300}
+    spellCheck={false}
+    autoComplete="off"
+    autoCapitalize="off"
+    className="w-full rounded-none border-0 border-b-2 border-ft-ink bg-transparent pb-3 text-2xl lg:text-[clamp(1.75rem,2.6vw,3rem)] font-light leading-tight tracking-[-0.04em] text-ft-ink outline-none focus:border-ft-purple transition-colors"
+  />
+);
+
+const QrStage = ({ tool }: StageProps) => {
+  const [text, setText] = useState('freetool.shop');
+  const link = text.trim();
+  // phones only open what starts with https://
+  const value = /^[^\s:/]+\.[^\s]+$/.test(link) && !link.includes('@') ? `https://${link}` : link || ' ';
+  return (
+    <Stage tool={tool} title={['Type a link.', 'Get a QR code.']} field={<Field label="Link for the QR code" value={text} onChange={setText} />}>
+      <QRCodeSVG value={value} level="M" bgColor="transparent" fgColor="#141414" className="h-full w-full md:justify-self-end" preserveAspectRatio="xMidYMid meet" />
+    </Stage>
+  );
 };
 
-/** Same look as the header's "Browse tools" button; the pulse ring is in index.css. */
-const CTA =
-  "relative shrink-0 inline-flex items-center rounded-full bg-ft-purple text-white px-5 py-2.5 text-sm font-medium hover:opacity-90 transition-opacity";
+const JsonStage = ({ tool }: StageProps) => {
+  const [text, setText] = useState('{"tool":"JSON","free":true,"price":0}');
+  let tidy = '';
+  try {
+    tidy = JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    // still being typed
+  }
+  return (
+    <Stage tool={tool} title={['Paste messy JSON.', 'Get it clean.']} field={<Field label="JSON to format" value={text} onChange={setText} />}>
+      <pre className="h-full w-full overflow-auto rounded-2xl bg-ft-ink p-5 md:p-8 font-mono text-base md:text-[clamp(1.1rem,1.9vw,2.2rem)] leading-[1.6] text-white">
+        {tidy
+          ? tidy.split(/("(?:[^"\\]|\\.)*"\s*:)/).map((part, i) => <span key={i} className={i % 2 ? 'text-ft-violet' : 'text-ft-lime'}>{part}</span>)
+          : <span className="text-white/60">Not valid JSON yet.</span>}
+      </pre>
+    </Stage>
+  );
+};
 
-const ICON_INKS = [
-  "text-ft-orange",
-  "text-ft-violet",
-  "text-white",
-  "text-ft-lime",
-];
+const PIPE = ['Trim', 'lowercase', 'Slug'];
 
-const ToolTab = ({
-  tool,
-  index,
-  active,
-  onSelect,
-}: {
-  tool: RegistryTool;
-  index: number;
-  active: boolean;
-  onSelect: () => void;
-}) => (
-  <button
-    type="button"
-    role="tab"
-    aria-selected={active}
-    aria-controls="popular-panel"
-    onClick={onSelect}
-    onMouseEnter={onSelect}
-    onFocus={onSelect}
-    className={`group shrink-0 md:shrink w-[270px] md:w-auto text-left rounded-[18px] p-4 md:p-5 flex md:flex-1 items-center gap-4 transition-colors duration-300 ${
-      active
-        ? `${PASTELS[index % PASTELS.length]} text-ft-ink`
-        : "bg-gray-50 dark:bg-white/[0.04] text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/[0.07]"
-    }`}
-  >
-    <span
-      className={`w-14 h-14 shrink-0 rounded-[12px] bg-[#232323] grid place-items-center transition-transform duration-300 ${
-        active ? "-rotate-6 scale-105" : "group-hover:-rotate-3"
-      } ${ICON_INKS[index % ICON_INKS.length]}`}
-      aria-hidden="true"
-    >
-      <PixelatedIcon icon={tool.icon} className="w-8 h-8" />
-    </span>
-    <span className="min-w-0 flex-1">
-      <span className="block text-lg md:text-xl font-medium tracking-[-0.03em] leading-tight truncate md:whitespace-normal">
-        {tool.name}
-      </span>
-      {/* the pitch opens under the active tool (desktop) */}
-      <span
-        className={`hidden md:grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-          active ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
-        }`}
-      >
-        <span className="overflow-hidden">
-          <span className="pt-1.5 text-[13px] leading-snug opacity-70 line-clamp-2">
-            {pitch(tool.description)}
-          </span>
-        </span>
-      </span>
-    </span>
-  </button>
+const PipelineStage = ({ tool }: StageProps) => {
+  const [text, setText] = useState('  My Summer Photos 2026 ');
+  const rows = PIPE.map((name, i) => ({ name, out: PIPE.slice(0, i + 1).reduce((t, s) => STEPS[s](t), text) }));
+  return (
+    <Stage tool={tool} title={['Type some text.', 'Fix it step by step.']} field={<Field label="Text for the pipeline" value={text} onChange={setText} />}>
+      <ol className="w-full">
+        {rows.map(({ name, out }, i) => (
+          <li key={name}>
+            {i > 0 && <span aria-hidden="true" className="ml-8 block h-4 md:h-8 w-0.5 bg-ft-ink" />}
+            <div className={`rounded-2xl px-5 py-3 md:px-8 md:py-6 ${i === rows.length - 1 ? 'bg-ft-ink text-white' : 'bg-white'}`}>
+              <span className="block text-sm opacity-60 first-letter:uppercase">{name}</span>
+              <span className="block truncate text-xl md:text-[clamp(1.4rem,2.3vw,2.8rem)] font-light leading-tight tracking-[-0.04em]">{out || '\u00a0'}</span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Stage>
+  );
+};
+
+const FileStage = ({ tool }: StageProps) => (
+  <Stage tool={tool} title={['Pick a file.', 'Share one link.']}>
+    <div className="scale-[1.15] md:scale-[1.3] xl:scale-[1.8]">
+      <LiveArt tool={tool} />
+    </div>
+  </Stage>
 );
+
+/** Any other tool that becomes popular: its small working version, or its picture. */
+const OtherStage = ({ tool }: StageProps) => {
+  const Quick = QUICK_TOOLS[tool.id];
+  return (
+    <Stage tool={tool} title={[tool.name]}>
+      {Quick ? (
+        <div className="max-h-full w-full overflow-auto rounded-2xl bg-white p-4 md:p-6">
+          <Quick />
+        </div>
+      ) : (
+        <div className="scale-[1.15] md:scale-[1.3] xl:scale-[1.6]">
+          <LiveArt tool={tool} />
+        </div>
+      )}
+    </Stage>
+  );
+};
+
+const STAGES: Partial<Record<string, (p: StageProps) => React.ReactElement>> = {
+  'qr-generator': QrStage,
+  'json-formatter': JsonStage,
+  'pipeline-builder': PipelineStage,
+  'file-share': FileStage,
+};
 
 export const PopularTools = ({ tools }: { tools: RegistryTool[] }) => {
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [trying, setTrying] = useState(false);
-  const active = tools.find((t) => t.id === activeId) ?? tools[0];
-  if (!active) return null;
-  const activeIndex = tools.indexOf(active);
-  const Quick = QUICK_TOOLS[active.id];
-  const href = `/${active.path}/`;
-  const select = (id: string) => {
-    if (id === active.id) return;
-    setActiveId(id);
-    setTrying(false);
-  };
+  const [held, setHeld] = useState(false);
+  const [used, setUsed] = useState(false);
+  const [seen, setSeen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!box.current) return;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, []);
+
+  const at = Math.max(0, tools.findIndex((t) => t.id === activeId));
+  const tool = tools[at];
+  if (!tool) return null;
+  const Show = STAGES[tool.id] ?? OtherStage;
 
   return (
-    // same full width as the hero collage and "Tools that live in your browser."
-    <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-28 md:mb-36">
-      <Reveal className="mb-8 px-1 md:px-2 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-        <SectionTitle>
-          Popular
-          <br />
-          Tools.
-        </SectionTitle>
-        <div className="flex flex-col md:items-end gap-4 max-w-sm">
-          <p className="text-xs text-gray-500 dark:text-gray-400 md:text-right">
-            The tools people open most. Try one right here, nothing leaves your
-            browser.
-          </p>
-          <a
-            href="/tools"
-            className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
-          >
-            All tools{" "}
-            <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" />
-          </a>
-        </div>
-      </Reveal>
+    <section className="mx-auto max-w-[1920px] px-4 md:px-6 mb-28 md:mb-36">
+      <SectionHead title="Popular tools." text="The ones people open most. Try them right here." href="/tools/" link="All tools" />
 
-      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] gap-3">
-        {/* tool list: a column on desktop, a swipeable row on mobile */}
+      <div
+        ref={box}
+        onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
+        onPointerLeave={() => setHeld(false)}
+      >
         <div
-          role="tablist"
-          aria-label="Popular tools"
-          className="flex md:flex-col gap-3 overflow-x-auto md:overflow-visible hide-scrollbar -mx-3 px-3 md:mx-0 md:px-0"
-        >
-          {tools.map((tool, i) => (
-            <ToolTab
-              key={tool.id}
-              tool={tool}
-              index={i}
-              active={tool.id === active.id}
-              onSelect={() => select(tool.id)}
-            />
-          ))}
-        </div>
-
-        {/* the selected tool as a big bento tile */}
-        <div
-          id="popular-panel"
+          id="popular-stage"
           role="tabpanel"
-          className={`group relative h-[480px] md:h-[580px] rounded-[18px] overflow-hidden p-5 md:p-7 flex flex-col text-ft-ink transition-colors duration-500 ${
-            PASTELS[activeIndex % PASTELS.length]
-          }`}
+          aria-label={tool.name}
+          onFocus={() => setUsed(true)}
+          onPointerDown={() => setUsed(true)}
+          className={`h-[600px] md:h-[clamp(480px,43vw,760px)] overflow-hidden rounded-[20px] text-ft-ink transition-colors duration-700 ${PASTELS[at % PASTELS.length]}`}
         >
-          {/* button on the left, tool name on the right */}
-          <div className="relative z-10 flex flex-row-reverse items-start justify-between gap-4">
-            <h3 className="text-2xl md:text-[34px] font-medium tracking-[-0.03em] leading-[1.05] min-w-0 text-right">
-              {active.name}
-            </h3>
-            {/* one button, one spot: "Try it live" first, then "Open full tool" */}
-            {Quick && !trying && (
-              <button
-                type="button"
-                onClick={() => setTrying(true)}
-                className={CTA}
-              >
-                <span
-                  className="try-cta-ring absolute inset-0 rounded-full border-2 border-ft-purple"
-                  aria-hidden="true"
-                />
-                Try it live
-              </button>
-            )}
-            {/* while trying (or with no mini version) the same spot becomes the way into the full tool */}
-            {(trying || !Quick) && (
-              <a
-                href={href}
-                onClick={() => recordToolView(active.id)}
-                className={CTA}
-              >
-                Open full tool
-              </a>
-            )}
-          </div>
+          <Show key={tool.id} tool={tool} />
+        </div>
 
-          {/* scene, or the working tool in a window card; keyed so each switch fades in */}
-          <div
-            key={`${active.id}-${trying}`}
-            className="relative flex-1 min-h-0 flex items-center justify-center py-4 anim-fade-up"
-          >
-            {trying && Quick ? (
-              <div className="w-full max-w-[720px] h-full max-h-[400px] flex flex-col bg-white rounded-lg shadow-2xl overflow-hidden">
-                <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100">
-                  <span className="flex gap-1.5" aria-hidden="true">
-                    <span className="w-2 h-2 rounded-full bg-ft-pink" />
-                    <span className="w-2 h-2 rounded-full bg-ft-yellow" />
-                    <span className="w-2 h-2 rounded-full bg-ft-lime" />
-                  </span>
-                  <span className="text-[9px] tracking-wider uppercase text-gray-500">
-                    {active.id}.tool
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setTrying(false)}
-                      aria-label="Close preview"
-                      className="w-5 h-5 grid place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-ft-ink transition-colors"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </span>
-                </div>
-                <div className="flex-1 min-h-0 overflow-auto p-3 md:p-4">
-                  <Quick />
-                </div>
-              </div>
-            ) : (
-              <div className="scale-110 md:scale-[1.35] transition-transform duration-500 group-hover:scale-[1.15] md:group-hover:scale-[1.4]">
-                <LiveArt tool={active} />
-              </div>
-            )}
-          </div>
+        <div role="tablist" aria-label="Popular tools" className="mt-5 grid auto-cols-fr grid-flow-col gap-3 text-gray-900 dark:text-white">
+          {tools.map((t, i) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={i === at}
+              aria-controls="popular-stage"
+              aria-label={t.name}
+              onClick={() => {
+                setActiveId(t.id);
+                setUsed(true);
+              }}
+              className={`min-w-0 text-left transition-opacity duration-300 ${i === at ? '' : 'opacity-45 hover:opacity-100'}`}
+            >
+              <span className="block h-0.5 overflow-hidden bg-gray-300 dark:bg-white/25">
+                {i === at && (
+                  <span
+                    className={`block h-full bg-current ${used ? '' : 'popular-fill'}`}
+                    style={{ animationPlayState: held || !seen ? 'paused' : 'running' }}
+                    onAnimationEnd={() => setActiveId(tools[(at + 1) % tools.length].id)}
+                  />
+                )}
+              </span>
+              <span className="flex items-center gap-3 py-4">
+                <PixelatedIcon icon={t.icon} className="h-7 w-7 shrink-0" />
+                <span className="hidden truncate text-lg lg:text-xl font-light tracking-[-0.03em] md:block">{t.name}</span>
+              </span>
+            </button>
+          ))}
         </div>
       </div>
     </section>

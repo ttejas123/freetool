@@ -14,7 +14,6 @@ import { toast } from '../store/toastStore';
 import { trackPageView } from '../lib/analytics';
 import { UpcomingTools } from '../components/home/UpcomingTools';
 import {
-  ToolsBento,
   ServicesRow,
   StudioStatement,
   Reveal,
@@ -24,6 +23,7 @@ import { AllTools } from '../components/home/AllTools';
 import { WhyFreeTool } from '../components/home/WhyFreeTool';
 import { HeroCollage } from '../components/home/HeroCollage';
 import { TodayInTech } from '../components/home/TodayInTech';
+import { BrowserWindow } from '../components/home/BrowserWindow';
 import { YourTools } from '../components/home/YourTools';
 import { FromTheBlog } from '../components/home/FromTheBlog';
 import type { BlogSummary } from '../data/blogs';
@@ -168,18 +168,23 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
 
       <ServicesRow />
 
-      <StudioStatement categories={categories.map((c) => c.name).sort()} onPick={pickCategory} />
+      {/* from here on, busy sections (giant words, pictures, icons, colour) take turns with calm ones */}
+      <WhyFreeTool />
 
       <PopularTools tools={rankedTools.slice(0, 4)} />
 
-      <ToolsBento />
-
       <TodayInTech />
+
+      <StudioStatement categories={categories.map((c) => c.name).sort()} onPick={pickCategory} />
+
+      <BrowserWindow />
 
       <FromTheBlog posts={posts} />
 
-      <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-32">
-        {/* Missing something? */}
+      <UpcomingTools />
+
+      {/* Missing something? */}
+      <section className="mx-auto max-w-[1920px] px-4 md:px-6 mb-28 md:mb-36">
         <Reveal>
           <div className="rounded-[18px] bg-ft-ink text-white dark:ring-1 dark:ring-white/10 p-7 md:p-10 flex flex-col md:flex-row md:items-end justify-between gap-8">
             <div>
@@ -200,13 +205,6 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
           </div>
         </Reveal>
       </section>
-
-      {/* Upcoming Tools Section */}
-      <UpcomingTools />
-
-      {/* Why FreeTool */}
-      <WhyFreeTool />
-
     </div>
   );
 };

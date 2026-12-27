@@ -2,32 +2,26 @@ import { ArrowUpRight } from 'lucide-react';
 import type { BlogSummary } from '@/data/blogs';
 import { BlogCover } from '../blog/BlogCover';
 import { BlogTitle } from '../blog/BlogTitle';
-import { Eyebrow, Reveal, SectionTitle } from './StudioSections';
+import { Eyebrow, SectionHead } from './StudioSections';
 
 /*
  * "From the blog." on the home page: the three newest posts as pastel tiles, each with its cover
  * drawing (it moves on hover) and its title. A tile opens the post; "All posts" opens /blogs.
  */
 export const FromTheBlog = ({ posts }: { posts: BlogSummary[] }) => (
-  <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-28 md:mb-36" aria-labelledby="from-the-blog">
-    <Reveal className="mb-8 px-1 md:px-2 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-      <SectionTitle>
+  <section className="mx-auto max-w-[1920px] px-4 md:px-6 mb-28 md:mb-36" aria-labelledby="from-the-blog">
+    <SectionHead
+      title={
         <span id="from-the-blog">
           From
           <br />
           the blog.
         </span>
-      </SectionTitle>
-      <div className="flex flex-col md:items-end gap-4 max-w-sm">
-        <p className="text-xs text-gray-500 dark:text-gray-400 md:text-right">Essays and guides on productivity, privacy and data.</p>
-        <a
-          href="/blogs/"
-          className="group inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors w-fit"
-        >
-          All posts <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" aria-hidden="true" />
-        </a>
-      </div>
-    </Reveal>
+      }
+      text="Essays and guides on productivity, privacy and data."
+      href="/blogs/"
+      link="All posts"
+    />
 
     <ul className="grid md:grid-cols-3 gap-3">
       {posts.map((post) => (

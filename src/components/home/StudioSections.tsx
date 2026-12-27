@@ -2,8 +2,6 @@
 
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
-import { toolRegistry } from '@/tools/toolRegistry';
-import { recordToolView } from '@/lib/toolStats';
 import { useInView } from '@/hooks/useInView';
 import { SERVICES } from '@/data/services';
 import { ServiceArt } from './ServiceArt';
@@ -32,6 +30,37 @@ export const SectionTitle = ({ children, className = '' }: { children: React.Rea
   <h2 className={`text-4xl md:text-5xl font-medium tracking-[-0.04em] leading-[0.95] text-gray-900 dark:text-white ${className}`}>
     {children}
   </h2>
+);
+
+/** Title on the left; from the middle of the page its text, and a link at the far edge. All end on one line. */
+export const SectionHead = ({
+  title,
+  text,
+  href,
+  link,
+  className = '',
+}: {
+  title: React.ReactNode;
+  text: React.ReactNode;
+  href: string;
+  link: string;
+  className?: string;
+}) => (
+  <Reveal className={className}>
+    <div className="mb-10 md:mb-14 grid gap-5 md:grid-cols-2 md:gap-x-3 md:[align-items:last_baseline]">
+      <SectionTitle>{title}</SectionTitle>
+      <div className="flex flex-col items-start gap-5 md:flex-row md:justify-between md:gap-10 md:[align-items:last_baseline]">
+        <p className="max-w-[25rem] text-base lg:text-lg font-light leading-snug text-pretty text-gray-600 dark:text-gray-400">{text}</p>
+        <a
+          href={href}
+          className="group shrink-0 inline-flex items-center gap-2 text-base lg:text-lg font-light leading-snug text-gray-900 dark:text-white underline decoration-1 underline-offset-[6px] decoration-gray-400 hover:decoration-current transition-colors"
+        >
+          {link}
+          <ArrowUpRight className="w-4 h-4 transition-transform group-hover:rotate-45" strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  </Reveal>
 );
 
 /** Fades its children up once they scroll into view. */
@@ -151,41 +180,7 @@ export const PixelatedIcon = ({
   );
 };
 
-const findTool = (id: string) => toolRegistry.find((t) => t.id === id);
-
-/* ─── Bento: "Tools that live in your browser." ──────────────────────────── */
-
-type BentoCardProps = {
-  toolId: string;
-  label: string;
-  title: string;
-  blurb: string;
-  className: string;
-  dark?: boolean;
-  children: React.ReactNode;
-};
-
-const BentoCard = ({ toolId, label, title, blurb, className, dark = false, children }: BentoCardProps) => {
-  const tool = findTool(toolId);
-  const href = tool ? `/${tool.path}/` : '/#browse';
-  return (
-    <a
-      href={href}
-      onClick={() => tool && recordToolView(tool.id)}
-      className={`group relative flex flex-col rounded-[18px] p-5 md:p-6 overflow-hidden transition-transform duration-300 hover:-translate-y-1 min-h-[260px] ${
-        dark ? 'bg-ft-ink text-white' : 'text-ft-ink'
-      } ${className}`}
-    >
-      <div className="flex items-start justify-between">
-        <Eyebrow className={dark ? 'text-white/80' : 'text-ft-ink/80'}>{label}</Eyebrow>
-        <ArrowDot inverted={dark} />
-      </div>
-      <div className="flex-1 flex items-center justify-center py-6">{children}</div>
-      <h3 className="text-xl md:text-[22px] font-medium tracking-[-0.02em] flex justify-center">{title}</h3>
-      {/* <p className={`text-[13px] mt-0.5 ${dark ? 'text-white/70' : 'text-ft-ink/70'}`}>{blurb}</p> */}
-    </a>
-  );
-};
+/* ─── Small scenes for the tool cards (ToolArt) ──────────────────────────── */
 
 export const JsonArt = () => (
   <div className="w-full max-w-[310px] -rotate-3 group-hover:rotate-0 transition-transform duration-500 bg-white rounded-lg shadow-2xl overflow-hidden text-ft-ink">
@@ -266,81 +261,6 @@ export const PipelineArt = () => (
   </div>
 );
 
-export const ToolsBento = () => {
-  const featuredCount = 6;
-  return (
-    // same full width as the hero collage, so the two line up edge to edge
-    <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-28 md:mb-36">
-      <Reveal>
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 px-1 md:px-2">
-          <SectionTitle>
-            Tools that live
-            <br />
-            in your browser.
-          </SectionTitle>
-          <p className="text-xs text-gray-500 dark:text-gray-400">No logins, no uploads, no ads in your way.</p>
-        </div>
-      </Reveal>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 lg:auto-rows-[minmax(280px,auto)] gap-3">
-        <BentoCard
-          toolId="json-formatter"
-          label="Data"
-          title="JSON Formatter"
-          blurb="Format, validate and minify JSON instantly — with a deep tree view."
-          className="sm:col-span-2 lg:row-span-2 min-h-[380px]"
-          dark
-        >
-          <JsonArt />
-        </BentoCard>
-        <BentoCard toolId="password-generator" label="Security" title="Password Generator" blurb="Secure passwords, generated locally." className="bg-ft-lavender">
-          <PasswordArt />
-        </BentoCard>
-        <BentoCard toolId="qr-generator" label="Media" title="QR Code Generator" blurb="Custom QR codes for links or text." className="bg-ft-lime">
-          <QrArt />
-        </BentoCard>
-        <BentoCard toolId="color-palette" label="Design" title="Color Palette" blurb="Pull palettes straight from your images." className="bg-ft-pink">
-          <PaletteArt />
-        </BentoCard>
-        <BentoCard toolId="merge-pdf" label="Document" title="Merge PDF" blurb="Many PDFs in, one PDF out." className="bg-ft-yellow">
-          <PdfArt />
-        </BentoCard>
-        <BentoCard
-          toolId="pipeline-builder"
-          label="Developer"
-          title="Pipeline Builder"
-          blurb="Chain tools into a data pipeline — visually."
-          className="bg-ft-sky sm:col-span-2"
-        >
-          <PipelineArt />
-        </BentoCard>
-
-        {/* Everything else */}
-        {/* the whole card opens the full tools page */}
-        <a
-          href="/tools"
-          className="group sm:col-span-2 flex flex-col justify-between rounded-[18px] p-5 md:p-6 min-h-[260px] border border-gray-200 dark:border-white/10 bg-white dark:bg-[#0A0A0A] transition-[transform,border-color] duration-300 hover:-translate-y-1 hover:border-gray-900 dark:hover:border-white/40"
-        >
-          <Eyebrow className="text-gray-700 dark:text-gray-300">Everything else</Eyebrow>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
-            <div>
-              <div className="text-4xl md:text-5xl font-medium tracking-[-0.04em] text-gray-900 dark:text-white mb-2">
-                +{Math.max(toolRegistry.length - featuredCount, 0)} more tools.
-              </div>
-              <p className="text-[13px] text-gray-500 dark:text-gray-400 max-w-[240px]">
-                Hashes, timestamps, slugs, OCR, speech-to-text and more.
-              </p>
-            </div>
-            <span className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-ft-ink dark:bg-white text-white dark:text-ft-ink text-xs font-medium group-hover:opacity-90 transition-opacity">
-              Browse all tools <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-45" />
-            </span>
-          </div>
-        </a>
-      </div>
-    </section>
-  );
-};
-
 /* ─── Services. ──────────────────────────────────────────────────────────── */
 
 const SERVICE_BGS = ['bg-ft-lavender', 'bg-ft-lime', 'bg-ft-pink', 'bg-ft-sky', 'bg-ft-yellow'];
@@ -381,24 +301,13 @@ export const ServicesRow = () => {
   const half = Math.ceil(indexed.length / 2);
   return (
     <section id="services" className="mb-28 md:mb-36 scroll-mt-24">
-      <div className="container mx-auto px-6">
-        <Reveal>
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-              <SectionTitle>Services.</SectionTitle>
-              <p className="mt-3 max-w-md text-gray-600 dark:text-gray-400">
-                Websites, stores, apps and the tools behind them, built by the FreeTool studio.
-              </p>
-            </div>
-            <a
-              href="/services"
-              className="group self-start md:self-auto inline-flex items-center gap-2 text-xs text-gray-900 dark:text-white pb-1 border-b border-gray-900/40 dark:border-white/40 hover:border-gray-900 dark:hover:border-white transition-colors"
-            >
-              All services <ArrowUpRight className="w-3.5 h-3.5 transition-transform group-hover:rotate-45" />
-            </a>
-          </div>
-        </Reveal>
-      </div>
+      <SectionHead
+        className="mx-auto max-w-[1920px] px-4 md:px-6"
+        title="Services."
+        text="Websites, stores, apps and the tools behind them, built by the FreeTool studio."
+        href="/services/"
+        link="All services"
+      />
       <div className="flex flex-col gap-1">
         <ServiceMarquee items={indexed.slice(0, half)} />
         <ServiceMarquee items={indexed.slice(half)} reverse />
