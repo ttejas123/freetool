@@ -32,3 +32,5 @@ next-env.d.ts
 # DuckDB WebAssembly copied by scripts/copy-wasm-assets.mjs
 /public/wasm/duckdb/
 /public/wasm/sqljs/
+# Supabase CLI state
+/supabase/.temp/
