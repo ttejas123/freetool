@@ -1,151 +1,190 @@
 'use client';
 
-import { Rocket, Shield, Zap, Heart, Globe, Cpu, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { toolRegistry } from '@/tools/toolRegistry';
+import { useInView } from '@/hooks/useInView';
+import { Door, Growing, Inside, OneLine, Untangled } from '@/components/about/Drawings';
 
-export const About = () => {
+/*
+ * /about, in the same printed style as /roadmap: large light type, ink drawings on the plain page,
+ * thin rules, no cards and no colour.
+ *   Opening          the headline over one unbroken line, edge to edge
+ *   How it started   one spread; one square per tool in the registry, each opening it
+ *   What we believe  three columns
+ *   Who makes it     the team, in black and white
+ *   Closing          one sentence of links
+ */
+
+const ink = 'text-gray-900 dark:text-white';
+const muted = 'text-gray-500 dark:text-gray-400';
+const hairline = 'border-gray-200 dark:border-white/10';
+const underlined =
+  'bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_100%] bg-[length:100%_1px] hover:bg-[length:0%_1px] transition-[background-size] duration-500';
+
+/* Photos live in public/images/team/ (portrait, at least 800 × 1000). The photo and name open `site`; `links` follow it. */
+const TEAM: { name: string; role: string; line: string; photo: string; site: string; links: { label: string; name: string; href: string }[] }[] = [
+  {
+    name: 'Tejas Thakare',
+    role: 'Founder, Senior Software Engineer',
+    line: 'Builds the systems behind busy, realtime products.',
+    photo: '/images/team/tejas.jpg',
+    site: 'https://www.tejasthakare.site/',
+    links: [
+      { label: 'X', name: 'X (Twitter)', href: 'https://twitter.com/tejasthakare73' },
+      { label: 'GH', name: 'GitHub', href: 'https://github.com/ttejas123' },
+      { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/tejas-thakare-041281152/' },
+    ],
+  },
+  {
+    name: 'Khushboo Yadav',
+    role: 'Full Stack Developer',
+    line: 'Turns ideas into polished, fast websites and apps.',
+    photo: '/images/team/khushboo.jpg',
+    site: 'https://khushboo.freetool.shop/',
+    links: [
+      { label: 'GH', name: 'GitHub', href: 'https://github.com/yadav-khush' },
+      { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/yadav-khush' },
+    ],
+  },
+  {
+    name: 'Sneha Thakare',
+    role: 'UI/UX Designer',
+    line: 'Designs clean, clear products and brands.',
+    photo: '/images/team/sneha.jpg',
+    site: 'https://sneha-ui-ux-designer.framer.website/',
+    links: [
+      { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/sneha-thakare-90a53330b/' },
+      { label: 'IG', name: 'Instagram', href: 'https://www.instagram.com/uixplore_sneha/' },
+    ],
+  },
+];
+
+const BELIEFS = [
+  { title: 'It stays with you.', line: 'Most tools run in your browser, so your files never leave your device.', art: Inside },
+  { title: 'It stays free.', line: 'No sign-up, no trial, no paywall halfway through.', art: Door },
+  { title: 'It stays simple.', line: 'Open a tool and start. That’s all.', art: Untangled },
+];
+
+const Heading = ({ children }: { children: React.ReactNode }) => (
+  <h2 className={`text-4xl md:text-6xl font-light tracking-[-0.045em] leading-[1] ${ink}`}>{children}</h2>
+);
+
+const Started = () => {
+  const [active, setActive] = useState<number | null>(null);
   return (
-    <div className="min-h-screen bg-transparent">
-      
-      {/* Hero Section */}
-      <section className="relative pt-50 pb-50 overflow-hidden">
-        <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-[10%] -left-[10%] w-[40%] h-[40%] bg-brand-500/10 dark:bg-brand-500/5 rounded-full blur-[120px] animate-pulse-slow"></div>
-          <div className="absolute top-[20%] -right-[10%] w-[35%] h-[35%] bg-accent-purple/10 dark:bg-accent-purple/5 rounded-full blur-[100px] animate-float-slow"></div>
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-50 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/20 text-brand-600 dark:text-brand-400 text-sm font-medium mb-8 animate-fade-in">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
-            </span>
-            Our Mission
-          </div>
-          <h1 className="text-5xl md:text-7xl font-extrabold text-gray-900 dark:text-white mb-8 tracking-tight">
-            Empowering Developers <br />
-            <span className="text-gradient">with Better Tools.</span>
-          </h1>
-          <p className="text-xl md:text-2xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto leading-relaxed">
-            FreeTool.shop was built with a simple goal: to provide high-quality, privacy-first, and lightning-fast tools for developers, completely for free.
-          </p>
-        </div>
-      </section>
-
-      {/* Values Section */}
-      <section className="py-24 bg-gray-50 dark:bg-[#080808]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold text-gray-900 dark:text-white mb-4">Core Values</h2>
-            <p className="text-gray-600 dark:text-gray-400">What drives us forward every day.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-white dark:bg-[#0D0D0D] p-10 rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm hover:shadow-xl transition-all duration-300 group">
-              <div className="w-14 h-14 rounded-2xl bg-blue-100 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                <Zap className="w-7 h-7" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Speed is Everything</h3>
-              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                Developer tools should be fast. Every pixel and line of code is optimized to ensure instant results, even on slower connections.
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-[#0D0D0D] p-10 rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm hover:shadow-xl transition-all duration-300 group">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                <Shield className="w-7 h-7" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Privacy by Default</h3>
-              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                Most tools here process your data entirely in the browser. We don't store your inputs or use them to train models. Your data stays yours.
-              </p>
-            </div>
-
-            <div className="bg-white dark:bg-[#0D0D0D] p-10 rounded-3xl border border-gray-200 dark:border-white/5 shadow-sm hover:shadow-xl transition-all duration-300 group">
-              <div className="w-14 h-14 rounded-2xl bg-pink-100 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400 flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                <Heart className="w-7 h-7" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Open & Free</h3>
-              <p className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                We believe great tools should be accessible to everyone. Our platform will always provide free access to essential developer utilities.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats / Story Section */}
-      <section className="py-24 border-t border-gray-100 dark:border-white/5 overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
-            <div>
-              <h2 className="text-4xl font-bold text-gray-900 dark:text-white mb-6">Our Story</h2>
-              <div className="space-y-6 text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
-                <p>
-                  FreeTool.shop started as a small personal project by Tejas Thakare to automate repetitive tasks. It quickly grew into a comprehensive hub for developers who value speed and simplicity.
-                </p>
-                <p>
-                  Today, FreeTool.shop serves thousands of developers every month, helping them format code, generate assets, and debug faster. We are constantly adding new tools based on community feedback.
-                </p>
-                <p className="font-medium text-gray-900 dark:text-white italic">
-                  "Built by a developer, for developers. No fluff, just tools that work."
-                </p>
-              </div>
-              <div className="mt-10 flex gap-6">
-                <div className="flex flex-col">
-                  <span className="text-3xl font-bold text-brand-500">50+</span>
-                  <span className="text-sm text-gray-500">Powerful Tools</span>
-                </div>
-                <div className="w-px h-12 bg-gray-200 dark:bg-white/10"></div>
-                <div className="flex flex-col">
-                  <span className="text-3xl font-bold text-brand-500">100%</span>
-                  <span className="text-sm text-gray-500">Client-Side Logic</span>
-                </div>
-                <div className="w-px h-12 bg-gray-200 dark:bg-white/10"></div>
-                <div className="flex flex-col">
-                  <span className="text-3xl font-bold text-brand-500">Fast</span>
-                  <span className="text-sm text-gray-500">Vite Powered</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="relative">
-              <div className="absolute -inset-10 bg-gradient-to-tr from-brand-500/20 to-accent-purple/20 rounded-full blur-3xl opacity-50"></div>
-              <div className="relative bg-white dark:bg-[#0D0D0D] border border-gray-200 dark:border-white/5 rounded-[40px] p-8 shadow-2xl overflow-hidden aspect-video flex items-center justify-center">
-                <div className="grid grid-cols-3 gap-6 animate-float">
-                  <Cpu className="w-16 h-16 text-brand-500/20" />
-                  <Globe className="w-16 h-16 text-accent-purple/20" />
-                  <Rocket className="w-16 h-16 text-brand-500/20" />
-                  <Zap className="w-16 h-16 text-accent-purple/20" />
-                  <Shield className="w-16 h-16 text-brand-500/20" />
-                  <Heart className="w-16 h-16 text-accent-purple/20" />
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Call to Action Section */}
-      <section className="container mx-auto px-6 mb-40">
-         <div className="relative p-16 md:p-28 rounded-[4rem] bg-gray-900 dark:bg-white overflow-hidden shadow-[0_50px_100px_-20px_rgba(59,130,246,0.3)]">
-            <div className="absolute top-0 right-0 w-[50%] h-full bg-brand-500/20 skew-x-12 translate-x-1/2 pointer-events-none"></div>
-            <div className="relative z-10 max-w-2xl text-left">
-               <h2 className="text-5xl md:text-7xl font-black text-white dark:text-black mb-8 leading-[0.9] tracking-tighter">
-                 Missing a tool?<br />We build fast.
-               </h2>
-               <p className="text-white/50 dark:text-black/50 text-xl mb-14 font-medium leading-relaxed">
-                 Our roadmap is driven by our community. Submit your request today and we'll aim to ship it in record time.
-               </p>
-               <a 
-                 href="/contact"
-                 className="inline-flex items-center gap-4 px-12 py-6 bg-brand-500 text-white rounded-2xl font-black text-2xl hover:scale-105 active:scale-95 transition-all shadow-2xl"
-               >
-                 Request a Tool
-                 <Plus className="w-8 h-8" />
-               </a>
-            </div>
-         </div>
-      </section>
+    <div className={`mt-10 md:mt-14 py-8 md:py-14 border-y ${hairline} grid lg:grid-cols-12 items-center gap-x-16 gap-y-10`}>
+      <div className="lg:col-span-7" onMouseLeave={() => setActive(null)}>
+        <Growing tools={toolRegistry} active={active ?? 0} onActive={setActive} className={`aspect-[4/3] lg:aspect-auto lg:h-[min(72vh,680px)] ${ink}`} />
+      </div>
+      <div className="lg:col-span-5">
+        <p className={`max-w-xl text-[clamp(1.75rem,2.7vw,3.25rem)] font-light leading-[1.2] tracking-[-0.04em] text-pretty ${muted}`}>
+          <span className={ink}>Tejas made one small tool to skip a boring task.</span> Then another. Now there are {toolRegistry.length}, free for
+          everyone.
+        </p>
+        <p className="mt-8 h-9 text-lg md:text-xl font-light">
+          {active === null ? (
+            <a href="/tools/" className={`pb-1 ${ink} ${underlined}`}>
+              See them all
+            </a>
+          ) : (
+            <span className={ink}>{toolRegistry[active].name}</span>
+          )}
+        </p>
+      </div>
     </div>
   );
 };
+
+const Person = ({ m, delay }: { m: (typeof TEAM)[number]; delay: number }) => {
+  const ref = useInView({ threshold: 0.1 });
+  return (
+    <li ref={ref as React.RefObject<HTMLLIElement>} className="on-scroll group md:nth-[3n+2]:mt-28" style={{ transitionDelay: `${delay}ms` }}>
+      <a href={m.site} target="_blank" rel="noopener noreferrer" className="block">
+        <div className="aspect-[4/5] overflow-hidden">
+          <img
+            src={m.photo}
+            alt=""
+            loading="lazy"
+            className="w-full h-full object-cover object-top grayscale transition-[scale,filter] duration-1000 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:grayscale-0 group-focus-within:grayscale-0 group-hover:scale-[1.02]"
+          />
+        </div>
+        <h3 className={`mt-6 text-3xl lg:text-[42px] font-light tracking-[-0.045em] leading-[1.02] ${ink}`}>{m.name}</h3>
+      </a>
+      <p className={`mt-3 text-lg font-light ${ink}`}>{m.role}</p>
+      <p className={`mt-1 max-w-sm text-lg font-light leading-[1.5] text-pretty ${muted}`}>{m.line}</p>
+      <div className={`mt-5 flex items-center justify-between gap-6 ${ink}`}>
+        <a href={m.site} target="_blank" rel="noopener noreferrer" aria-label={`${m.name}, portfolio`} className={`pb-1 text-base ${underlined}`}>
+          Portfolio
+        </a>
+        {/* short labels between slashes, as in the footer */}
+        <ul className="flex items-center gap-2 text-[13px] font-medium">
+          {m.links.map((l, i) => (
+            <li key={l.label} className="flex items-center gap-2">
+              {i > 0 && <span aria-hidden="true">/</span>}
+              <a href={l.href} target="_blank" rel="noopener noreferrer" aria-label={`${m.name} on ${l.name}`} className="py-2 hover:text-ft-purple transition-colors">
+                {l.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  );
+};
+
+export const About = () => (
+  <div className="pt-14 md:pt-20 pb-28 md:pb-44">
+    <div className="mx-auto max-w-[1920px] px-4 md:px-6">
+      <h1 className={`text-[clamp(3.25rem,9.6vw,11.5rem)] font-light tracking-[-0.065em] leading-[0.88] ${ink}`}>
+        Small tools,
+        <br />
+        made with care.
+      </h1>
+    </div>
+    <OneLine className={`mt-14 md:mt-20 h-[120px] md:h-[clamp(200px,18.05vw,420px)] ${ink}`} />
+    <div className="mx-auto max-w-[1920px] px-4 md:px-6">
+
+      <section className="mt-24 md:mt-40">
+        <Heading>How it started</Heading>
+        <Started />
+      </section>
+
+      <section className="mt-24 md:mt-40">
+        <Heading>What we believe</Heading>
+        <ul className="mt-6 md:mt-16 grid md:grid-cols-3">
+          {BELIEFS.map(({ title, line, art: Art }) => (
+            <li key={title} className={`py-10 md:py-0 md:px-8 lg:px-12 first:md:pl-0 last:md:pr-0 border-t md:border-t-0 md:border-l first:border-t-0 first:md:border-l-0 ${hairline}`}>
+              <Art className={`aspect-[4/3] md:aspect-auto md:h-[clamp(180px,21vw,400px)] ${ink}`} />
+              <h3 className={`mt-8 text-3xl lg:text-[42px] font-light tracking-[-0.045em] leading-[1.02] ${ink}`}>{title}</h3>
+              <p className={`mt-4 max-w-sm text-lg font-light leading-[1.5] text-pretty ${muted}`}>{line}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-24 md:mt-40">
+        <Heading>Who makes it</Heading>
+        <ul className="mt-10 md:mt-16 grid sm:grid-cols-2 md:grid-cols-3 gap-x-4 md:gap-x-6 gap-y-14">
+          {TEAM.map((m, i) => (
+            <Person key={m.name} m={m} delay={i * 120} />
+          ))}
+        </ul>
+      </section>
+
+      <section className="mt-24 md:mt-44">
+        <h2 className="sr-only">Get in touch</h2>
+        <p className={`text-[clamp(1.75rem,4.1vw,4.75rem)] font-light leading-[1.18] tracking-[-0.045em] ${muted}`}>
+          Missing a tool?{' '}
+          <a href="/contact/" className={`${ink} ${underlined}`}>
+            Tell us
+          </a>
+          . Need a website, store or app of your own?{' '}
+          <a href="/services/" className={`${ink} ${underlined}`}>
+            We make those too
+          </a>
+          .
+        </p>
+      </section>
+    </div>
+  </div>
+);

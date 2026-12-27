@@ -124,6 +124,23 @@ export async function executeNode(
       return `Downloaded ZIP with ${items.length} file(s) using ${compression} compression`;
     }
 
+    // ── Colour Palette: finds the colours in any text and writes them in a chosen format ──
+    case 'color-palette': {
+      const { importText, exportText, EXPORTS } = await import('@/tools/color-palette/engine/exporters');
+      const found = importText(inputStr);
+      if (!found.length) return 'No colours found in the input.';
+      const seen = new Set<string>();
+      const names = found.map((f, i) => {
+        const base = (f.name || '').toLowerCase().replace(/^-+/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `swatch-${i + 1}`;
+        let n = base;
+        for (let k = 2; seen.has(n); k++) n = `${base}-${k}`;
+        seen.add(n);
+        return n;
+      });
+      const fmt = EXPORTS.find((e) => e.id === config.format && !e.binary)?.id ?? 'css';
+      return exportText(fmt as Parameters<typeof exportText>[0], { names, colors: found.map((f) => f.color), title: 'Pipeline palette' });
+    }
+
     // ── Compression Tool ──────────────────────────────────────────────────────
     case 'compression-tool': {
       const compute = await getCompute();
@@ -131,13 +148,45 @@ export async function executeNode(
       return compressed;
     }
 
+    // ── Data recipe (Data Converter): read the input table, run a saved recipe, write a text format ──
+    case 'parquet-converter': {
+      const [{ readData, writeData }, { sniffText, formatInfo, WRITABLE }, { defaultRead, defaultWrite }, { parseRecipe }, { applySteps, defaultSteps }, { applyOps }] = await Promise.all([
+        import('@/lib/data/io'),
+        import('@/lib/data/formats'),
+        import('@/lib/data/options'),
+        import('@/lib/data/recipe'),
+        import('@/lib/data/transform'),
+        import('@/lib/data/ops'),
+      ]);
+      if (!inputStr.trim()) return 'No input data.';
+      try {
+        const recipe = typeof config.recipe === 'string' && config.recipe.trim() ? parseRecipe(config.recipe) : null;
+        const from = sniffText(inputStr);
+        const read = await readData(new TextEncoder().encode(inputStr), `input.${formatInfo(from).exts[0]}`, defaultRead());
+        const cleaned = applySteps(read.dataset, recipe?.clean ?? defaultSteps(), new Map());
+        const done = applyOps(cleaned.dataset, null, recipe?.steps ?? [], { get: () => undefined, limits: (await import('@/lib/data/limits')).limits() });
+        const to = WRITABLE.find((f) => f.id === config.format && !f.binary)?.id ?? 'csv';
+        const w = await writeData(done.dataset, to, defaultWrite());
+        const skipped = done.reports.filter((r) => r.error).length;
+        const out = new TextDecoder().decode(w.bytes);
+        return skipped ? `${out}\n(${skipped} recipe ${skipped === 1 ? 'step was' : 'steps were'} skipped; open the data in Data Converter to see why.)` : out;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'The data could not be read.';
+      }
+    }
+
     // ── Defaults ──────────────────────────────────────────────────────────────
     default: {
+      // JSON studio and text tools (formatter, query, schema, code, transform, converter, XML, YAML…)
+      const { runDevNode } = await import('@/lib/devdata/pipeline');
+      try {
+        const out = await runDevNode(toolId, inputStr, config);
+        if (out !== null) return out;
+      } catch (e) {
+        return e instanceof Error ? e.message : 'The step failed.';
+      }
       if (toolId === 'text-to-slug') {
         return inputStr.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');
-      }
-      if (toolId === 'json-formatter') {
-        try { return JSON.stringify(JSON.parse(inputStr), null, 2); } catch { return 'Invalid JSON'; }
       }
       await new Promise((res) => setTimeout(res, 500));
       return `Result of ${toolId} processing: ${inputStr.slice(0, 50)}...`;

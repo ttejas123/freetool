@@ -323,7 +323,7 @@ const PaletteQuick = () => {
   );
 };
 
-const STEPS: Record<string, (s: string) => string> = {
+export const STEPS: Record<string, (s: string) => string> = {
   Trim: (s) => s.trim(),
   lowercase: (s) => s.toLowerCase(),
   UPPERCASE: (s) => s.toUpperCase(),

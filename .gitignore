@@ -27,3 +27,10 @@ next-env.d.ts
 *.sw?
 .env
 .vite-react-ssg-temp
+# ONNX Runtime files copied by scripts/copy-wasm-assets.mjs
+/public/wasm/ort/
+# DuckDB WebAssembly copied by scripts/copy-wasm-assets.mjs
+/public/wasm/duckdb/
+/public/wasm/sqljs/
+# Supabase CLI state
+/supabase/.temp/

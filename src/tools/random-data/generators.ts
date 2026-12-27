@@ -1,301 +1,252 @@
-import { faker } from '@faker-js/faker';
+import type { Faker } from '@faker-js/faker';
 
-export type FieldCategory = 'Personal' | 'Contact' | 'Location' | 'Finance' | 'Commerce' | 'System' | 'Date' | 'Text' | 'Specialized';
+/*
+ * Field types and value makers for the random data generator.
+ * Every maker takes the Faker instance, so the chosen country (locale) and seed apply.
+ */
+
+export type FieldCategory = 'Basics' | 'People' | 'Contact' | 'Places' | 'Money' | 'Shop' | 'Dates' | 'Internet' | 'Text' | 'Fun';
 
 export type FieldType =
-  | 'id' | 'uuid' | 'firstName' | 'lastName' | 'fullName' | 'gender' | 'jobTitle' | 'jobArea' | 'bio' | 'prefix' | 'suffix'
-  | 'company' | 'email' | 'exampleEmail' | 'userName' | 'url' | 'ipv4' | 'ipv6' | 'mac' | 'userAgent'
-  | 'street' | 'streetAddress' | 'city' | 'state' | 'country' | 'zipCode' | 'latitude' | 'longitude' | 'timeZone' | 'countryCode'
-  | 'amount' | 'currencyCode' | 'currencyName' | 'creditCardNumber' | 'creditCardCVV' | 'iban' | 'bic' | 'accountName'
-  | 'productName' | 'productDescription' | 'productCategory' | 'productMaterial' | 'price' | 'isbn' | 'sku' | 'department'
-  | 'pastDate' | 'futureDate' | 'recentDate' | 'birthdate'
-  | 'fileName' | 'fileExtension' | 'mimeType' | 'fileType'
+  | 'rowNumber' | 'uuid' | 'boolean' | 'integer' | 'float' | 'oneOf' | 'color'
+  | 'firstName' | 'lastName' | 'fullName' | 'gender' | 'jobTitle' | 'jobArea' | 'bio' | 'prefix' | 'company' | 'age'
+  | 'email' | 'phone' | 'userName' | 'url' | 'avatar'
+  | 'street' | 'streetAddress' | 'city' | 'state' | 'country' | 'countryCode' | 'zipCode' | 'latitude' | 'longitude' | 'timeZone'
+  | 'amount' | 'price' | 'currencyCode' | 'currencyName' | 'creditCardNumber' | 'creditCardCVV' | 'iban' | 'bic' | 'accountName'
+  | 'productName' | 'productDescription' | 'productCategory' | 'productMaterial' | 'isbn' | 'sku' | 'department'
+  | 'pastDate' | 'futureDate' | 'recentDate' | 'birthdate' | 'time'
+  | 'ipv4' | 'ipv6' | 'mac' | 'userAgent' | 'password' | 'fileName' | 'mimeType' | 'domain'
   | 'word' | 'words' | 'sentence' | 'paragraph' | 'slug'
-  | 'dish' | 'cuisine' | 'ingredient'
-  | 'songName' | 'musicGenre' | 'artist'
-  | 'phone' | 'boolean' | 'integer' | 'float' | 'color';
+  | 'dish' | 'ingredient' | 'songName' | 'musicGenre' | 'artist' | 'animal' | 'vehicle';
 
-export interface FieldTypeInfo {
-  id: FieldType;
-  label: string;
-  category: FieldCategory | 'General';
-}
+export type FieldTypeInfo = { id: FieldType; label: string; category: FieldCategory };
 
 export const FIELD_TYPES: FieldTypeInfo[] = [
-  // General
-  { id: 'uuid',      label: 'UUID v4', category: 'General' },
-  { id: 'boolean',   label: 'Boolean', category: 'General' },
-  { id: 'integer',   label: 'Integer', category: 'General' },
-  { id: 'float',     label: 'Float', category: 'General' },
-  { id: 'color',     label: 'Hex Color', category: 'General' },
+  { id: 'rowNumber', label: 'Row number (1, 2, 3…)', category: 'Basics' },
+  { id: 'uuid', label: 'ID (UUID)', category: 'Basics' },
+  { id: 'integer', label: 'Whole number', category: 'Basics' },
+  { id: 'float', label: 'Decimal number', category: 'Basics' },
+  { id: 'boolean', label: 'Yes / no', category: 'Basics' },
+  { id: 'oneOf', label: 'Pick from my list', category: 'Basics' },
+  { id: 'color', label: 'Colour (hex)', category: 'Basics' },
 
-  // Personal
-  { id: 'firstName', label: 'First Name', category: 'Personal' },
-  { id: 'lastName',  label: 'Last Name', category: 'Personal' },
-  { id: 'fullName',  label: 'Full Name', category: 'Personal' },
-  { id: 'company',   label: 'Company / Organization', category: 'Personal' },
-  { id: 'gender',    label: 'Gender', category: 'Personal' },
-  { id: 'jobTitle',  label: 'Job Title', category: 'Personal' },
-  { id: 'jobArea',   label: 'Job Area', category: 'Personal' },
-  { id: 'bio',       label: 'Short Bio', category: 'Personal' },
-  { id: 'prefix',    label: 'Name Prefix', category: 'Personal' },
-  { id: 'suffix',    label: 'Name Suffix', category: 'Personal' },
+  { id: 'fullName', label: 'Full name', category: 'People' },
+  { id: 'firstName', label: 'First name', category: 'People' },
+  { id: 'lastName', label: 'Last name', category: 'People' },
+  { id: 'age', label: 'Age', category: 'People' },
+  { id: 'gender', label: 'Gender', category: 'People' },
+  { id: 'prefix', label: 'Title (Mr, Ms…)', category: 'People' },
+  { id: 'jobTitle', label: 'Job title', category: 'People' },
+  { id: 'jobArea', label: 'Job area', category: 'People' },
+  { id: 'company', label: 'Company', category: 'People' },
+  { id: 'bio', label: 'Short bio', category: 'People' },
 
-  // Contact
-  { id: 'email',     label: 'Email', category: 'Contact' },
-  { id: 'exampleEmail', label: 'Example Email', category: 'Contact' },
-  { id: 'phone',     label: 'Phone Number', category: 'Contact' },
-  { id: 'userName',  label: 'Username', category: 'Contact' },
-  { id: 'url',       label: 'Website URL', category: 'Contact' },
+  { id: 'email', label: 'Email', category: 'Contact' },
+  { id: 'phone', label: 'Phone', category: 'Contact' },
+  { id: 'userName', label: 'Username', category: 'Contact' },
+  { id: 'url', label: 'Website', category: 'Contact' },
+  { id: 'avatar', label: 'Profile picture URL', category: 'Contact' },
 
-  // Location
-  { id: 'street',    label: 'Street Name', category: 'Location' },
-  { id: 'streetAddress', label: 'Street Address', category: 'Location' },
-  { id: 'city',      label: 'City', category: 'Location' },
-  { id: 'state',     label: 'State', category: 'Location' },
-  { id: 'country',   label: 'Country', category: 'Location' },
-  { id: 'countryCode', label: 'Country Code', category: 'Location' },
-  { id: 'zipCode',   label: 'ZIP / Postal Code', category: 'Location' },
-  { id: 'timeZone',  label: 'Timezone', category: 'Location' },
-  { id: 'latitude',  label: 'Latitude', category: 'Location' },
-  { id: 'longitude', label: 'Longitude', category: 'Location' },
+  { id: 'streetAddress', label: 'Street address', category: 'Places' },
+  { id: 'street', label: 'Street name', category: 'Places' },
+  { id: 'city', label: 'City', category: 'Places' },
+  { id: 'state', label: 'State', category: 'Places' },
+  { id: 'zipCode', label: 'Postcode', category: 'Places' },
+  { id: 'country', label: 'Country', category: 'Places' },
+  { id: 'countryCode', label: 'Country code', category: 'Places' },
+  { id: 'latitude', label: 'Latitude', category: 'Places' },
+  { id: 'longitude', label: 'Longitude', category: 'Places' },
+  { id: 'timeZone', label: 'Time zone', category: 'Places' },
 
-  // Finance
-  { id: 'amount',    label: 'Amount', category: 'Finance' },
-  { id: 'price',     label: 'Price', category: 'Finance' },
-  { id: 'currencyCode', label: 'Currency Code', category: 'Finance' },
-  { id: 'currencyName', label: 'Currency Name', category: 'Finance' },
-  { id: 'creditCardNumber', label: 'Credit Card Number', category: 'Finance' },
-  { id: 'creditCardCVV', label: 'Credit Card CVV', category: 'Finance' },
-  { id: 'iban',      label: 'IBAN', category: 'Finance' },
-  { id: 'bic',       label: 'SWIFT / BIC', category: 'Finance' },
-  { id: 'accountName', label: 'Bank Account Name', category: 'Finance' },
+  { id: 'price', label: 'Price', category: 'Money' },
+  { id: 'amount', label: 'Amount', category: 'Money' },
+  { id: 'currencyCode', label: 'Currency code', category: 'Money' },
+  { id: 'currencyName', label: 'Currency name', category: 'Money' },
+  { id: 'creditCardNumber', label: 'Card number (test)', category: 'Money' },
+  { id: 'creditCardCVV', label: 'Card CVV (test)', category: 'Money' },
+  { id: 'iban', label: 'IBAN', category: 'Money' },
+  { id: 'bic', label: 'SWIFT / BIC', category: 'Money' },
+  { id: 'accountName', label: 'Account name', category: 'Money' },
 
-  // Commerce
-  { id: 'productName', label: 'Product Name', category: 'Commerce' },
-  { id: 'productDescription', label: 'Product Description', category: 'Commerce' },
-  { id: 'productCategory', label: 'Product Category', category: 'Commerce' },
-  { id: 'productMaterial', label: 'Product Material', category: 'Commerce' },
-  { id: 'isbn',      label: 'ISBN', category: 'Commerce' },
-  { id: 'sku',       label: 'SKU', category: 'Commerce' },
-  { id: 'department', label: 'Department', category: 'Commerce' },
+  { id: 'productName', label: 'Product name', category: 'Shop' },
+  { id: 'productDescription', label: 'Product description', category: 'Shop' },
+  { id: 'productCategory', label: 'Product category', category: 'Shop' },
+  { id: 'productMaterial', label: 'Material', category: 'Shop' },
+  { id: 'department', label: 'Department', category: 'Shop' },
+  { id: 'sku', label: 'SKU', category: 'Shop' },
+  { id: 'isbn', label: 'ISBN', category: 'Shop' },
 
-  // Date
-  { id: 'pastDate',   label: 'Past Date', category: 'Date' },
-  { id: 'futureDate', label: 'Future Date', category: 'Date' },
-  { id: 'recentDate', label: 'Recent Date', category: 'Date' },
-  { id: 'birthdate',  label: 'Birth Date', category: 'Date' },
+  { id: 'recentDate', label: 'Recent date', category: 'Dates' },
+  { id: 'pastDate', label: 'Past date', category: 'Dates' },
+  { id: 'futureDate', label: 'Future date', category: 'Dates' },
+  { id: 'birthdate', label: 'Birthday', category: 'Dates' },
+  { id: 'time', label: 'Time of day', category: 'Dates' },
 
-  // System
-  { id: 'ipv4',      label: 'IPv4 Address', category: 'System' },
-  { id: 'ipv6',      label: 'IPv6 Address', category: 'System' },
-  { id: 'mac',       label: 'MAC Address', category: 'System' },
-  { id: 'userAgent', label: 'User Agent', category: 'System' },
-  { id: 'fileName',   label: 'Filename', category: 'System' },
-  { id: 'fileExtension', label: 'File Extension', category: 'System' },
-  { id: 'mimeType',   label: 'MIME Type', category: 'System' },
-  { id: 'fileType',   label: 'File Type', category: 'System' },
+  { id: 'domain', label: 'Domain', category: 'Internet' },
+  { id: 'ipv4', label: 'IPv4 address', category: 'Internet' },
+  { id: 'ipv6', label: 'IPv6 address', category: 'Internet' },
+  { id: 'mac', label: 'MAC address', category: 'Internet' },
+  { id: 'userAgent', label: 'Browser user agent', category: 'Internet' },
+  { id: 'password', label: 'Password', category: 'Internet' },
+  { id: 'fileName', label: 'File name', category: 'Internet' },
+  { id: 'mimeType', label: 'File type (MIME)', category: 'Internet' },
 
-  // Text
-  { id: 'word',      label: 'Single Word', category: 'Text' },
-  { id: 'words',     label: 'Multiple Words', category: 'Text' },
-  { id: 'sentence',  label: 'Sentence', category: 'Text' },
+  { id: 'word', label: 'Word', category: 'Text' },
+  { id: 'words', label: 'A few words', category: 'Text' },
+  { id: 'sentence', label: 'Sentence', category: 'Text' },
   { id: 'paragraph', label: 'Paragraph', category: 'Text' },
-  { id: 'slug',      label: 'URL Slug', category: 'Text' },
+  { id: 'slug', label: 'URL slug', category: 'Text' },
 
-  // Specialized
-  { id: 'dish',      label: 'Dish Name (Food)', category: 'Specialized' },
-  { id: 'cuisine',   label: 'Cuisine (Food)', category: 'Specialized' },
-  { id: 'ingredient', label: 'Ingredient (Food)', category: 'Specialized' },
-  { id: 'songName',   label: 'Song Title', category: 'Specialized' },
-  { id: 'musicGenre', label: 'Music Genre', category: 'Specialized' },
-  { id: 'artist',     label: 'Artist Name', category: 'Specialized' },
+  { id: 'dish', label: 'Dish', category: 'Fun' },
+  { id: 'ingredient', label: 'Ingredient', category: 'Fun' },
+  { id: 'songName', label: 'Song', category: 'Fun' },
+  { id: 'artist', label: 'Artist', category: 'Fun' },
+  { id: 'musicGenre', label: 'Music genre', category: 'Fun' },
+  { id: 'animal', label: 'Animal', category: 'Fun' },
+  { id: 'vehicle', label: 'Car', category: 'Fun' },
 ];
 
-export function generateValue(type: FieldType, config: Record<string, any> = {}): any {
-  switch (type) {
-    // General
-    case 'id':
-    case 'uuid':      return faker.string.uuid();
-    case 'boolean':   return faker.datatype.boolean();
-    case 'integer': {
-      const min = config.min ?? 0, max = config.max ?? 10000;
-      return faker.number.int({ min, max });
-    }
-    case 'float': {
-      const min = config.min ?? 0, max = config.max ?? 1000, precision = config.decimals ?? 2;
-      return faker.number.float({ min, max, fractionDigits: precision });
-    }
-    case 'color':     return faker.internet.color();
+export const typeLabel = (t: FieldType) => FIELD_TYPES.find((x) => x.id === t)?.label ?? t;
 
-    // Personal
-    case 'firstName': return faker.person.firstName();
-    case 'lastName':  return faker.person.lastName();
-    case 'fullName':  return faker.person.fullName();
-    case 'gender':    return faker.person.gender();
-    case 'jobTitle':  return faker.person.jobTitle();
-    case 'jobArea':   return faker.person.jobArea();
-    case 'bio':       return faker.person.bio();
-    case 'prefix':    return faker.person.prefix();
-    case 'suffix':    return faker.person.suffix();
-    case 'company':   return faker.company.name();
+/** Types that take a min / max (and decimals). */
+export const NUMERIC: FieldType[] = ['integer', 'float', 'price', 'amount', 'age'];
+export const DECIMALS: FieldType[] = ['float', 'price', 'amount'];
 
-    // Contact
-    case 'email':     return faker.internet.email();
-    case 'exampleEmail': return faker.internet.exampleEmail();
-    case 'phone':     return faker.phone.number();
-    case 'userName':  return faker.internet.userName();
-    case 'url':       return faker.internet.url();
-
-    // Location
-    case 'street':    return faker.location.street();
-    case 'streetAddress': return faker.location.streetAddress();
-    case 'city':      return faker.location.city();
-    case 'state':     return faker.location.state();
-    case 'country':   return faker.location.country();
-    case 'countryCode': return faker.location.countryCode();
-    case 'zipCode':   return faker.location.zipCode();
-    case 'timeZone':  return faker.location.timeZone();
-    case 'latitude':  return faker.location.latitude();
-    case 'longitude': return faker.location.longitude();
-
-    // Finance
-    case 'amount':    return faker.finance.amount();
-    case 'price':     return faker.commerce.price();
-    case 'currencyCode': return faker.finance.currencyCode();
-    case 'currencyName': return faker.finance.currencyName();
-    case 'creditCardNumber': return faker.finance.creditCardNumber();
-    case 'creditCardCVV': return faker.finance.creditCardCVV();
-    case 'iban':      return faker.finance.iban();
-    case 'bic':       return faker.finance.bic();
-    case 'accountName': return faker.finance.accountName();
-
-    // Commerce
-    case 'productName': return faker.commerce.productName();
-    case 'productDescription': return faker.commerce.productDescription();
-    case 'productCategory': return (faker.commerce as any).department?.() || faker.commerce.department();
-    case 'productMaterial': return faker.commerce.productMaterial();
-    case 'isbn': {
-      try {
-        return (faker as any).commerce?.isbn?.() || (faker as any).helpers?.replaceSymbols?.('###-##########') || faker.string.numeric(13);
-      } catch {
-        return faker.string.numeric(13);
-      }
-    }
-    case 'sku':       return (faker as any).commerce?.sku?.() || faker.string.alphanumeric(8).toUpperCase();
-    case 'department': return faker.commerce.department();
-
-    // Date
-    case 'pastDate':   return faker.date.past().toISOString();
-    case 'futureDate': return faker.date.future().toISOString();
-    case 'recentDate': return faker.date.recent().toISOString();
-    case 'birthdate':  return faker.date.birthdate().toISOString().split('T')[0];
-
-    // System
-    case 'ipv4':      return faker.internet.ipv4();
-    case 'ipv6':      return faker.internet.ipv6();
-    case 'mac':       return faker.internet.mac();
-    case 'userAgent': return faker.internet.userAgent();
-    case 'fileName':   return faker.system.fileName();
-    case 'fileExtension': return (faker.system as any).fileExt?.() || faker.system.fileType();
-    case 'mimeType':   return faker.system.mimeType();
-    case 'fileType':   return faker.system.fileType();
-
-    // Text
-    case 'word':      return faker.lorem.word();
-    case 'words':     return faker.lorem.words();
-    case 'sentence':  return faker.lorem.sentence();
-    case 'paragraph': return faker.lorem.paragraph();
-    case 'slug':      return faker.lorem.slug();
-
-    // Specialized
-    case 'dish':      return (faker as any).food?.dish?.() || faker.lorem.word();
-    case 'cuisine':   return (faker as any).food?.cuisine?.() || faker.lorem.word();
-    case 'ingredient': return (faker as any).food?.ingredient?.() || faker.lorem.word();
-    case 'songName':   return faker.music.songName();
-    case 'musicGenre': return faker.music.genre();
-    case 'artist':     return faker.music.artist();
-
-    default: return null;
-  }
-}
+export type FieldConfig = { min?: number; max?: number; decimals?: number; list?: string; blank?: number };
 
 export type FieldDef = {
   id: string;
   name: string;
   type: FieldType;
-  config: Record<string, any>;
+  config: FieldConfig;
+  /** A group of fields (an object), or a list of them when isArray. */
   isNested?: boolean;
   nestedFields?: FieldDef[];
+  /** Several values (or objects) in a list. */
   isArray?: boolean;
   arrayCount?: number;
 };
 
-export function generateRecord(fields: FieldDef[]): Record<string, any> {
-  const record: Record<string, any> = {};
+const num = (v: number | undefined, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+export function generateValue(f: Faker, type: FieldType, c: FieldConfig, row: number): unknown {
+  switch (type) {
+    case 'rowNumber': return row + 1;
+    case 'uuid': return f.string.uuid();
+    case 'boolean': return f.datatype.boolean();
+    case 'integer': {
+      const min = num(c.min, 0), max = num(c.max, 1000);
+      return f.number.int({ min: Math.min(min, max), max: Math.max(min, max) });
+    }
+    case 'age': {
+      const min = num(c.min, 18), max = num(c.max, 80);
+      return f.number.int({ min: Math.min(min, max), max: Math.max(min, max) });
+    }
+    case 'float':
+    case 'price':
+    case 'amount': {
+      const min = num(c.min, type === 'float' ? 0 : 1), max = num(c.max, type === 'float' ? 100 : 500);
+      return f.number.float({ min: Math.min(min, max), max: Math.max(min, max), fractionDigits: Math.max(0, Math.min(6, num(c.decimals, 2))) });
+    }
+    case 'oneOf': {
+      const items = (c.list ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      return items.length ? f.helpers.arrayElement(items) : '';
+    }
+    case 'color': return f.color.rgb();
+
+    case 'firstName': return f.person.firstName();
+    case 'lastName': return f.person.lastName();
+    case 'fullName': return f.person.fullName();
+    case 'gender': return f.person.sex();
+    case 'prefix': return f.person.prefix();
+    case 'jobTitle': return f.person.jobTitle();
+    case 'jobArea': return f.person.jobArea();
+    case 'bio': return f.person.bio();
+    case 'company': return f.company.name();
+
+    case 'email': return f.internet.email().toLowerCase();
+    case 'phone': return f.phone.number();
+    case 'userName': return f.internet.username();
+    case 'url': return f.internet.url();
+    case 'avatar': return f.image.avatar();
+
+    case 'street': return f.location.street();
+    case 'streetAddress': return f.location.streetAddress();
+    case 'city': return f.location.city();
+    case 'state': return f.location.state();
+    case 'country': return f.location.country();
+    case 'countryCode': return f.location.countryCode();
+    case 'zipCode': return f.location.zipCode();
+    case 'timeZone': return f.location.timeZone();
+    case 'latitude': return f.location.latitude();
+    case 'longitude': return f.location.longitude();
+
+    case 'currencyCode': return f.finance.currencyCode();
+    case 'currencyName': return f.finance.currencyName();
+    case 'creditCardNumber': return f.finance.creditCardNumber();
+    case 'creditCardCVV': return f.finance.creditCardCVV();
+    case 'iban': return f.finance.iban();
+    case 'bic': return f.finance.bic();
+    case 'accountName': return f.finance.accountName();
+
+    case 'productName': return f.commerce.productName();
+    case 'productDescription': return f.commerce.productDescription();
+    case 'productCategory':
+    case 'department': return f.commerce.department();
+    case 'productMaterial': return f.commerce.productMaterial();
+    case 'isbn': return f.commerce.isbn();
+    case 'sku': return f.string.alphanumeric({ length: 8, casing: 'upper' });
+
+    case 'pastDate': return f.date.past({ years: 3 }).toISOString().slice(0, 10);
+    case 'futureDate': return f.date.future({ years: 2 }).toISOString().slice(0, 10);
+    case 'recentDate': return f.date.recent({ days: 30 }).toISOString();
+    case 'birthdate': return f.date.birthdate({ mode: 'age', min: 18, max: 80 }).toISOString().slice(0, 10);
+    case 'time': return `${String(f.number.int({ min: 0, max: 23 })).padStart(2, '0')}:${String(f.number.int({ min: 0, max: 59 })).padStart(2, '0')}`;
+
+    case 'domain': return f.internet.domainName();
+    case 'ipv4': return f.internet.ipv4();
+    case 'ipv6': return f.internet.ipv6();
+    case 'mac': return f.internet.mac();
+    case 'userAgent': return f.internet.userAgent();
+    case 'password': return f.internet.password({ length: 14 });
+    case 'fileName': return f.system.fileName();
+    case 'mimeType': return f.system.mimeType();
+
+    case 'word': return f.lorem.word();
+    case 'words': return f.lorem.words({ min: 2, max: 4 });
+    case 'sentence': return f.lorem.sentence();
+    case 'paragraph': return f.lorem.paragraph();
+    case 'slug': return f.lorem.slug();
+
+    case 'dish': return f.food.dish();
+    case 'ingredient': return f.food.ingredient();
+    case 'songName': return f.music.songName();
+    case 'musicGenre': return f.music.genre();
+    case 'artist': return f.music.artist();
+    case 'animal': return f.animal.type();
+    case 'vehicle': return f.vehicle.vehicle();
+
+    default: return null;
+  }
+}
+
+export function generateRecord(f: Faker, fields: FieldDef[], row: number): Record<string, unknown> {
+  const record: Record<string, unknown> = {};
+  const used = new Map<string, number>();
   for (const field of fields) {
-    if (field.isNested && field.nestedFields) {
-      if (field.isArray) {
-        record[field.name] = Array.from({ length: field.arrayCount ?? 2 }, () =>
-          generateRecord(field.nestedFields!)
-        );
-      } else {
-        record[field.name] = generateRecord(field.nestedFields!);
-      }
-    } else if (field.isArray) {
-      record[field.name] = Array.from({ length: field.arrayCount ?? 2 }, () =>
-        generateValue(field.type, field.config)
-      );
+    // keep keys unique so a repeated name doesn't silently overwrite a column
+    const base = field.name.trim() || 'field';
+    const n = used.get(base) ?? 0;
+    used.set(base, n + 1);
+    const key = n ? `${base}_${n + 1}` : base;
+
+    const one = () => (field.isNested && field.nestedFields ? generateRecord(f, field.nestedFields, row) : generateValue(f, field.type, field.config, row));
+    if (field.isArray) {
+      record[key] = Array.from({ length: Math.max(0, Math.min(50, field.arrayCount ?? 2)) }, one);
     } else {
-      record[field.name] = generateValue(field.type, field.config);
+      const blank = field.config.blank ?? 0;
+      record[key] = !field.isNested && blank > 0 && f.number.int({ min: 1, max: 100 }) <= blank ? null : one();
     }
   }
   return record;
-}
-
-export function toCSV(data: Record<string, any>[]): string {
-  if (!data.length) return '';
-  const flatData = data.map(r => flattenObject(r));
-  const keys = Object.keys(flatData[0]);
-  const header = keys.join(',');
-  const rows = flatData.map(r =>
-    keys.map(k => {
-      const v = r[k];
-      const s = v === null || v === undefined ? '' : String(v);
-      return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
-    }).join(',')
-  );
-  return [header, ...rows].join('\n');
-}
-
-function flattenObject(obj: any, prefix = ''): Record<string, any> {
-  return Object.keys(obj).reduce((acc, key) => {
-    const val = obj[key];
-    const fullKey = prefix ? `${prefix}.${key}` : key;
-    if (val && typeof val === 'object' && !Array.isArray(val)) {
-      Object.assign(acc, flattenObject(val, fullKey));
-    } else {
-      acc[fullKey] = Array.isArray(val) ? JSON.stringify(val) : val;
-    }
-    return acc;
-  }, {} as Record<string, any>);
-}
-
-export function toSQL(data: Record<string, any>[], tableName = 'records'): string {
-  if (!data.length) return '';
-  const flatData = data.map(r => flattenObject(r));
-  const keys = Object.keys(flatData[0]);
-  const colDefs = keys.map(k => `  \`${k}\` TEXT`).join(',\n');
-  const createTable = `CREATE TABLE IF NOT EXISTS \`${tableName}\` (\n${colDefs}\n);\n\n`;
-  const inserts = flatData.map(r => {
-    const vals = keys.map(k => {
-      const v = r[k];
-      if (v === null || v === undefined) return 'NULL';
-      if (typeof v === 'boolean') return v ? '1' : '0';
-      if (typeof v === 'number') return String(v);
-      return `'${String(v).replace(/'/g, "''")}'`;
-    }).join(', ');
-    return `INSERT INTO \`${tableName}\` (${keys.map(k=>`\`${k}\``).join(', ')}) VALUES (${vals});`;
-  }).join('\n');
-  return createTable + inserts;
 }

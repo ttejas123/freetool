@@ -219,7 +219,7 @@ const GenericScene = ({ tool, dark }: { tool: RegistryTool; dark: boolean }) => 
           <ToolArt tool={tool} />
         </div>
       </div>
-      <Status dark={dark} busy={step < 4} busyText="Converting" doneText="Done" />
+      <Status dark={dark} busy={step < 4} busyText="Working" doneText="Done" />
     </div>
   );
 };

@@ -1,3 +1,5 @@
+import type { CoverArt } from '@/components/blog/BlogCover';
+
 export interface BlogPost {
   id: string;
   title: string;
@@ -6,10 +8,13 @@ export interface BlogPost {
   date: string;
   readTime: string;
   category: string;
-  icon: string;
-  color: string;
+  /** Cover drawing (components/blog/BlogCover.tsx). */
+  cover: CoverArt;
   content: string;
 }
+
+/** What a link to a post needs, without its text. */
+export type BlogSummary = Omit<BlogPost, 'content'>;
 
 export const blogPosts: BlogPost[] = [
   {
@@ -20,8 +25,7 @@ export const blogPosts: BlogPost[] = [
     date: 'April 8, 2026',
     readTime: '8 min read',
     category: 'Productivity',
-    icon: 'Zap',
-    color: 'text-brand-500 bg-brand-500/10',
+    cover: 'orbit',
     content: `
       <p>The landscape of software development is undergoing a fundamental shift. For decades, the industry oscillated between thick clients and thin clients. We moved from mainframe terminals to powerful workstations, then to the browser-based cloud revolution. However, a new paradigm is emerging that combines the best of both worlds: <strong>Local-First Web Tools</strong>. This transition is not just about convenience; it's a technical renaissance driven by performance, security, and a renewed focus on individual developer experience.</p>
 
@@ -55,8 +59,7 @@ export const blogPosts: BlogPost[] = [
     date: 'April 5, 2026',
     readTime: '7 min read',
     category: 'Security',
-    icon: 'Shield',
-    color: 'text-emerald-500 bg-emerald-500/10',
+    cover: 'arch',
     content: `
       <p>Data privacy has transitioned from a niche concern of security enthusiasts to a fundamental requirement for modern software engineering. As the digital footprint of every business expands, the risks associated with data handling have skyrocketed. For developers, the stakes are even higher. We are the gatekeepers of innovation, often working with the most sensitive assets of an organization. In this landscape, <strong>Privacy-First Engineering</strong> isn't just a design choice; it's a moral and professional imperative.</p>
 
@@ -92,8 +95,7 @@ export const blogPosts: BlogPost[] = [
     date: 'April 2, 2026',
     readTime: '9 min read',
     category: 'Guides',
-    icon: 'Code',
-    color: 'text-indigo-500 bg-indigo-500/10',
+    cover: 'braces',
     content: `
       <p>JSON (JavaScript Object Notation) has evolved from a lightweight data-interchange format into the backbone of the modern web. It's the language of APIs, the structure of configurations, and the heart of NoSQL databases. Yet, as our systems become more complex, the JSON datasets we handle have grown exponentially. A "simple" API response can easily span thousands of nested lines. Mastering these workflows is no longer a luxury; it's a core survival skill for every developer.</p>
 

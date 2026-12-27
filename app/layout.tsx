@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Suspense } from 'react';
 import { Figtree } from 'next/font/google';
 
 const figtree = Figtree({
@@ -48,10 +47,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={figtree.variable}>
       <head>
+        {/* Saved dark theme, before the first paint (the store in src/store saves it) */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{if(JSON.parse(localStorage.getItem('dev-tools-storage')).state.theme==='dark')document.documentElement.classList.add('dark')}catch(e){}`,
+          }}
+        />
+
         {/* Icons */}
-        <link rel="icon" type="image/webp" href="/favicon.webp" sizes="48x48" />
-        <link rel="icon" type="image/webp" href="/icon-192.webp" sizes="192x192" />
-        <link rel="apple-touch-icon" href="/apple-touch-icon.webp" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+        <link rel="icon" type="image/png" href="/icon-192.png?v=2" sizes="192x192" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
 
         {/* Performance: Preconnect */}
         <link rel="preconnect" href="https://www.googletagmanager.com" />
@@ -82,10 +88,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
       </head>
-      <body>
-        <Suspense fallback={<div className="min-h-screen bg-white dark:bg-[#050505]" />}>
-          <AppLayout>{children}</AppLayout>
-        </Suspense>
+      <body suppressHydrationWarning>
+        {/* No Suspense here: it would hide a page that can't be rendered to HTML; without it the build fails */}
+        <AppLayout>{children}</AppLayout>
       </body>
     </html>
   );

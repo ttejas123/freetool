@@ -149,7 +149,7 @@ export function MediaBlock({ block }: MediaBlockProps) {
             href={block.content} 
             target="_blank" 
             rel="noopener noreferrer"
-            className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-sm font-medium rounded-md hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+            className="px-4 py-2 bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 text-sm font-medium rounded-md hover:bg-brand-100 dark:hover:bg-brand-900/50"
           >
             Download
           </a>

@@ -16,7 +16,7 @@ export function CommentSidebar() {
     <div className="w-80 h-full border-l border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 flex flex-col animate-in slide-in-from-right duration-300">
       <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
         <div className="flex items-center gap-2 font-semibold">
-          <MessageSquare size={18} className="text-indigo-500" />
+          <MessageSquare size={18} className="text-brand-500" />
           <span>Comments</span>
           <span className="text-xs bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-500">
             {activeComments.length}
@@ -75,10 +75,10 @@ export function CommentSidebar() {
 
 function CommentItem({ comment, onResolve, onDelete }: { comment: any, onResolve: () => void, onDelete: () => void }) {
   return (
-    <div className="group bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 hover:border-indigo-500/50 transition-all">
+    <div className="group bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 hover:border-brand-500/50 transition-all">
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 flex items-center justify-center text-[10px] font-bold text-white uppercase">
+          <div className="w-6 h-6 rounded-full bg-gradient-to-br from-brand-500 to-brand-500 flex items-center justify-center text-[10px] font-bold text-white uppercase">
             {comment.author[0]}
           </div>
           <div className="flex flex-col">
@@ -94,7 +94,7 @@ function CommentItem({ comment, onResolve, onDelete }: { comment: any, onResolve
             title={comment.isResolved ? "Reopen" : "Resolve"}
             className={`p-1 rounded-md transition-colors ${
               comment.isResolved 
-                ? 'text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20' 
+                ? 'text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/20' 
                 : 'text-zinc-400 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'
             }`}
           >

@@ -21,6 +21,22 @@ const assetsToCopy = [
   {
     from: 'node_modules/web-tree-sitter/tree-sitter.wasm',
     to: 'tree-sitter.wasm'
+  },
+  // ONNX Runtime Web (Background Remover AI), served from this site rather than a CDN.
+  // jsep = the WebGPU build; the plain one is CPU-only. Git-ignored: copied on every build.
+  ...['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.jsep.wasm', 'ort-wasm-simd-threaded.jsep.mjs'].map((f) => ({
+    from: `node_modules/onnxruntime-web/dist/${f}`,
+    to: `ort/${f}`
+  })),
+  // DuckDB (Data Converter SQL), loaded only when someone runs a query. Git-ignored.
+  ...['duckdb-mvp.wasm', 'duckdb-eh.wasm'].map((f) => ({
+    from: `node_modules/@duckdb/duckdb-wasm/dist/${f}`,
+    to: `duckdb/${f}`
+  })),
+  // sql.js (Data Converter SQLite files), loaded only when a SQLite file is read or written. Git-ignored.
+  {
+    from: 'node_modules/sql.js/dist/sql-wasm-browser.wasm',
+    to: 'sqljs/sql-wasm-browser.wasm'
   }
 ];
 
@@ -83,7 +99,7 @@ function run() {
   console.log(`\n✨ Asset sync complete. (Success: ${successCount}, Warnings: ${warnCount})`);
   
   if (warnCount > 0) {
-    console.log('\n💡 Tip: If models are missing, ensure you ran: npm install @imgly/background-removal-data\n');
+    console.log('\n💡 Tip: run npm install so the packages above are present.\n');
   }
 }
 

@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import path from 'path';
 
 const nextConfig: NextConfig = {
   output: 'export',
@@ -10,7 +11,6 @@ const nextConfig: NextConfig = {
   // These packages use Node.js APIs and must not be bundled for the browser
   serverExternalPackages: [
     'onnxruntime-web',
-    '@imgly/background-removal',
     'tesseract.js',
     '@huggingface/transformers',
     'curlconverter',
@@ -38,6 +38,13 @@ const nextConfig: NextConfig = {
         },
       },
     });
+
+    // DuckDB's single-thread build runs inside the Data Converter's own worker; the package
+    // does not list it in "exports", so it is reached through an alias
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      'duckdb-wasm-blocking$': path.resolve(__dirname, 'node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-blocking.mjs'),
+    };
 
     // Polyfill Node.js built-ins that some packages try to require in the browser
     if (!isServer) {

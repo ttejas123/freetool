@@ -5,14 +5,14 @@ import { toolRegistry, type RegistryTool } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { useEffect, useState } from 'react';
 import { SERVICES } from '@/data/services';
-import { HeroScene } from './HeroScene';
+import { HeroVideo } from './HeroVideo';
 import { ServiceArt } from './ServiceArt';
 import { ToolArt } from './ToolArt';
 
 /*
  * Hero collage: a 5-column bento under the FREETOOL wordmark. One idea per tile, flat
- * colour blocks (ink, orange, violet, stone), and a single illustrated centrepiece.
- * Ambient motion: the sun in the centrepiece and the services slider; the rest reacts to hover.
+ * colour blocks (ink, orange, violet, stone), and a looping video centrepiece.
+ * Ambient motion: the centrepiece video and the services slider; the rest reacts to hover.
  */
 
 const tile = 'relative rounded-[18px] overflow-hidden';
@@ -116,7 +116,7 @@ const StatementTile = () => (
   <a
     href="/tools"
     aria-label={`Browse all ${toolRegistry.length}+ free tools`}
-    className={`${tile} group bg-ft-ink text-white hover:[--ring-spread:6px] col-span-2 row-span-2 lg:col-span-1 p-5 flex flex-col anim-fade-up anim-delay-5`}
+    className={`${tile} group bg-ft-ink text-white hover:[--ring-spread:6px] col-span-2 row-span-2 xl:col-span-1 p-5 flex flex-col anim-fade-up anim-delay-5`}
   >
     <p className="text-[19px] xl:text-[21px] font-medium leading-[1.2] tracking-[-0.03em]">
       {toolRegistry.length}+ free tools that run right in your browser.
@@ -148,7 +148,15 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
     'inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full border border-white/70 text-white text-[12px] hover:bg-white hover:text-ft-ink transition-colors';
 
   return (
-    <div className="grid grid-flow-row-dense grid-cols-2 md:grid-cols-4 lg:grid-cols-[1fr_2fr_1fr_1fr_1fr] auto-rows-[150px] md:auto-rows-[170px] xl:auto-rows-[190px] gap-2">
+    /*
+     * The video tile always has the video's own 16:10 shape, so it fills edge to edge:
+     * - phones: the full-width first row, 100cqw / 1.6 tall;
+     * - md–lg (4 columns): 3 columns × 2 rows, with two tiles stacked beside it;
+     * - xl (5 columns, 1fr 3fr 1fr 1fr 1fr): the 3fr column × 2 rows, small tiles close to square.
+     * The first two rows are sized from the container width so the tile stays exactly 16:10.
+     */
+    <div className="@container">
+    <div className="grid grid-flow-row-dense grid-cols-2 md:grid-cols-4 xl:grid-cols-[1fr_3fr_1fr_1fr_1fr] grid-rows-[calc(100cqw_/_1.6)] md:grid-rows-[repeat(2,calc((((100cqw_-_24px)_*_3_/_4_+_16px)_/_1.6_-_8px)_/_2))] xl:grid-rows-[repeat(2,calc(((100cqw_-_32px)_*_3_/_7_/_1.6_-_8px)_/_2))] auto-rows-[150px] md:auto-rows-[170px] gap-2">
       {/* Tags */}
       <div className={`${tile} bg-ft-ink p-4 flex flex-col gap-2 anim-fade-up anim-delay-1`}>
         <a href={`/${newest.path}/`} className={pill}>
@@ -162,8 +170,8 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
         </a>
       </div>
 
-      {/* Centrepiece illustration */}
-      <HeroScene className={`${tile} col-span-2 lg:col-span-1 row-span-2 order-first lg:order-none anim-fade-up anim-delay-2`} />
+      {/* Centrepiece video */}
+      <HeroVideo className={`${tile} col-span-2 md:col-span-3 md:row-span-2 xl:col-span-1 order-first xl:order-none anim-fade-up anim-delay-2`} />
 
       {/* Row 1: services in the grey card (column 3), popular #2 (column 4) */}
       <ServicesTile bg="bg-ft-stone" />
@@ -175,6 +183,7 @@ export const HeroCollage = ({ popular }: { popular: RegistryTool[] }) => {
       {/* Row 2: popular #3 (column 1), #4 (column 3), #1 in the orange card (column 4) */}
       {popular.slice(2, 4).map((t, i) => <PopularTile key={t.id} tool={t} rank={i + 3} />)}
       <PopularTile tool={popular[0]} rank={1} bg="bg-ft-orange" />
+    </div>
     </div>
   );
 };

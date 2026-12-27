@@ -97,7 +97,7 @@ export const tools: Tool[] = [
   {
     id: 'color-palette',
     name: 'Color Palette',
-    description: 'Generate beautiful, harmonic color palettes for your next UI.',
+    description: 'Make colour palettes from styles, a colour or your photos, build design tokens and recolour pictures.',
     category: 'Design',
     path: '/color-palette',
     icon: Palette,
@@ -144,8 +144,8 @@ export const tools: Tool[] = [
   },
   {
     id: 'image-to-gif',
-    name: 'Images to GIF Converter',
-    description: 'Convert multiple images into an animated GIF on the client side.',
+    name: 'GIF Maker',
+    description: 'Make GIFs from images, videos, text or other GIFs, with moving text and transitions.',
     category: 'Media',
     path: '/image-to-gif',
     icon: ImagePlay,
@@ -161,7 +161,7 @@ export const tools: Tool[] = [
   {
     id: 'word-to-pdf',
     name: 'Word to PDF Converter',
-    description: 'Convert .doc and .docx files to PDF instantly and securely.',
+    description: 'Turn Word, OpenDocument, RTF, HTML, Markdown and text files into PDFs with real text.',
     category: 'Document',
     path: '/word-to-pdf',
     icon: FileDown,
@@ -169,7 +169,7 @@ export const tools: Tool[] = [
   {
     id: 'diff-checker',
     name: 'Diff Checker',
-    description: 'Compare text and JSON differences with side-by-side or inline view.',
+    description: 'Compare text, code, JSON, Excel, PDF, Word, images, folders and files. Merge, ignore rules and reports.',
     category: 'Developer',
     path: '/diff-checker',
     icon: FileDiff,
@@ -177,7 +177,7 @@ export const tools: Tool[] = [
   {
     id: 'compression-tool',
     name: 'Compression Tool',
-    description: 'Gzip compress and decompress text or JSON payloads instantly.',
+    description: 'Compress, decode and benchmark data: gzip, Brotli, Zstandard, LZ4, Base64, archives and more.',
     category: 'Data',
     path: '/compression-tool',
     icon: Minimize2,

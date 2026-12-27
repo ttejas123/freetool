@@ -1,840 +1,847 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+/*
+ * Colour Palette & Image Extractor, in the Canva-style editor.
+ *   Panels: Generate (16 kinds, seeds, length, locks, moods, describe it), Image (colours from
+ *   pictures), Editor (every colour space), Export.
+ *   Stage: the palette as big columns, the colour picker, the picture, or a live website,
+ *   dashboard or app. Right panel: the selected colour in every format, with contrast.
+ * All colour maths is in ./engine (CSS Color 4); nothing leaves the browser.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Blend, BookOpen, Check, Code2, Dices, Download, Eye, GitCompareArrows, ImageIcon, Layers, LayoutGrid, Moon, Paintbrush, Redo2, Shuffle, SlidersHorizontal, Sparkles, Sun, Undo2, X } from 'lucide-react';
 import { useFilePaste } from '../../hooks/useFilePaste';
 import { SEOHelmet } from '../../components/SEOHelmet';
-import { Button } from '../../components/ui/Button';
-import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
-import { 
-  RefreshCw, 
-  Image as ImageIcon, 
-  Settings, 
-  Monitor, 
-  Layout, 
-  Smartphone, 
-  Copy, 
-  Check, 
-  AlertCircle,
-  Hash,
-  Palette,
-  Type,
-  ChevronLeft,
-  ChevronRight,
-  ZoomIn,
-  ZoomOut,
-  Trash2
-} from 'lucide-react';
-import chroma from 'chroma-js';
-import { motion, AnimatePresence } from 'framer-motion';
+import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { Choice, Toggle } from '@/components/tools/PanelControls';
+import { RangeField } from '@/components/tools/RangeField';
+import { OptionButton, fieldClass } from '@/components/tools/Studio';
+import { cn } from '@/lib/utils';
+import { formatColor, nearestName, toHex } from './engine/format';
+import { toGamut } from './engine/gamut';
+import { GENERATORS, generatePalette, getGenerator, type GeneratorId, type Season } from './engine/generate';
+import { mix } from './engine/mix';
+import { parseColor } from './engine/parse';
+import { newSeed } from './engine/random';
+import { color, convert, type Color } from './engine/spaces';
+import { ColorDetails, copyText } from './ui/ColorDetails';
+import { EditorPanel } from './ui/EditorPanel';
+import { ImagePanel, ImageStage, useExtractor, type StageTool } from './ui/Extractor';
+import { PaletteStrip, type Swatch } from './ui/PaletteStrip';
+import { Picker, type PickerMode } from './ui/Picker';
+import { PreviewComponent, type PaletteRole, type Preview } from './ui/Previews';
+import { AccessPanel, AccessStage, CvdFilter, useAccess } from './ui/Access';
+import { ComparePanel, CompareStage, useCompare } from './ui/Compare';
+import { GradientPanel, GradientStage, useGradient } from './ui/Gradient';
+import { ShadesPanel, ShadesStage, buildRows, slug, uniqueNames, useShades } from './ui/Shades';
+import { swatchColor } from './ui/Extractor';
+import { VISIONS } from './engine/cvd';
+import { ExportPanel } from './ui/ExportPanel';
+import { LibraryPanel, LibraryStage, useLibrary, type AnyPalette } from './ui/Library';
+import { Showcase, type ShowcaseKind } from './ui/Showcase';
+import { SystemPanel, SystemStage, useSystem, useSystemData } from './ui/System';
+import { RecolorPanel, RecolorStage, useRecolor } from './ui/Recolor';
+import { SendTo } from './ui/SendTo';
 
-// --- Types ---
-type PaletteRole = 'primary' | 'secondary' | 'accent' | 'surface' | 'background';
+type View = 'palette' | Preview | ShowcaseKind;
+const PREVIEWS: { value: Exclude<View, 'palette'>; label: string }[] = [
+  { value: 'website', label: 'Website' },
+  { value: 'dashboard', label: 'Dashboard' },
+  { value: 'mobile', label: 'Mobile app' },
+  { value: 'components', label: 'Buttons and forms' },
+  { value: 'cards', label: 'Cards and navigation' },
+  { value: 'charts', label: 'Charts' },
+  { value: 'type', label: 'Typography' },
+  { value: 'card', label: 'Business card' },
+  { value: 'pack', label: 'Packaging' },
+];
 
-interface ColorInfo {
-  role: PaletteRole;
-  hex: string;
-}
-
-// --- Constants ---
-const KEYWORD_MAP: Record<string, string[]> = {
-  'modern startup': ['#2563eb', '#7c3aed', '#f59e0b', '#f8fafc', '#0f172a'],
-  'nature': ['#166534', '#15803d', '#84cc16', '#f0fdf4', '#064e3b'],
-  'cyberpunk': ['#f0abfc', '#818cf8', '#22d3ee', '#1e1b4b', '#09090b'],
-  'minimalist': ['#18181b', '#27272a', '#71717a', '#f4f4f5', '#ffffff'],
-  'deep ocean': ['#0c4a6e', '#0369a1', '#0ea5e9', '#f0f9ff', '#082f49'],
-  'sunset': ['#9d174d', '#be123c', '#fb923c', '#fff7ed', '#4c0519'],
-  'lavender': ['#7c3aed', '#a78bfa', '#ddd6fe', '#f5f3ff', '#1e1b4b'],
-  'forest': ['#064e3b', '#065f46', '#10b981', '#f0fdfa', '#022c22'],
-};
-
+const MAX = 16;
+const MOODS: { label: string; colors: string[] }[] = [
+  { label: 'Studio', colors: ['#5b2be0', '#8b6cf6', '#d4fbb6', '#f3f1f8', '#ffffff'] },
+  { label: 'Modern startup', colors: ['#2563eb', '#7c3aed', '#f59e0b', '#f8fafc', '#0f172a'] },
+  { label: 'Nature', colors: ['#166534', '#15803d', '#84cc16', '#f0fdf4', '#064e3b'] },
+  { label: 'Cyberpunk', colors: ['#f0abfc', '#818cf8', '#22d3ee', '#1e1b4b', '#09090b'] },
+  { label: 'Minimalist', colors: ['#18181b', '#27272a', '#71717a', '#f4f4f5', '#ffffff'] },
+  { label: 'Deep ocean', colors: ['#0c4a6e', '#0369a1', '#0ea5e9', '#f0f9ff', '#082f49'] },
+  { label: 'Sunset', colors: ['#9d174d', '#be123c', '#fb923c', '#fff7ed', '#4c0519'] },
+  { label: 'Lavender', colors: ['#7c3aed', '#a78bfa', '#ddd6fe', '#f5f3ff', '#1e1b4b'] },
+  { label: 'Forest', colors: ['#064e3b', '#065f46', '#10b981', '#f0fdfa', '#022c22'] },
+  { label: 'Candy', colors: ['#db2777', '#f472b6', '#facc15', '#fff1f7', '#ffffff'] },
+];
+// mood colours are listed in this role order
 const ROLES: PaletteRole[] = ['primary', 'secondary', 'accent', 'surface', 'background'];
-const ROLE_LABELS: Record<PaletteRole, string> = {
-  primary: 'Primary (Brand)',
-  secondary: 'Secondary (Action)',
-  accent: 'Accent (Detail)',
-  surface: 'Surface (Cards)',
-  background: 'Background (Base)',
+const ROLE_NAMES: Record<PaletteRole, string> = { primary: 'Primary', secondary: 'Secondary', accent: 'Accent', surface: 'Surface', background: 'Background' };
+const GROUPS = ['Colour wheel', 'Mood', 'Theme'] as const;
+const SEASONS: { value: Season; label: string }[] = [
+  { value: 'spring', label: 'Spring' },
+  { value: 'summer', label: 'Summer' },
+  { value: 'autumn', label: 'Autumn' },
+  { value: 'winter', label: 'Winter' },
+];
+
+let uid = 0;
+/** Time for grouping undo steps (only called from event handlers). */
+const clock = () => Date.now();
+const mk = () => `c${++uid}`;
+const ok = (c: Color) => convert(toGamut(c, 'srgb'), 'oklch');
+const fromHexes = (list: string[]) => list.map((h) => ({ id: mk(), color: convert(parseColor(h)!, 'oklch'), locked: false }));
+const moodRoles = (sw: Swatch[]) => Object.fromEntries(ROLES.map((r, i) => [r, sw[i]?.id])) as Partial<Record<PaletteRole, string>>;
+
+/** A role in the previews: a palette colour (id), or a soft page tint made from the brand hue (id null). */
+interface RoleSlot {
+  id: string | null;
+  color: Color;
+}
+/**
+ * Which colour plays which part in the previews: the page is the lightest colour (darkest for dark
+ * palettes), the brand the most colourful. When no colour is pale (or deep) enough for a page, a
+ * near-white (or near-black) tint of the brand hue is used, so text stays readable.
+ */
+const autoRoles = (sw: Swatch[]): Record<PaletteRole, RoleSlot> => {
+  const info = sw.map((s) => {
+    const [L, C, H] = convert(s.color, 'oklch').coords;
+    return { s, L, C, H: Number.isNaN(H) ? 0 : H };
+  });
+  const dark = info.reduce((a, x) => a + x.L, 0) / info.length < 0.42;
+  const byL = [...info].sort((a, b) => (dark ? a.L - b.L : b.L - a.L));
+  const pageOk = (x: (typeof info)[number] | undefined, k = 0) => !!x && x.C <= 0.08 + k / 4 && (dark ? x.L <= 0.3 + k : x.L >= 0.9 - k);
+  const used = new Set<string>();
+  const slot = (x: (typeof info)[number]): RoleSlot => {
+    used.add(x.s.id);
+    return { id: x.s.id, color: x.s.color };
+  };
+  const byC = [...info].sort((a, b) => b.C - a.C);
+  const hue = byC[0].H;
+  const tint = (L: number, C: number): RoleSlot => ({ id: null, color: ok(color('oklch', [L, C, hue])) });
+  const background = pageOk(byL[0]) ? slot(byL[0]) : tint(dark ? 0.17 : 0.985, 0.01);
+  const surface = sw.length >= 5 && pageOk(byL[1], 0.12) && background.id ? slot(byL[1]) : tint(dark ? 0.23 : 0.955, 0.02);
+  const free = byC.filter((x) => !used.has(x.s.id));
+  const pool = free.length ? free : byC;
+  return { background, surface, primary: slot(pool[0]), secondary: slot(pool[1] ?? pool[0]), accent: slot(pool[2] ?? pool[1] ?? pool[0]) };
 };
+
+const START = (() => {
+  const sw = fromHexes(MOODS[0].colors);
+  return { sw, roles: moodRoles(sw) };
+})();
 
 export default function ColorPalette() {
-  const [colors, setColors] = useState<ColorInfo[]>([
-    { role: 'primary', hex: '#2563eb' },
-    { role: 'secondary', hex: '#7c3aed' },
-    { role: 'accent', hex: '#f59e0b' },
-    { role: 'surface', hex: '#f8fafc' },
-    { role: 'background', hex: '#ffffff' },
-  ]);
+  /* ---------- palette with undo ---------- */
+  const [swatches, setSwatches] = useState<Swatch[]>(START.sw);
+  const [selectedId, setSelectedId] = useState<string | null>(START.sw[0].id);
+  const [overrides, setOverrides] = useState<Partial<Record<PaletteRole, string>>>(START.roles);
+  const [hist, setHist] = useState({ undo: 0, redo: 0 });
+  const cur = useRef<Swatch[]>(START.sw);
+  const past = useRef<{ sw: Swatch[]; roles: Partial<Record<PaletteRole, string>> }[]>([]);
+  const future = useRef<{ sw: Swatch[]; roles: Partial<Record<PaletteRole, string>> }[]>([]);
+  const roleRef = useRef(overrides);
+  const last = useRef({ tag: '', t: 0 });
+
+  const sync = () => setHist({ undo: past.current.length, redo: future.current.length });
+  /** Change the palette. Changes with the same tag within a moment are one undo step (slider drags). */
+  const commit = (next: Swatch[], tag = '', roles?: Partial<Record<PaletteRole, string>>) => {
+    const now = clock();
+    if (!(tag && last.current.tag === tag && now - last.current.t < 700)) {
+      past.current.push({ sw: cur.current, roles: roleRef.current });
+      if (past.current.length > 100) past.current.shift();
+    }
+    future.current = [];
+    last.current = { tag, t: now };
+    cur.current = next;
+    setSwatches(next);
+    if (roles) {
+      roleRef.current = roles;
+      setOverrides(roles);
+    }
+    if (!next.some((s) => s.id === selectedId)) setSelectedId(next[0]?.id ?? null);
+    sync();
+  };
+  const travel = (from: typeof past, to: typeof past) => {
+    const step = from.current.pop();
+    if (!step) return;
+    to.current.push({ sw: cur.current, roles: roleRef.current });
+    cur.current = step.sw;
+    roleRef.current = step.roles;
+    setSwatches(step.sw);
+    setOverrides(step.roles);
+    last.current = { tag: '', t: 0 };
+    if (!step.sw.some((s) => s.id === selectedId)) setSelectedId(step.sw[0]?.id ?? null);
+    sync();
+  };
+  const undo = () => travel(past, future);
+  const redo = () => travel(future, past);
+
+  const selected = swatches.find((s) => s.id === selectedId) ?? swatches[0];
+  const at = (id: string) => swatches.findIndex((s) => s.id === id);
+  const setColor = (id: string, c: Color) => commit(swatches.map((s) => (s.id === id ? { ...s, color: c } : s)), `edit-${id}`);
+  const toggleLock = (id: string) => commit(swatches.map((s) => (s.id === id ? { ...s, locked: !s.locked } : s)));
+  const remove = (id: string) => {
+    if (swatches.length <= 2) return;
+    const i = at(id);
+    const next = swatches.filter((s) => s.id !== id);
+    if (id === selectedId) setSelectedId(next[Math.min(i, next.length - 1)].id);
+    commit(next);
+  };
+  const duplicate = (id: string) => {
+    if (swatches.length >= MAX) return;
+    const i = at(id);
+    const copy = { ...swatches[i], id: mk(), locked: false };
+    commit([...swatches.slice(0, i + 1), copy, ...swatches.slice(i + 1)]);
+    setSelectedId(copy.id);
+  };
+  const move = (id: string, to: number) => {
+    const s = swatches.find((x) => x.id === id)!;
+    const rest = swatches.filter((x) => x.id !== id);
+    commit([...rest.slice(0, to), s, ...rest.slice(to)], `move-${id}`);
+  };
+  const insert = (i: number) => {
+    if (swatches.length >= MAX) return;
+    const s = { id: mk(), color: ok(mix(swatches[i - 1].color, swatches[i].color, 0.5)), locked: false };
+    commit([...swatches.slice(0, i), s, ...swatches.slice(i)]);
+    setSelectedId(s.id);
+  };
+  /** New colours in place of the free ones; locked colours keep their places. */
+  const applyColors = (list: Color[], roles: Partial<Record<PaletteRole, string>> = {}) => {
+    const out: Swatch[] = list.slice(0, MAX).map((c) => ({ id: mk(), color: ok(c), locked: false }));
+    swatches.forEach((s, i) => {
+      if (!s.locked) return;
+      if (i < out.length) out[i] = s;
+      else out.push(s);
+    });
+    commit(out.slice(0, MAX), '', roles);
+  };
+  const addColors = (list: Color[]) => {
+    const room = MAX - swatches.length;
+    if (room <= 0) return;
+    const add = list.slice(0, room).map((c) => ({ id: mk(), color: ok(c), locked: false }));
+    commit([...swatches, ...add]);
+    setSelectedId(add[0].id);
+  };
+
+  /* ---------- generator ---------- */
+  const [kind, setKind] = useState<GeneratorId>('analogous');
+  const [count, setCount] = useState(5);
+  const [seed, setSeed] = useState('studio-101');
+  const [season, setSeason] = useState<Season>('spring');
+  const [useBase, setUseBase] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [activePreview, setActivePreview] = useState<'website' | 'dashboard' | 'mobile'>('website');
-  const [showCopied, setShowCopied] = useState<string | null>(null);
-  const { copyToClipboard } = useCopyToClipboard();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [notFound, setNotFound] = useState(false);
+  const minCount = Math.max(2, swatches.reduce((m, s, i) => (s.locked ? i + 1 : m), 0));
 
-  // --- New Picker State ---
-  const [selectedImages, setSelectedImages] = useState<string[]>([]);
-  const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
-  const [pickedColor, setPickedColor] = useState<string>('#2563eb');
-  const [magnifier, setMagnifier] = useState<{ clientX: number, clientY: number, color: string, show: boolean }>({
-    clientX: 0,
-    clientY: 0,
-    color: '#000000',
-    show: false
-  });
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const applyPalette = (hexArray: string[]) => {
-    const newColors = ROLES.map((role, i) => ({
-      role,
-      hex: hexArray[i] || '#000000',
-    }));
-    setColors(newColors);
+  const generate = (o: { kind?: GeneratorId; count?: number; seed?: string; season?: Season; base?: Color | null } = {}) => {
+    const k = o.kind ?? kind;
+    const n = Math.max(minCount, Math.min(12, o.count ?? count));
+    const s = o.seed ?? seed;
+    const locked = Array.from({ length: n }, (_, i) => (swatches[i]?.locked ? swatches[i].color : null));
+    const base = o.base !== undefined ? o.base : useBase ? selected.color : null;
+    const cols = generatePalette(k, { count: n, seed: s, base, locked, season: o.season ?? season });
+    commit(
+      cols.map((c, i) => (swatches[i]?.locked ? swatches[i] : { id: swatches[i]?.id ?? mk(), color: c, locked: false })),
+      '',
+      {},
+    );
+  };
+  const shuffle = () => {
+    const s = newSeed();
+    setSeed(s);
+    generate({ seed: s });
+  };
+  const applyMood = (m: (typeof MOODS)[number]) => {
+    const sw = fromHexes(m.colors);
+    const kept = sw.map((s, i) => (swatches[i]?.locked ? swatches[i] : s));
+    commit(kept, '', moodRoles(kept));
+  };
+  const describe = () => {
+    const q = keyword.toLowerCase().trim();
+    if (!q) return;
+    const mood = MOODS.find((m) => m.label.toLowerCase() === q) ?? MOODS.find((m) => q.includes(m.label.toLowerCase()) || m.label.toLowerCase().includes(q));
+    if (mood) {
+      setNotFound(false);
+      return applyMood(mood);
+    }
+    const gen = GENERATORS.find((g) => q.includes(g.id.replace('-', ' ')) || q.includes(g.name.toLowerCase()) || (g.id === 'dark-mode' && q.includes('dark')));
+    if (gen) {
+      setNotFound(false);
+      setKind(gen.id);
+      const s = newSeed();
+      setSeed(s);
+      return generate({ kind: gen.id, seed: s });
+    }
+    const c = parseColor(q);
+    if (c) {
+      setNotFound(false);
+      return generate({ base: convert(c, 'oklch') });
+    }
+    setNotFound(true);
   };
 
-  const generateHarmoniousPalette = (seed: chroma.Color) => {
-    return [
-      seed.hex(),
-      seed.set('hsl.h', '+30').hex(),
-      seed.set('hsl.h', '+180').hex(), // Complement
-      seed.brighten(2.5).hex(),
-      seed.darken(3).hex(),
-    ];
+  /* ---------- stage, tabs ---------- */
+  const [tab, setTab] = useState<string | null>('generate');
+  const [view, setView] = useState<View>('palette');
+  const [lastPreview, setLastPreview] = useState<Exclude<View, 'palette'>>('website');
+  const sys = useSystem();
+  const lib = useLibrary();
+  const [pickerMode, setPickerMode] = useState<PickerMode>('oklch');
+  const [tool, setTool] = useState<StageTool>('pick');
+  const [picked, setPicked] = useState<Color | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const ex = useExtractor();
+  const sh = useShades();
+  const ac = useAccess();
+  const gs = useGradient();
+  const cs = useCompare();
+  const recolorFile = useRef<HTMLInputElement>(null);
+  const STAGE_TABS = ['editor', 'image', 'recolor', 'shades', 'access', 'gradient', 'compare', 'system', 'library'];
+  const pickColor = (c: Color) => {
+    setPicked(c);
+    lib.pushRecent([toHex(c, false)]);
+  };
+  const openTab = (id: string | null) => {
+    setTab(id);
+    if (id && STAGE_TABS.includes(id)) setView('palette');
   };
 
-
-  const processImageColors = (src: string) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      canvas.width = 100;
-      canvas.height = 100;
-      ctx.drawImage(img, 0, 0, 100, 100);
-
-      const imageData = ctx.getImageData(0, 0, 100, 100).data;
-      const colorCounts: Record<string, number> = {};
-
-      for (let i = 0; i < imageData.length; i += 4) {
-        const r = imageData[i];
-        const g = imageData[i + 1];
-        const b = imageData[i + 2];
-        const hex = chroma(r, g, b).hex();
-        colorCounts[hex] = (colorCounts[hex] || 0) + 1;
-      }
-
-      const sortedColors = Object.entries(colorCounts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([hex]) => hex);
-
-      // Filter for distinct colors
-      const distinct: string[] = [];
-      for (const hex of sortedColors) {
-        if (distinct.length >= 5) break;
-        // Use deltaE if available, otherwise just check hex
-        if (distinct.every(d => chroma.deltaE(d, hex) > 20)) {
-          distinct.push(hex);
-        }
-      }
-
-      if (distinct.length > 0) applyPalette(distinct);
-    };
-    img.src = src;
+  const flash = (key: string) => {
+    setCopied(key);
+    setTimeout(() => setCopied((c) => (c === key ? null : c)), 1500);
+  };
+  const copySwatch = async (id: string) => {
+    const s = swatches.find((x) => x.id === id);
+    if (s && (await copyText(toHex(s.color).toUpperCase()))) {
+      flash(id);
+      lib.pushRecent([toHex(s.color, false)]);
+    }
   };
 
-  const handleImageUpload = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const src = e.target?.result as string;
-      setSelectedImages(prev => {
-        const newArr = [...prev, src];
-        setCurrentImageIndex(newArr.length - 1);
-        return newArr;
-      });
-      processImageColors(src);
-      setZoomLevel(1);
-    };
-    reader.readAsDataURL(file);
+  /* ---------- roles for the previews ---------- */
+  const roles = useMemo(() => {
+    const out = autoRoles(swatches);
+    for (const r of ROLES) {
+      const s = swatches.find((x) => x.id === overrides[r]);
+      if (s) out[r] = { id: s.id, color: s.color };
+    }
+    return out;
+  }, [swatches, overrides]);
+  const previewColors = ROLES.map((role) => ({ role, hex: toHex(roles[role].color) }));
+  const roleLabels = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const r of ROLES) {
+      const id = roles[r].id;
+      if (id) m[id] = m[id] ? `${m[id]} · ${ROLE_NAMES[r]}` : ROLE_NAMES[r];
+    }
+    return m;
+  }, [roles]);
+  const sysData = useSystemData(sys, roles.primary.color, roles.secondary.color, roles.accent.color);
+  const themeTokens = sys.theme === 'light' ? sysData.light : sysData.dark;
+  const applyLibrary = (p: AnyPalette) => {
+    const cols = p.colors.map((h) => parseColor(h)).filter((c): c is Color => !!c);
+    applyColors(cols);
+    lib.pushRecent(p.colors);
   };
+  const shownNames = swatches.map((s) => roleLabels[s.id]?.split(' · ')[0] ?? nearestName(s.color).name);
+  const tokenNames = uniqueNames(shownNames.map(slug));
+  const setRole = (r: PaletteRole, id: string) => commit(swatches, '', { ...overrides, [r]: id });
+  const tinted = ROLES.filter((r) => !roles[r].id);
 
+  /* ---------- export ---------- */
+  const hexes = swatches.map((s) => toHex(s.color));
+  // a stable palette for recolouring (only changes when a colour does)
+  const paletteKey = hexes.map((h) => h.slice(0, 7).toLowerCase()).join(',');
+  const rc = useRecolor(paletteKey);
   useFilePaste((files) => {
-    const file = files[0];
-    if (file && file.type.startsWith('image/')) {
-      handleImageUpload(file);
-    }
+    if (!files.length) return;
+    // pasting on the Recolour tab opens the picture there; anywhere else it goes to Image
+    if (tab === 'recolor') return void rc.open(files[0]);
+    void ex.add(files);
+    openTab('image');
+  });
+  /** The Image tab's picture as a file, for tools that use one (PNG if the browser can't pass the original type on). */
+  const sendPicture = async () => {
+    const p = ex.active;
+    if (!p) return null;
+    const blob = await fetch(p.url).then((r) => r.blob());
+    if (['image/png', 'image/jpeg', 'image/webp'].includes(blob.type)) return { blob, name: p.name };
+    const c = new OffscreenCanvas(p.bitmap.width, p.bitmap.height);
+    c.getContext('2d')!.drawImage(p.bitmap, 0, 0);
+    return { blob: await c.convertToBlob({ type: 'image/png' }), name: p.name.replace(/\.[^.]+$/, '') + '.png' };
+  };
+  const roleValue = (r: PaletteRole) => (roles[r].id ? `var(--color-${at(roles[r].id!) + 1})` : toHex(roles[r].color));
+  const formats = {
+    hex: () => hexes.join(', '),
+    rgb: () => swatches.map((s) => formatColor(s.color, s.color.alpha < 1 ? 'rgba' : 'rgb')).join('\n'),
+    css: () => ':root {\n' + hexes.map((h, i) => `  --color-${i + 1}: ${h};`).join('\n') + '\n\n' + ROLES.map((r) => `  --color-${r}: ${roleValue(r)};`).join('\n') + '\n}',
+    oklch: () => ':root {\n' + swatches.map((s, i) => `  --color-${i + 1}: ${formatColor(s.color, 'oklch')};`).join('\n') + '\n}',
+    tailwind: () => 'colors: {\n' + hexes.map((h, i) => `  'palette-${i + 1}': '${h}',`).join('\n') + '\n' + ROLES.map((r) => `  ${r}: '${toHex(roles[r].color)}',`).join('\n') + '\n}',
+  };
+  const copyFormat = async (f: keyof typeof formats) => {
+    if (await copyText(formats[f]())) flash(f);
+  };
+  const savePng = () => {
+    const W = 1500;
+    const H = 700;
+    const c = document.createElement('canvas');
+    c.width = W;
+    c.height = H;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    const w = W / swatches.length;
+    const big = swatches.length <= 6;
+    swatches.forEach((s, i) => {
+      ctx.fillStyle = toHex(s.color);
+      ctx.fillRect(i * w, 0, Math.ceil(w), 540);
+      ctx.fillStyle = '#17161c';
+      ctx.font = `600 ${big ? 34 : swatches.length <= 10 ? 24 : 17}px system-ui, sans-serif`;
+      ctx.fillText(toHex(s.color, false).toUpperCase(), i * w + (big ? 32 : 14), 610, w - 20);
+      ctx.fillStyle = '#6b7280';
+      ctx.font = `400 ${big ? 24 : 16}px system-ui, sans-serif`;
+      ctx.fillText(roleLabels[s.id]?.split(' · ')[0] ?? nearestName(s.color).name, i * w + (big ? 32 : 14), 650, w - 20);
+    });
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = 'colour-palette.png';
+    a.click();
+  };
+
+  /* ---------- keys ---------- */
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const k = e.key.toLowerCase();
+      if (mod && k === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && k === 'y') {
+        e.preventDefault();
+        redo();
+      } else if (mod && k === 'd') {
+        e.preventDefault();
+        duplicate(selected.id);
+      } else if (mod || e.altKey) return;
+      else if (e.key === ' ' && !t.closest('button, [role="slider"], a')) {
+        e.preventDefault();
+        shuffle();
+      } else if (k === 'l') toggleLock(selected.id);
+      else if (k === 'c') void copySwatch(selected.id);
+      else if ((e.key === 'Delete' || e.key === 'Backspace') && !t.closest('[role="slider"]')) remove(selected.id);
+      else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !t.closest('[role="slider"]')) {
+        const i = at(selected.id) + (e.key === 'ArrowRight' ? 1 : -1);
+        if (swatches[i]) setSelectedId(swatches[i].id);
+      }
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
   });
 
-  const activeImage = selectedImages[currentImageIndex];
+  /* ---------- panels ---------- */
+  const mood = MOODS.find((m) => m.colors.length === swatches.length && m.colors.every((x, i) => x === hexes[i]))?.label;
+  const def = getGenerator(kind);
 
+  const generatePanel = (
+    <>
+      <PanelSection title="Style" hint={def.hint}>
+        {GROUPS.map((g) => (
+          <div key={g} className="mb-3 last:mb-0">
+            <p className="mb-1.5 text-[13px] text-gray-500 dark:text-gray-400">{g}</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {GENERATORS.filter((x) => x.group === g).map((x) => (
+                <OptionButton
+                  key={x.id}
+                  selected={kind === x.id}
+                  onClick={() => {
+                    setKind(x.id);
+                    generate({ kind: x.id });
+                  }}
+                  className="h-9 px-2 text-[13px]"
+                >
+                  {x.name}
+                </OptionButton>
+              ))}
+            </div>
+          </div>
+        ))}
+        {kind === 'seasonal' && (
+          <Choice
+            value={season}
+            options={SEASONS}
+            onChange={(v) => {
+              setSeason(v);
+              generate({ season: v });
+            }}
+          />
+        )}
+      </PanelSection>
+      <PanelSection title="Settings">
+        <RangeField
+          id="gen-count"
+          label="Colours"
+          value={Math.max(count, minCount)}
+          min={2}
+          max={12}
+          hint="Locked colours stay, so the palette can't be shorter than the last locked one."
+          onChange={(v) => {
+            const n = Math.max(v, minCount);
+            setCount(n);
+            generate({ count: n });
+          }}
+        />
+        <Toggle label="Build around the selected colour" checked={useBase} onChange={setUseBase} hint="The selected colour is the starting point. Otherwise the first locked colour is, or the seed picks one." />
+        <label htmlFor="gen-seed" className="mt-2 block text-[15px] font-medium text-ft-ink dark:text-white">
+          Seed
+        </label>
+        <div className="mt-1.5 flex gap-2">
+          <input id="gen-seed" value={seed} onChange={(e) => setSeed(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && generate()} onBlur={() => generate()} spellCheck={false} className={cn(fieldClass, 'flex-1 min-w-0 font-mono text-[14px]')} />
+          <button type="button" onClick={shuffle} className={cn(toolbarSecondary, 'h-12 w-12 px-0')} aria-label="New seed" title="New seed (Space)">
+            <Dices className="w-4 h-4" />
+          </button>
+        </div>
+        <p className="mt-1.5 text-[12px] text-gray-500 dark:text-gray-400">The same seed, style and length always give the same palette.</p>
+      </PanelSection>
+      <PanelSection title="Describe it" hint='A mood like "nature", a style like "pastel", or a colour like #7c3aed'>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setNotFound(false);
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && describe()}
+            placeholder="Try nature or #7c3aed"
+            aria-label="Mood, style or colour"
+            className={cn(fieldClass, 'flex-1 min-w-0')}
+          />
+          <button type="button" onClick={describe} className={cn(toolbarPrimary, 'h-12')}>
+            Go
+          </button>
+        </div>
+        {notFound && <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">No match. Try one of the moods below or a colour code.</p>}
+      </PanelSection>
+      <PanelSection title="Moods">
+        <div className="grid grid-cols-2 gap-2">
+          {MOODS.map((m) => {
+            const on = mood === m.label;
+            return (
+              <button
+                key={m.label}
+                type="button"
+                onClick={() => applyMood(m)}
+                aria-pressed={on}
+                className={cn('rounded-xl overflow-hidden border-[1.5px] text-left transition-colors', on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white')}
+              >
+                <span className="flex h-8">
+                  {m.colors.map((x, i) => (
+                    <span key={i} className="flex-1" style={{ background: x }} />
+                  ))}
+                </span>
+                <span className={cn('block px-3 py-1.5 text-sm font-medium truncate', on ? 'text-ft-purple dark:text-ft-violet' : 'text-gray-700 dark:text-gray-300')}>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PanelSection>
+    </>
+  );
 
-  // Draw image to canvas for picking
-  useEffect(() => {
-    if (activeImage && canvasRef.current) {
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
+  const imagePanel = (
+    <ImagePanel
+      ex={ex}
+      onUse={(list) => applyColors(list)}
+      onAdd={addColors}
+      picked={picked}
+      onPicked={pickColor}
+      onAddPicked={() => picked && addColors([picked])}
+      onReplacePicked={() => picked && setColor(selected.id, ok(picked))}
+    />
+  );
 
-        const img = new Image();
-        img.onload = () => {
-            // Calculate scale to fit canvas while maintaining aspect ratio
-            const maxWidth = canvas.parentElement?.clientWidth || 400;
-            const maxHeight = 400;
-            
-            let width = img.width;
-            let height = img.height;
-            
-            if (width > maxWidth) {
-                height = (maxWidth / width) * height;
-                width = maxWidth;
-            }
-            if (height > maxHeight) {
-                width = (maxHeight / height) * width;
-                height = maxHeight;
-            }
+  const primary = roles.primary.color;
+  const background = roles.background.color;
+  /* ---------- stage ---------- */
+  const strip = (
+    <PaletteStrip
+      swatches={swatches}
+      selected={selected.id}
+      onSelect={setSelectedId}
+      onLock={toggleLock}
+      onCopy={(id) => void copySwatch(id)}
+      onDuplicate={duplicate}
+      onDelete={remove}
+      onMove={move}
+      onInsert={insert}
+      copied={copied}
+      roles={roleLabels}
+    />
+  );
+  const shadeRows = buildRows(sh.s, swatches, tokenNames, selected, roles.primary.color);
+  const pairText = swatches.some((s) => s.id === ac.s.textId) ? ac.s.textId! : (roles.primary.id ?? selected.id);
+  const pairBg = swatches.some((s) => s.id === ac.s.bgId) ? ac.s.bgId! : (roles.background.id ?? swatches.find((s) => s.id !== pairText)!.id);
+  const simulating = ac.s.vision !== 'normal' && !(view === 'palette' && tab === 'access' && ac.s.view === 'vision');
+  const imageColors = ex.result?.swatches.map((x) => swatchColor(x.rgb)) ?? [];
+  const stage0 =
+    view !== 'palette' ? (
+      <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03] p-3 sm:p-8">
+        <div className="relative w-full h-full">
+          {view === 'website' || view === 'dashboard' || view === 'mobile' ? (
+            <PreviewComponent
+              colors={
+                sys.theme === 'light'
+                  ? previewColors
+                  : (
+                      [
+                        ['primary', 'primary.default'],
+                        ['secondary', 'secondary.default'],
+                        ['accent', 'accent.default'],
+                        ['surface', 'bg.surface'],
+                        ['background', 'bg.page'],
+                      ] as const
+                    ).map(([role, k]) => ({ role, hex: toHex(sysData.dark.get(k) ?? roles[role].color) }))
+              }
+              activePreview={view}
+            />
+          ) : (
+            <Showcase kind={view} tokens={themeTokens} palette={swatches.map((s) => s.color)} text={sys.text} />
+          )}
+        </div>
+      </div>
+    ) : tab === 'editor' ? (
+      <div className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03]">
+        <Picker value={selected.color} onChange={(c) => setColor(selected.id, c)} mode={pickerMode} onMode={setPickerMode} />
+      </div>
+    ) : tab === 'image' && ex.active ? (
+      <ImageStage picture={ex.active} region={ex.region} onRegion={ex.setRegion} tool={tool} onTool={setTool} onPick={pickColor} />
+    ) : tab === 'recolor' ? (
+      <div
+        className="absolute inset-0 bg-ft-mist/70 dark:bg-white/[0.03]"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault();
+          void rc.open(e.dataTransfer.files[0]);
+        }}
+      >
+        <RecolorStage rc={rc} onOpen={() => recolorFile.current?.click()} />
+      </div>
+    ) : tab === 'shades' ? (
+      <ShadesStage rows={shadeRows} cell={sh.cell} onCell={sh.setCell} />
+    ) : tab === 'access' ? (
+      <AccessStage ac={ac} swatches={swatches} names={shownNames} onPair={(t, b) => ac.set({ textId: t, bgId: b })} />
+    ) : tab === 'gradient' ? (
+      <GradientStage gs={gs} />
+    ) : tab === 'compare' ? (
+      <CompareStage cs={cs} swatches={swatches} names={shownNames} />
+    ) : tab === 'system' ? (
+      <SystemStage sys={sys} data={sysData} />
+    ) : tab === 'library' ? (
+      <LibraryStage lib={lib} onApply={applyLibrary} />
+    ) : (
+      <div className="absolute inset-0 p-3 sm:p-6 bg-ft-mist/70 dark:bg-white/[0.03]">
+        <div className="relative w-full h-full">{strip}</div>
+      </div>
+    );
 
-            canvas.width = width;
-            canvas.height = height;
-            setCanvasSize({ width, height });
-            ctx.drawImage(img, 0, 0, width, height);
-        };
-        img.src = activeImage;
-    }
-  }, [activeImage]);
+  const stage = (
+    <>
+      <CvdFilter vision={ac.s.vision} severity={ac.s.severity} />
+      <div className="absolute inset-0" style={simulating ? { filter: 'url(#ft-cvd)' } : undefined}>
+        {stage0}
+      </div>
+      {simulating && (
+        <button type="button" onClick={() => ac.set({ vision: 'normal' })} className="absolute right-3 bottom-3 z-20 h-8 rounded-full bg-white/95 dark:bg-[#1a1a1f]/95 px-3 text-[12px] font-medium text-ft-ink dark:text-white ring-1 ring-black/10 inline-flex items-center gap-1.5" title="Stop simulating">
+          <Eye className="w-3.5 h-3.5" /> {VISIONS.find((v) => v.id === ac.s.vision)!.name}
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </>
+  );
 
-  // --- Logic ---
+  const details = (
+    <>
+      <ColorDetails color={selected.color} />
+      <section className="mt-4">
+        <h3 className="text-[15px] font-semibold text-ft-ink dark:text-white mb-1 flex items-center justify-between">
+          In the previews
+          {Object.keys(overrides).length > 0 && (
+            <button type="button" onClick={() => commit(swatches, '', {})} className="text-[13px] font-medium text-ft-purple hover:underline">
+              Auto
+            </button>
+          )}
+        </h3>
+        <div className="flex flex-wrap gap-1.5">
+          {ROLES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={roles[r].id === selected.id}
+              onClick={() => setRole(r, selected.id)}
+              className={cn('h-8 rounded-lg border px-2.5 text-[13px] font-medium', roles[r].id === selected.id ? 'border-ft-purple bg-ft-lilac text-ft-purple dark:bg-ft-purple/20 dark:text-ft-violet' : 'border-gray-200 text-gray-700 hover:border-gray-900 dark:border-white/15 dark:text-gray-300')}
+              title={`Use this colour as the ${ROLE_NAMES[r].toLowerCase()} colour`}
+            >
+              {ROLE_NAMES[r]}
+            </button>
+          ))}
+        </div>
+        {tinted.length > 0 && <p className="mt-2 text-[12px] text-gray-500 dark:text-gray-400">No colour suits the {tinted.map((r) => ROLE_NAMES[r].toLowerCase()).join(' and ')}, so the previews use a soft tint of your main colour. Select a colour and pick a part to change it.</p>}
+      </section>
+    </>
+  );
 
-  const generateFromKeyword = (query: string) => {
-    const q = query.toLowerCase().trim();
-    
-    // Exact keyword match
-    if (KEYWORD_MAP[q]) {
-      applyPalette(KEYWORD_MAP[q]);
-      return;
-    }
-
-    // Fuzzy keyword match
-    const existingKey = Object.keys(KEYWORD_MAP).find(k => q.includes(k) || k.includes(q));
-    if (existingKey) {
-      applyPalette(KEYWORD_MAP[existingKey]);
-      return;
-    }
-
-    // Try treating as a color seed
-    try {
-      if (chroma.valid(q)) {
-        const seed = chroma(q);
-        const palette = generateHarmoniousPalette(seed);
-        applyPalette(palette);
-      }
-    } catch (e) {
-      // Ignore invalid colors
-    }
-  };
-
-
-  const shufflePalette = () => {
-    const randomHue = Math.floor(Math.random() * 360);
-    const seed = chroma.hsl(randomHue, 0.6, 0.5);
-    applyPalette(generateHarmoniousPalette(seed));
-  };
-
-  const handleColorChange = (role: PaletteRole, newHex: string) => {
-    if (!chroma.valid(newHex)) return;
-    setColors(prev => prev.map(c => c.role === role ? { ...c, hex: newHex } : c));
-  };
-
-
-  const handleImageMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    // Scale coordinates to actual canvas internal resolution
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const actualX = x * scaleX;
-    const actualY = y * scaleY;
-
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-
-    try {
-      const pixel = ctx.getImageData(actualX, actualY, 1, 1).data;
-      const hex = chroma(pixel[0], pixel[1], pixel[2]).hex();
-      setMagnifier({ clientX: e.clientX, clientY: e.clientY, color: hex, show: true });
-    } catch (err) {
-      // Out of bounds or other canvas issue
-    }
-  };
-
-  const handleImageClick = () => {
-    if (magnifier.show) {
-      setPickedColor(magnifier.color);
-    }
-  };
-
-
-
-  const getContrastScore = (color: string, bg: string) => {
-    const contrast = chroma.contrast(color, bg);
-    if (contrast >= 7) return { label: 'AAA', pass: true };
-    if (contrast >= 4.5) return { label: 'AA', pass: true };
-    if (contrast >= 3) return { label: 'Large Text Only', pass: true };
-    return { label: 'Fail', pass: false };
-  };
-
-  const copyFormat = (format: 'hex' | 'rgb' | 'css' | 'tailwind') => {
-    let text = '';
-    if (format === 'hex') text = colors.map(c => c.hex).join(', ');
-    if (format === 'rgb') text = colors.map(c => `rgb(${chroma(c.hex).rgb().join(', ')})`).join('\n');
-    if (format === 'css') {
-      text = ':root {\n' + colors.map(c => `  --color-${c.role}: ${c.hex};`).join('\n') + '\n}';
-    }
-    if (format === 'tailwind') {
-      text = 'colors: {\n' + colors.map(c => `  ${c.role}: '${c.hex}',`).join('\n') + '\n}';
-    }
-    copyToClipboard(text);
-    setShowCopied(format);
-    setTimeout(() => setShowCopied(null), 2000);
-  };
-
-  // --- Sub-Components ---
-
-  // --- Render ---
+  const side = (
+    <>
+      <div className="hidden lg:block">{details}</div>
+      <details className="lg:hidden group">
+        <summary className="flex items-center gap-2 cursor-pointer list-none text-[15px] font-semibold text-ft-ink dark:text-white">
+          <span className="w-6 h-6 rounded-md ring-1 ring-black/10" style={{ background: toHex(selected.color) }} />
+          Colour details
+          <span className="ml-auto text-[13px] font-normal text-gray-500 group-open:hidden">Show</span>
+          <span className="ml-auto text-[13px] font-normal text-gray-500 hidden group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-3">{details}</div>
+      </details>
+    </>
+  );
 
   return (
-    <div className="w-full mx-auto space-y-12 pb-20 animate-in fade-in duration-500">
-      <AnimatePresence>
-        {magnifier.show && (
-            <motion.div 
-                initial={{ opacity: 0, scale: 0.5 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.5 }}
-                className="fixed pointer-events-none z-50 flex flex-col items-center gap-2"
-                style={{ left: magnifier.clientX, top: magnifier.clientY, transform: 'translate(-50%, -100%)', marginTop: '-15px' }}
-            >
-                <div 
-                    className="w-20 h-20 rounded-full border-4 border-white shadow-2xl flex items-center justify-center overflow-hidden"
-                    style={{ backgroundColor: magnifier.color }}
-                >
-                    <div className="bg-white/90 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-sm text-gray-900">{magnifier.color}</div>
-                </div>
-                <div className="w-1 h-8 bg-blue-500/50 rounded-full" />
-            </motion.div>
-        )}
-      </AnimatePresence>
-      <SEOHelmet 
-        title="Smart Color Palette V2 | FreeTool" 
-        description="Professional color palette generator. keyword to palette, image to palette, and real-time UI preview with contrast checker." 
+    <div className="w-full">
+      <SEOHelmet
+        title="Colour Palette Generator — See It on a Real Website, Dashboard and App"
+        description="Make colour palettes from 16 styles, a seed, a colour or your photos. Lock, reorder and edit colours in HEX, RGB, HSL, OKLCH, Lab, P3 and more, check contrast, and see it live on a website, dashboard and app."
       />
-
-      {/* Hero / Header */}
-      <section className="text-center space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold uppercase tracking-wider border border-blue-100 dark:border-blue-800">
-          <Palette className="w-3 h-3" /> Tool Version 2.0
-        </div>
-        <h1 className="text-5xl font-black text-gray-900 dark:text-white tracking-tight">Smart Color <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Palette</span></h1>
-        <p className="text-xl text-gray-500 w-full mx-auto">Generate stunning design systems using keywords, colors, or images. Instant UI previews and accessibility testing.</p>
-        
-        <div className="max-w-xl mx-auto relative mt-8">
-            <input 
-                type="text"
-                placeholder='Try "Modern Startup", "Nature", or "#7c3aed"'
-                className="w-full h-14 pl-12 pr-32 rounded-2xl border-2 border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 focus:border-blue-500 outline-none transition-all shadow-xl dark:text-white"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && generateFromKeyword(keyword)}
+      <Editor
+        hints="info"
+        fill
+        tab={tab}
+        onTab={openTab}
+        tabs={[
+          { id: 'generate', label: 'Generate', icon: Sparkles, content: generatePanel },
+          { id: 'image', label: 'Image', icon: ImageIcon, content: imagePanel },
+          { id: 'editor', label: 'Editor', icon: SlidersHorizontal, content: <EditorPanel value={selected.color} onChange={(c) => setColor(selected.id, c)} /> },
+          {
+            id: 'recolor',
+            label: 'Recolour',
+            icon: Paintbrush,
+            content: (
+              <>
+                <RecolorPanel rc={rc} imagePicture={ex.active} fileRef={recolorFile} />
+                <input
+                  ref={recolorFile}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={(e) => {
+                    void rc.open(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </>
+            ),
+          },
+          { id: 'shades', label: 'Shades', icon: Layers, content: <ShadesPanel sh={sh} rows={shadeRows} swatches={swatches} selected={selected} onAdd={(c) => addColors([c])} onReplace={(c) => setColor(selected.id, c)} /> },
+          { id: 'access', label: 'Accessibility', icon: Eye, content: <AccessPanel ac={ac} swatches={swatches} names={shownNames} textId={pairText} bgId={pairBg} onApply={(id, c) => setColor(id, c)} /> },
+          { id: 'gradient', label: 'Gradient', icon: Blend, content: <GradientPanel gs={gs} palette={swatches.map((s) => s.color)} /> },
+          { id: 'compare', label: 'Compare', icon: GitCompareArrows, content: <ComparePanel cs={cs} swatches={swatches} names={shownNames} moods={MOODS} imageColors={imageColors} onRemove={remove} /> },
+          { id: 'system', label: 'System', icon: LayoutGrid, content: <SystemPanel sys={sys} data={sysData} pick={selected.color} /> },
+          { id: 'library', label: 'Library', icon: BookOpen, content: <LibraryPanel lib={lib} current={hexes.map((h) => h.slice(0, 7))} onApply={applyLibrary} onAddColor={(h) => addColors([parseColor(h)!])} /> },
+          {
+            id: 'export',
+            label: 'Export',
+            icon: Code2,
+            content: (
+              <>
+                <ExportPanel data={{ names: tokenNames, colors: swatches.map((s) => s.color), title: 'FreeTool palette' }} onPng={savePng} onUse={(c) => applyColors(c)} onAdd={addColors} readable={{ fg: primary, bg: background }} swatches={swatches.map((s) => s.color)} />
+                <PanelSection title="Open in another tool" hint={ex.active ? 'Your palette, and the picture from the Image tab for tools that use one, go to the tool inside this browser. Nothing is uploaded.' : 'Your palette goes to the tool inside this browser. Nothing is uploaded.'}>
+                  <SendTo colors={hexes.map((h) => h.slice(0, 7).toLowerCase())} names={tokenNames} picture={ex.active ? sendPicture : null} />
+                </PanelSection>
+              </>
+            ),
+          },
+        ]}
+        aspect={16 / 10}
+        side={side}
+        sideLabel="Selected colour"
+        toolbar={
+          <>
+            <ToolbarSegment
+              label="View"
+              value={view === 'palette' ? 'palette' : 'preview'}
+              onChange={(v) => setView(v === 'palette' ? 'palette' : lastPreview)}
+              options={[
+                { value: 'palette', label: 'Palette' },
+                { value: 'preview', label: 'Preview' },
+              ]}
             />
-            <Hash className="absolute left-4 top-4 text-gray-400 w-6 h-6" />
-            <button 
-                onClick={() => generateFromKeyword(keyword)}
-                className="absolute right-2 top-2 h-10 px-6 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-lg active:scale-95"
-            >
-                Generate
+            {view !== 'palette' && (
+              <>
+                <select
+                  value={view}
+                  onChange={(e) => {
+                    const v = e.target.value as Exclude<View, 'palette'>;
+                    setView(v);
+                    setLastPreview(v);
+                  }}
+                  aria-label="Preview"
+                  className={cn(toolbarSecondary, 'pr-8 max-w-[11rem] appearance-none bg-[length:14px] bg-[right_10px_center] bg-no-repeat')}
+                  style={{ backgroundImage: "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>\")" }}
+                >
+                  {PREVIEWS.map((p) => (
+                    <option key={p.value} value={p.value}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => sys.setTheme(sys.theme === 'light' ? 'dark' : 'light')} className={cn(toolbarSecondary, 'w-10 px-0')} aria-label={sys.theme === 'light' ? 'Show dark theme' : 'Show light theme'} title={sys.theme === 'light' ? 'Dark theme' : 'Light theme'}>
+                  {sys.theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                </button>
+              </>
+            )}
+            <button type="button" onClick={shuffle} className={toolbarSecondary} title="New colours: locked ones stay (Space)">
+              <Shuffle className="w-4 h-4" />
+              <span className="hidden 2xl:inline">Generate</span>
             </button>
-        </div>
-      </section>
-
-      {/* Image Color Picker (Full Width, Top) */}
-      <div className="w-full p-8 rounded-3xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl space-y-6">
-          <div className="flex justify-between items-center">
-              <h3 className="text-xl font-bold flex items-center gap-2 dark:text-white">
-                  <ImageIcon className="w-5 h-5 text-blue-500" /> Image Color Picker
-              </h3>
-              {selectedImages.length > 0 && (
-                  <button 
-                      onClick={() => {
-                          setSelectedImages([]);
-                          setCurrentImageIndex(0);
-                      }} 
-                      className="text-sm text-red-500 font-bold hover:underline"
-                  >
-                      Clear All
-                  </button>
-              )}
-          </div>
-
-          {selectedImages.length === 0 ? (
-              <div 
-                  onClick={() => fileInputRef.current?.click()}
-                  className="h-48 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-800 hover:border-blue-500 hover:bg-blue-50/30 dark:hover:bg-blue-900/10 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all group"
-              >
-                  <ImageIcon className="w-10 h-10 text-gray-400 group-hover:text-blue-500 transition-colors" />
-                  <span className="text-xs font-medium text-gray-400">Click or Paste Image to Pick Colors</span>
-                  <input 
-                      type="file" 
-                      hidden 
-                      ref={fileInputRef} 
-                      accept="image/*"
-                      multiple
-                      onChange={(e) => {
-                          if (e.target.files && e.target.files.length > 0) {
-                              Array.from(e.target.files).forEach(handleImageUpload);
-                          }
-                      }}
-                  />
-              </div>
-          ) : (
-              <div className="space-y-6">
-                  {/* Toolbar for image and zoom controls */}
-                  <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800 p-2 rounded-xl border border-gray-200 dark:border-gray-700">
-                      <div className="flex items-center gap-2">
-                          <button 
-                              disabled={currentImageIndex === 0}
-                              onClick={() => setCurrentImageIndex(prev => prev - 1)}
-                              className="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 text-gray-700 dark:text-gray-300"
-                          >
-                              <ChevronLeft className="w-4 h-4" />
-                          </button>
-                          <span className="text-xs font-bold font-mono text-gray-700 dark:text-gray-300">
-                              {currentImageIndex + 1} / {selectedImages.length}
-                          </span>
-                          <button 
-                              disabled={currentImageIndex === selectedImages.length - 1}
-                              onClick={() => setCurrentImageIndex(prev => prev + 1)}
-                              className="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 text-gray-700 dark:text-gray-300"
-                          >
-                              <ChevronRight className="w-4 h-4" />
-                          </button>
-                          
-                          <button 
-                              onClick={() => fileInputRef.current?.click()}
-                              className="ml-2 p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-blue-500"
-                              title="Add more images"
-                          >
-                              <ImageIcon className="w-4 h-4" />
-                              <input 
-                                  type="file" 
-                                  hidden 
-                                  ref={fileInputRef} 
-                                  accept="image/*"
-                                  multiple
-                                  onChange={(e) => {
-                                      if (e.target.files && e.target.files.length > 0) {
-                                          Array.from(e.target.files).forEach(handleImageUpload);
-                                      }
-                                  }}
-                              />
-                          </button>
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                          <button onClick={() => setZoomLevel(prev => Math.max(1, prev - 0.5))} className="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">
-                              <ZoomOut className="w-4 h-4" />
-                          </button>
-                          <span className="text-xs font-bold w-10 text-center text-gray-700 dark:text-gray-300">{Math.round(zoomLevel * 100)}%</span>
-                          <button onClick={() => setZoomLevel(prev => Math.min(5, prev + 0.5))} className="p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300">
-                              <ZoomIn className="w-4 h-4" />
-                          </button>
-                          <button 
-                              onClick={() => {
-                                  const newArr = [...selectedImages];
-                                  newArr.splice(currentImageIndex, 1);
-                                  setSelectedImages(newArr);
-                                  if (newArr.length === 0) {
-                                      setCurrentImageIndex(0);
-                                  } else if (currentImageIndex >= newArr.length) {
-                                      setCurrentImageIndex(newArr.length - 1);
-                                  }
-                                  setZoomLevel(1);
-                              }}
-                              className="ml-2 p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
-                              title="Remove current image"
-                          >
-                              <Trash2 className="w-4 h-4" />
-                          </button>
-                      </div>
-                  </div>
-
-                  <div className="relative rounded-2xl border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-950 max-h-[500px] overflow-auto shadow-inner">
-                      <div style={{ 
-                          width: canvasSize.width * zoomLevel || '100%', 
-                          height: canvasSize.height * zoomLevel || 'auto', 
-                          margin: '0 auto', 
-                          transition: 'all 0.1s ease-out' 
-                      }}>
-                          <canvas 
-                              ref={canvasRef}
-                              onMouseMove={handleImageMouseMove}
-                              onMouseLeave={() => setMagnifier(prev => ({ ...prev, show: false }))}
-                              onClick={handleImageClick}
-                              className="block mx-auto max-w-full h-auto rounded-2xl cursor-crosshair"
-                              style={{ width: '100%', height: '100%' }}
-                          />
-                      </div>
-                  </div>
-
-                  {/* Picked Color & Shades */}
-                  <div className="space-y-4">
-                      <div className="flex items-center gap-4">
-                          <div 
-                              className="w-16 h-16 rounded-2xl shadow-lg border-2 border-white dark:border-gray-800"
-                              style={{ backgroundColor: pickedColor }}
-                          />
-                          <div>
-                              <div className="text-xs font-bold text-gray-400 uppercase mb-1">Selected Color</div>
-                              <div className="text-lg font-black dark:text-white font-mono">{pickedColor}</div>
-                          </div>
-                          <div className="ml-auto flex gap-2">
-                              {ROLES.slice(0, 3).map(role => (
-                                  <button 
-                                      key={role}
-                                      onClick={() => handleColorChange(role, pickedColor)}
-                                      className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-[10px] font-bold uppercase hover:bg-blue-600 hover:text-white transition-all dark:text-white"
-                                  >
-                                      Use as {role}
-                                  </button>
-                              ))}
-                          </div>
-                      </div>
-
-                      {/* Shades Gallery */}
-                      <div className="space-y-2">
-                          <p className="text-[10px] font-bold text-gray-400 uppercase">Tints & Shades</p>
-                          <div className="flex h-12 rounded-xl overflow-hidden shadow-sm">
-                              {[
-                                  ...chroma.scale(['white', pickedColor]).colors(6).slice(1, 5),
-                                  pickedColor,
-                                  ...chroma.scale([pickedColor, 'black']).colors(6).slice(1, 5)
-                              ].map((color, i) => (
-                                  <button 
-                                      key={i}
-                                      onClick={() => setPickedColor(color)}
-                                      className="flex-1 transition-all hover:flex-[1.5] group relative"
-                                      style={{ backgroundColor: color }}
-                                  >
-                                      <div className="absolute inset-x-0 bottom-1 opacity-0 group-hover:opacity-100 text-[8px] font-mono text-center mix-blend-difference invert">
-                                          {color}
-                                      </div>
-                                  </button>
-                              ))}
-                          </div>
-                      </div>
-                  </div>
-              </div>
-          )}
-      </div>
-
-      {/* Toolbox Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left: Interactive Editor */}
-        <div className="lg:col-span-5 space-y-8 sticky top-24">
-            <div className="p-8 rounded-3xl bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl space-y-8">
-                <div className="flex justify-between items-center">
-                    <h3 className="text-xl font-bold flex items-center gap-2 dark:text-white">
-                        <Settings className="w-5 h-5 text-blue-500" /> Palette Editor
-                    </h3>
-                    <Button onClick={shufflePalette} variant="secondary" size="sm" className="gap-2 rounded-xl">
-                        <RefreshCw className="w-4 h-4" /> Shuffle
-                    </Button>
-                </div>
-
-                <div className="space-y-4">
-                    {colors.map((color) => {
-                        const score = getContrastScore(color.hex, colors.find(c => c.role === 'background')?.hex || '#fff');
-                        return (
-                            <motion.div 
-                                layout
-                                key={color.role} 
-                                className="flex items-center gap-4 group"
-                            >
-                                <div className="relative">
-                                    <input 
-                                        type="color" 
-                                        value={color.hex} 
-                                        onChange={(e) => handleColorChange(color.role, e.target.value)}
-                                        className="w-12 h-12 rounded-xl cursor-pointer border-0 p-0 overflow-hidden shadow-sm"
-                                    />
-                                </div>
-                                <div className="flex-1">
-                                    <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-0.5">{ROLE_LABELS[color.role]}</div>
-                                    <input 
-                                        type="text" 
-                                        value={color.hex}
-                                        onChange={(e) => handleColorChange(color.role, e.target.value)}
-                                        className="bg-transparent font-mono font-bold text-gray-900 dark:text-white focus:outline-none w-full"
-                                    />
-                                </div>
-                                <div className="flex flex-col items-end">
-                                    <div className={`text-[10px] font-black px-2 py-0.5 rounded-full ${score.pass ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'}`}>
-                                        {score.label}
-                                    </div>
-                                    <div className="text-[10px] opacity-40 font-mono mt-0.5">WCAG 2.1</div>
-                                </div>
-                            </motion.div>
-                        );
-                    })}
-                </div>
-
-
-
-                <div className="grid grid-cols-2 gap-3 pt-6 border-t border-gray-100 dark:border-gray-800">
-                    <button onClick={() => copyFormat('css')} className="flex items-center justify-center gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-sm font-bold transition-colors dark:text-white">
-                        {showCopied === 'css' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />} CSS Vars
-                    </button>
-                    <button onClick={() => copyFormat('tailwind')} className="flex items-center justify-center gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 text-sm font-bold transition-colors dark:text-white">
-                        {showCopied === 'tailwind' ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />} Tailwind
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        {/* Right: Previews */}
-        <div className="lg:col-span-7 space-y-6">
-            <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-fit">
-                <button 
-                  onClick={() => setActivePreview('website')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'website' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
-                >
-                    <Monitor className="w-4 h-4" /> Website
-                </button>
-                <button 
-                  onClick={() => setActivePreview('dashboard')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'dashboard' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
-                >
-                    <Layout className="w-4 h-4" /> Dashboard
-                </button>
-                <button 
-                  onClick={() => setActivePreview('mobile')}
-                  className={`flex items-center gap-2 px-6 py-2 rounded-xl text-sm font-bold transition-all ${activePreview === 'mobile' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'}`}
-                >
-                    <Smartphone className="w-4 h-4" /> Mobile
-                </button>
-            </div>
-
-            <div className="aspect-[16/10] bg-gray-50 dark:bg-gray-950 rounded-[1.5rem] p-4 border border-gray-100 dark:border-gray-800 shadow-inner group relative">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-[10px] font-bold px-3 py-1 rounded-full z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                    LIVE PREVIEW
-                </div>
-                <PreviewComponent colors={colors} activePreview={activePreview} />
-            </div>
-
-            {/* Accessibility / Stats Card */}
-            <div className="p-8 rounded-3xl bg-blue-600 text-white shadow-xl shadow-blue-500/20 overflow-hidden relative">
-                <div className="absolute top-0 right-0 p-8 opacity-10">
-                    <AlertCircle className="w-48 h-48" />
-                </div>
-                <div className="relative z-10">
-                    <div className="flex items-center gap-3 mb-6">
-                        <Type className="w-6 h-6" />
-                        <h3 className="text-xl font-black italic uppercase tracking-wider">Typography Check</h3>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div>
-                            <p className="text-blue-100 text-sm mb-4">Heading Contrast (Primary on Background)</p>
-                            <div className="text-3xl font-bold mb-2" style={{ color: colors.find(c => c.role === 'primary')?.hex }}>FreeTool Pro Regular</div>
-                            <div className="text-sm opacity-80">This heading uses your brand primary color. It should be easily readable against the chosen background.</div>
-                        </div>
-                        <div className="flex items-center gap-4">
-                            <div className="flex-1 p-6 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
-                                <div className="text-4xl font-black mb-1">
-                                    {chroma.contrast(colors.find(c => c.role === 'primary')?.hex || '#000', colors.find(c => c.role === 'background')?.hex || '#fff').toFixed(2)}:1
-                                </div>
-                                <div className="text-xs font-bold opacity-60">CONTRAST RATIO</div>
-                            </div>
-                            <div className="flex-1 p-6 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/10">
-                                <div className="text-4xl font-black mb-1">
-                                    {getContrastScore(colors.find(c => c.role === 'primary')?.hex || '#000', colors.find(c => c.role === 'background')?.hex || '#fff').label}
-                                </div>
-                                <div className="text-xs font-bold opacity-60">WCAG SCORE</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-      </div>
+            <span className="inline-flex">
+              <button type="button" onClick={undo} disabled={!hist.undo} className={cn(toolbarSecondary, 'w-10 px-0 rounded-r-none')} aria-label="Undo" title="Undo (Ctrl+Z)">
+                <Undo2 className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={redo} disabled={!hist.redo} className={cn(toolbarSecondary, 'w-10 px-0 -ml-[1.5px] rounded-l-none')} aria-label="Redo" title="Redo (Ctrl+Shift+Z)">
+                <Redo2 className="w-4 h-4" />
+              </button>
+            </span>
+          </>
+        }
+        actions={
+          <>
+            <button type="button" onClick={() => void copyFormat('css')} className={toolbarSecondary} aria-label="Copy CSS" title="Copy CSS variables">
+              {copied === 'css' ? <Check className="w-4 h-4" /> : <Code2 className="w-4 h-4" />}
+              <span className="hidden 2xl:inline">{copied === 'css' ? 'Copied' : 'Copy CSS'}</span>
+            </button>
+            <button type="button" onClick={savePng} className={cn(toolbarPrimary, 'max-2xl:w-10 max-2xl:px-0')} aria-label="Download PNG card" title="Download a PNG of the palette">
+              <Download className="w-4 h-4" />
+              <span className="hidden 2xl:inline">Download</span>
+            </button>
+          </>
+        }
+        canvas={stage}
+        footer={
+          <span className="flex flex-wrap items-center gap-1.5">
+            {swatches.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSelectedId(s.id)}
+                aria-label={`Select ${toHex(s.color)}`}
+                aria-pressed={s.id === selected.id}
+                className={cn('w-6 h-6 rounded-md ring-1 ring-black/10 transition', s.id === selected.id && 'ring-2 ring-ft-purple ring-offset-2 ring-offset-white dark:ring-offset-[#0b0b0b]')}
+                style={{ background: toHex(s.color) }}
+              />
+            ))}
+            <span className="ml-2 hidden md:inline">Space: new colours · L: lock · C: copy · ←/→: select</span>
+          </span>
+        }
+      />
     </div>
   );
 }
-// --- Sub-Components ---
-
-const PreviewComponent = ({ colors, activePreview }: { colors: ColorInfo[], activePreview: 'website' | 'dashboard' | 'mobile' }) => {
-  const p = colors.find(c => c.role === 'primary')?.hex || '#000';
-  const s = colors.find(c => c.role === 'secondary')?.hex || '#000';
-  const a = colors.find(c => c.role === 'accent')?.hex || '#000';
-  const surf = colors.find(c => c.role === 'surface')?.hex || '#fff';
-  const bg = colors.find(c => c.role === 'background')?.hex || '#fff';
-  const isDark = chroma(bg).luminance() < 0.5;
-  const text = isDark ? '#ffffff' : '#0f172a';
-
-  const renderPreview = () => {
-    if (activePreview === 'website') {
-      return (
-        <div className="w-full h-full p-8 rounded-xl overflow-auto border border-gray-200 dark:border-gray-800 transition-colors" style={{ backgroundColor: bg, color: text }}>
-          <nav className="flex justify-between items-center mb-12">
-            <div className="font-bold text-xl flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg" style={{ backgroundColor: p }} />
-              FreeTool
-            </div>
-            <div className="flex gap-4 text-sm font-medium">
-              <span className="opacity-70">Features</span>
-              <span className="opacity-70">Pricing</span>
-              <button className="px-4 py-2 rounded-full text-white" style={{ backgroundColor: s }}>Sign Up</button>
-            </div>
-          </nav>
-          <div className="w-full mx-auto text-center space-y-6">
-            <h2 className="text-4xl font-extrabold tracking-tight">Level up your <span style={{ color: p }}>workflow</span> today.</h2>
-            <p className="text-lg opacity-80">Everything you need to build, scale, and thrive in the modern web era.</p>
-            <div className="flex justify-center gap-4">
-              <button className="px-6 py-3 rounded-lg font-bold text-white shadow-lg" style={{ backgroundColor: p }}>Get Started</button>
-              <button className="px-6 py-3 rounded-lg font-bold border" style={{ borderColor: 'rgba(0,0,0,0.1)' }}>Learn More</button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-6 mt-16">
-            <div className="p-6 rounded-2xl shadow-sm border border-black/5" style={{ backgroundColor: surf }}>
-              <div className="w-10 h-10 rounded-full mb-4 flex items-center justify-center text-white" style={{ backgroundColor: a }}>
-                <Monitor className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold mb-2">Cross Platform</h3>
-              <p className="text-sm opacity-70">Run your apps anywhere with seamless synchronization.</p>
-            </div>
-            <div className="p-6 rounded-2xl shadow-sm border border-black/5" style={{ backgroundColor: surf }}>
-              <div className="w-10 h-10 rounded-full mb-4 flex items-center justify-center text-white" style={{ backgroundColor: s }}>
-                <Settings className="w-5 h-5" />
-              </div>
-              <h3 className="font-bold mb-2">Fully Managed</h3>
-              <p className="text-sm opacity-70">Don't worry about infrastructure, we handle the hard parts.</p>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (activePreview === 'dashboard') {
-      return (
-        <div className="w-full h-full flex rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800" style={{ backgroundColor: bg, color: text }}>
-          <div className="w-64 p-6 border-r border-black/5 flex flex-col gap-6" style={{ backgroundColor: surf }}>
-            <div className="font-bold text-lg mb-4">Admin Pro</div>
-            {['Overview', 'Analytics', 'Customers', 'Messages', 'Settings'].map((item, i) => (
-              <div key={item} className={`flex items-center gap-3 text-sm p-3 rounded-xl transition-colors ${i === 1 ? 'text-white' : 'opacity-70'}`} 
-                style={i === 1 ? { backgroundColor: p } : {}}>
-                <Layout className="w-4 h-4" />
-                {item}
-              </div>
-            ))}
-          </div>
-          <div className="flex-1 p-8 space-y-8 overflow-auto">
-            <div className="flex justify-between items-center">
-              <h2 className="text-2xl font-bold">Analytics</h2>
-              <div className="flex gap-2">
-                <div className="w-10 h-10 rounded-full" style={{ backgroundColor: surf }} />
-                <div className="w-10 h-10 rounded-full" style={{ backgroundColor: p }} />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-6">
-              {[1, 2, 3].map(i => (
-                <div key={i} className="p-6 rounded-2xl border border-black/5" style={{ backgroundColor: surf }}>
-                  <div className="text-sm opacity-60 mb-1">Monthly Growth</div>
-                  <div className="text-2xl font-bold" style={{ color: i === 1 ? p : text }}>+$24,500</div>
-                  <div className="mt-4 h-2 w-full rounded-full bg-black/5 overflow-hidden">
-                    <div className="h-full rounded-full" style={{ backgroundColor: i === 1 ? p : a, width: i === 1 ? '70%' : '40%' }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="w-full h-64 rounded-2xl border border-black/5 p-6" style={{ backgroundColor: surf }}>
-              <div className="font-bold mb-4">Traffic Performance</div>
-              <div className="flex items-end gap-2 h-32">
-                {[40, 70, 45, 90, 65, 80, 50, 85].map((h, i) => (
-                  <div key={i} className="flex-1 rounded-t-lg transition-transform hover:scale-105" 
-                    style={{ height: `${h}%`, backgroundColor: i % 2 === 0 ? p : s }} />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
-    if (activePreview === 'mobile') {
-        return (
-          <div className="w-full h-full flex items-center justify-center p-8 bg-gray-100 dark:bg-gray-900 rounded-xl">
-             <div className="w-[300px] h-[600px] rounded-[3rem] border-[8px] border-gray-800 shadow-2xl relative overflow-hidden flex flex-col" style={{ backgroundColor: bg }}>
-                <div className="absolute top-0 inset-x-0 h-6 flex justify-center pt-1">
-                  <div className="w-20 h-5 bg-gray-800 rounded-b-2xl" />
-                </div>
-                
-                <div className="mt-12 px-6 flex-1 flex flex-col">
-                    <div className="mb-8">
-                        <div className="w-12 h-12 rounded-2xl mb-4 flex items-center justify-center text-white" style={{ backgroundColor: p }}>
-                            <Palette className="w-6 h-6" />
-                        </div>
-                        <h2 className="text-2xl font-bold" style={{ color: text }}>Welcome back!</h2>
-                        <p className="text-sm opacity-60" style={{ color: text }}>Login to continue your journey.</p>
-                    </div>
-    
-                    <div className="space-y-4 mb-8">
-                        <div className="h-12 w-full rounded-xl border border-black/5 px-4 flex items-center text-sm" style={{ backgroundColor: surf, color: text }}>
-                            Email Address
-                        </div>
-                        <div className="h-12 w-full rounded-xl border border-black/5 px-4 flex items-center text-sm" style={{ backgroundColor: surf, color: text }}>
-                            Password
-                        </div>
-                    </div>
-    
-                    <button className="w-full h-12 rounded-xl text-white font-bold shadow-lg" style={{ backgroundColor: p }}>
-                        Sign In
-                    </button>
-    
-                    <div className="mt-6 flex flex-col gap-3">
-                        <div className="text-center text-xs opacity-50 font-medium uppercase tracking-widest">Or login with</div>
-                        <div className="flex gap-4">
-                            <div className="flex-1 h-12 rounded-xl border border-black/5" style={{ backgroundColor: surf }} />
-                            <div className="flex-1 h-12 rounded-xl border border-black/5" style={{ backgroundColor: surf }} />
-                        </div>
-                    </div>
-                </div>
-    
-                <div className="p-6 border-t border-black/5 bg-gray-50/10 flex justify-between">
-                    {[1,2,3,4].map(i => (
-                        <div key={i} className="w-6 h-6 rounded-lg opacity-40" style={{ backgroundColor: i === 1 ? p : text }} />
-                    ))}
-                </div>
-             </div>
-          </div>
-        );
-      }
-    return null;
-  };
-
-  return (
-    <AnimatePresence mode="wait">
-      <motion.div 
-        key={activePreview}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -10 }}
-        transition={{ duration: 0.2 }}
-        className="w-full h-full"
-      >
-        {renderPreview()}
-      </motion.div>
-    </AnimatePresence>
-  );
-};

@@ -1,20 +1,25 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
-import {
-  Play, Pause, Download, RefreshCw, Video, StopCircle, Sparkles,
-} from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+import { Circle, Download, Palette, Pause, Play, RotateCcw, Video, Wind } from 'lucide-react';
 import { SEOHelmet } from '@/components/SEOHelmet';
+import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { SliderRow, OptionButton, ColourField, fieldClass } from '@/components/tools/Studio';
+import { cn } from '@/lib/utils';
+
+/*
+ * Live particle art, in the Canva-style editor:
+ *   panels Flow / Colours / Particles on the left, the animation in the middle (point at it to push or pull),
+ *   picture size, Play/Pause and Reset in the top bar, Record and Download (PNG) on the right.
+ */
 
 // ── Types ──────────────────────────────────────────────────────────────────
 type PatternType =
   | 'flower' | 'vortex' | 'lissajous' | 'wave'
-  | 'spiral' | 'noise'  | 'starfield'  | 'text';
+  | 'spiral' | 'noise'  | 'starfield'  | 'rain' | 'text';
 
 type ParticleShape = 'circle' | 'dot' | 'square' | 'star' | 'line';
-type ColorMode     = 'single' | 'rainbow' | 'neon' | 'fire' | 'ocean';
+type ColorMode     = 'single' | 'rainbow' | 'neon' | 'fire' | 'ocean' | 'studio' | 'sunset' | 'mono';
 type HoverMode     = 'repel'  | 'attract' | 'none';
 
 interface Particle {
@@ -65,6 +70,9 @@ function flowAngle(
       // radial outward
       return Math.atan2(dy, dx);
     }
+    case 'rain':
+      // mostly down, with a slow sideways sway
+      return Math.PI / 2 + Math.sin(x * 0.006 + t * 0.4) * 0.35;
     default:
       return 0;
   }
@@ -75,15 +83,16 @@ function getTextPoints(text: string, w: number, h: number, count: number): [numb
   const off = document.createElement('canvas');
   off.width = w; off.height = h;
   const ctx = off.getContext('2d')!;
-  const fSize = Math.min(w * 0.35, 100);
-  ctx.font = `900 ${fSize}px "Inter", Arial, sans-serif`;
+  ctx.font = `900 100px system-ui, Arial, sans-serif`;
+  const fSize = Math.min(h * 0.32, (100 * w * 0.86) / Math.max(1, ctx.measureText(text).width));
+  ctx.font = `900 ${fSize}px system-ui, Arial, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#fff';
   ctx.fillText(text, w / 2, h / 2);
   const d = ctx.getImageData(0, 0, w, h).data;
   const pts: [number, number][] = [];
-  const step = 4;
+  const step = Math.max(3, Math.round(Math.min(w, h) / 220));
   for (let y = 0; y < h; y += step)
     for (let x = 0; x < w; x += step)
       if (d[(y * w + x) * 4 + 3] > 128) pts.push([x, y]);
@@ -97,6 +106,16 @@ function getTextPoints(text: string, w: number, h: number, count: number): [numb
 }
 
 // ── Particle color getter ─────────────────────────────────────────────────
+
+/**
+ * The stage context. Half-float pixels where the browser has them, so long trails fade all the way
+ * to the background instead of leaving faint marks (8-bit pixels round the last steps of a fade away).
+ * Browsers without it ignore the option.
+ */
+const stageContext = (canvas: HTMLCanvasElement) =>
+  canvas.getContext('2d', { colorType: 'float16' } as CanvasRenderingContext2DSettings) as CanvasRenderingContext2D;
+
+const STUDIO = ['#c8b6f9', '#d4fbb6', '#ffc8e8', '#bfe3ff', '#fff3c4'];
 function particleColor(
   p: Particle, mode: ColorMode, baseColor: string, t: number,
 ): string {
@@ -114,6 +133,14 @@ function particleColor(
       const h = 185 + (p.hue % 60);
       return `hsla(${h},80%,55%,${p.alpha})`;
     }
+    case 'studio':
+      return STUDIO[Math.floor(p.hue / 72) % STUDIO.length];
+    case 'sunset': {
+      const h = (330 + (p.hue % 70)) % 360;
+      return `hsla(${h},95%,${60 + p.phase * 12}%,${p.alpha})`;
+    }
+    case 'mono':
+      return `hsla(0,0%,${70 + p.phase * 30}%,${p.alpha})`;
     default: return baseColor;
   }
 }
@@ -166,58 +193,98 @@ function drawParticle(
   ctx.globalAlpha = 1;
 }
 
+// ── Options ────────────────────────────────────────────────────────────────
+type Frame = 'square' | 'wide' | 'story';
+const FRAMES: { id: Frame; label: string; w: number; h: number }[] = [
+  { id: 'square', label: 'Square', w: 1080, h: 1080 },
+  { id: 'wide', label: 'Wide', w: 1920, h: 1080 },
+  { id: 'story', label: 'Story', w: 1080, h: 1920 },
+];
+
+const PATTERNS: { id: PatternType; label: string }[] = [
+  { id: 'flower', label: 'Flower' },
+  { id: 'vortex', label: 'Vortex' },
+  { id: 'spiral', label: 'Spiral' },
+  { id: 'lissajous', label: 'Knot' },
+  { id: 'wave', label: 'Wave' },
+  { id: 'noise', label: 'Drift' },
+  { id: 'rain', label: 'Rain' },
+  { id: 'starfield', label: 'Stars' },
+  { id: 'text', label: 'Text' },
+];
+
+const SHAPES: { id: ParticleShape; label: string; icon: React.ReactNode }[] = [
+  { id: 'circle', label: 'Circles', icon: <span className="w-2.5 h-2.5 rounded-full bg-current" /> },
+  { id: 'dot', label: 'Specks', icon: <span className="w-1 h-1 rounded-full bg-current" /> },
+  { id: 'square', label: 'Squares', icon: <span className="w-2.5 h-2.5 bg-current" /> },
+  { id: 'star', label: 'Stars', icon: <span className="text-sm leading-none">★</span> },
+  { id: 'line', label: 'Lines', icon: <span className="w-3.5 h-[2px] rounded-full bg-current" /> },
+];
+
+const COLOR_MODES: { id: ColorMode; label: string; preview: string }[] = [
+  { id: 'rainbow', label: 'Rainbow', preview: 'linear-gradient(90deg,#ff6b6b,#ffd93d,#6bff95,#4dd8ff,#8b6cf6)' },
+  { id: 'studio', label: 'Studio', preview: 'linear-gradient(90deg,#c8b6f9,#d4fbb6,#ffc8e8,#bfe3ff,#fff3c4)' },
+  { id: 'neon', label: 'Neon', preview: 'linear-gradient(90deg,#39ff14,#00e5ff,#ff006e)' },
+  { id: 'sunset', label: 'Sunset', preview: 'linear-gradient(90deg,#ff4d8d,#ff7a59,#ffb347)' },
+  { id: 'fire', label: 'Fire', preview: 'linear-gradient(90deg,#ff2a00,#ff6a00,#ffb000)' },
+  { id: 'ocean', label: 'Ocean', preview: 'linear-gradient(90deg,#00e0ff,#00b4d8,#0077b6)' },
+  { id: 'mono', label: 'Mono', preview: 'linear-gradient(90deg,#9ca3af,#ffffff)' },
+  { id: 'single', label: 'One colour', preview: '' },
+];
+
+const BACKGROUNDS = ['#05050f', '#17161c', '#14112b', '#0b1f1a', '#ffffff', '#faf9ff'];
+
+const withAlpha = (hex: string, a: number) => hex + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, '0');
+
 // ── Main Component ─────────────────────────────────────────────────────────
 export default function LiveParticles() {
-  // --- Config state ---
-  const [pattern, setPattern]        = useState<PatternType>('flower');
-  const [shape, setShape]            = useState<ParticleShape>('circle');
-  const [colorMode, setColorMode]    = useState<ColorMode>('rainbow');
-  const [baseColor, setBaseColor]    = useState('#7eb8f7');
-  const [bgColor, setBgColor]        = useState('#05050f');
-  const [density, setDensity]        = useState(1800);
+  const [pattern, setPattern] = useState<PatternType>('flower');
+  const [shape, setShape] = useState<ParticleShape>('circle');
+  const [colorMode, setColorMode] = useState<ColorMode>('rainbow');
+  const [baseColor, setBaseColor] = useState('#c8b6f9');
+  const [bgColor, setBgColor] = useState('#05050f');
+  const [density, setDensity] = useState(1800);
   const [particleSize, setParticleSize] = useState(1.2);
-  const [speed, setSpeed]            = useState(1.0);
-  const [hoverMode, setHoverMode]    = useState<HoverMode>('repel');
-  const [customText, setCustomText]  = useState('FREETOOL');
+  const [speed, setSpeed] = useState(1.0);
+  const [trail, setTrail] = useState(80); // 0 = no trail, 100 = longest
+  const [hoverMode, setHoverMode] = useState<HoverMode>('repel');
+  const [customText, setCustomText] = useState('FREETOOL');
+  const [frameId, setFrameId] = useState<Frame>('square');
+  const frame = FRAMES.find((f) => f.id === frameId) ?? FRAMES[0];
 
-  // --- Runtime state ---
-  const [isPlaying, setIsPlaying]  = useState(true);
+  const [isPlaying, setIsPlaying] = useState(true);
+  const [recording, setRecording] = useState(0); // seconds recorded, 0 = not recording
   const [isRecording, setIsRecording] = useState(false);
 
-  const canvasRef    = useRef<HTMLCanvasElement>(null);
-  const animRef      = useRef<number>(0);
-  const playingRef   = useRef(true);
-  const timeRef      = useRef(0);
-  const mouseRef     = useRef<{ x: number; y: number; active: boolean }>({ x: -999, y: -999, active: false });
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animRef = useRef<number>(0);
+  const playingRef = useRef(true);
+  const timeRef = useRef(0);
+  const mouseRef = useRef<{ x: number; y: number; active: boolean }>({ x: -999, y: -999, active: false });
   const particlesRef = useRef<Particle[]>([]);
-  const recorderRef  = useRef<MediaRecorder | null>(null);
-  const chunksRef    = useRef<BlobPart[]>([]);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<BlobPart[]>([]);
+  const sizeRef = useRef({ W: frame.w, H: frame.h, k: Math.min(frame.w, frame.h) / 700 });
 
-  const W = 700, H = 700;
-
-  // Settings Ref for stable animation loop
-  const settingsRef = useRef({
-    pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode
-  });
-
+  const settingsRef = useRef({ pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode, trail });
   useEffect(() => {
-    settingsRef.current = {
-      pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode
-    };
-  }, [pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode]);
+    settingsRef.current = { pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode, trail };
+  }, [pattern, shape, colorMode, baseColor, bgColor, speed, hoverMode, trail]);
 
   // ── Init particles ────────────────────────────────────────────────────────
   const initParticles = useCallback((pat: PatternType, txt: string, count: number, sz: number) => {
+    const { W, H, k } = sizeRef.current;
     const pts = pat === 'text' && txt ? getTextPoints(txt, W, H, count) : null;
     particlesRef.current = Array.from({ length: count }, (_, i) => {
       const [tx, ty] = pts ? (pts[i % pts.length] ?? [W / 2, H / 2]) : [Math.random() * W, Math.random() * H];
       return {
         x: pat === 'text' ? Math.random() * W : tx,
         y: pat === 'text' ? Math.random() * H : ty,
-        tx, ty,
+        tx,
+        ty,
         vx: (Math.random() - 0.5) * 0.5,
         vy: (Math.random() - 0.5) * 0.5,
-        size: sz * (0.6 + Math.random() * 0.8),
+        size: sz * k * (0.6 + Math.random() * 0.8),
         hue: Math.random() * 360,
         alpha: 0.6 + Math.random() * 0.4,
         phase: Math.random(),
@@ -230,72 +297,58 @@ export default function LiveParticles() {
   const tick = useCallback(function loop() {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
-
-    const {
-      pattern: pType,
-      shape: pShape,
-      colorMode: pCMode,
-      baseColor: pBColor,
-      bgColor: pBgColor,
-      speed: pSpeed,
-      hoverMode: pHMode
-    } = settingsRef.current;
+    const ctx = stageContext(canvas);
+    const { W, H, k } = sizeRef.current;
+    const { pattern: pType, shape: pShape, colorMode: pCMode, baseColor: pBColor, bgColor: pBgColor, speed: pSpeed, hoverMode: pHMode, trail: pTrail } = settingsRef.current;
 
     timeRef.current += 0.016 * pSpeed;
     const t = timeRef.current;
 
-    // Trail effect
-    ctx.fillStyle = pBgColor + 'cc'; // semi-transparent background
+    // trail: paint the background with some see-through, so the last frames fade out
+    ctx.fillStyle = withAlpha(pBgColor, 1 - (pTrail / 100) * 0.94);
     ctx.fillRect(0, 0, W, H);
 
     const mx = mouseRef.current.x;
     const my = mouseRef.current.y;
     const mActive = mouseRef.current.active;
-    const HOVER_R = 100;
+    const HOVER_R = 100 * k;
+    const move = pSpeed * k;
 
     for (const p of particlesRef.current) {
       let ax = 0, ay = 0;
 
       if (pType === 'text') {
-        // Spring toward target
         const spring = 0.04;
         ax = (p.tx - p.x) * spring;
         ay = (p.ty - p.y) * spring;
-        // mild noise disturbance
-        ax += Math.sin(p.x * 0.02 + t) * 0.3;
-        ay += Math.cos(p.y * 0.02 + t) * 0.3;
+        ax += Math.sin(p.x * 0.02 + t) * 0.3 * k;
+        ay += Math.cos(p.y * 0.02 + t) * 0.3 * k;
       } else if (pType === 'starfield') {
-        // Move radially outward, wrap back to center
         const angle = flowAngle(pType, p.x, p.y, t, W, H);
-        const spd = p.speed * pSpeed * (0.5 + p.phase * 1.5);
-        ax = Math.cos(angle) * spd;
-        ay = Math.sin(angle) * spd;
-        p.x += ax; p.y += ay;
+        const spd = p.speed * move * (0.5 + p.phase * 1.5);
+        p.x += Math.cos(angle) * spd;
+        p.y += Math.sin(angle) * spd;
         if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
-          // reset near center
           const a2 = Math.random() * Math.PI * 2;
-          const r = Math.random() * 30;
+          const r = Math.random() * 30 * k;
           p.x = W / 2 + Math.cos(a2) * r;
           p.y = H / 2 + Math.sin(a2) * r;
         }
         drawParticle(ctx, p, pShape, particleColor(p, pCMode, pBColor, t));
         continue;
       } else {
-        // Flow field
-        const angle = flowAngle(pType, p.x, p.y, t, W, H);
-        const spd = p.speed * pSpeed;
+        const angle = flowAngle(pType, p.x / k, p.y / k, t, W / k, H / k);
+        const spd = p.speed * move;
         ax = Math.cos(angle) * spd;
         ay = Math.sin(angle) * spd;
       }
 
-      // Hover force
       if (mActive && pHMode !== 'none') {
         const ddx = p.x - mx, ddy = p.y - my;
         const dist = Math.sqrt(ddx * ddx + ddy * ddy);
         if (dist < HOVER_R && dist > 0) {
           const force = (HOVER_R - dist) / HOVER_R;
-          const forceAmt = pHMode === 'repel' ? force * 4 : -force * 3;
+          const forceAmt = (pHMode === 'repel' ? force * 4 : -force * 3) * k;
           ax += (ddx / dist) * forceAmt;
           ay += (ddy / dist) * forceAmt;
         }
@@ -306,9 +359,10 @@ export default function LiveParticles() {
       p.x += p.vx;
       p.y += p.vy;
 
-      // Wrap around edges
-      if (p.x < 0) p.x = W; if (p.x > W) p.x = 0;
-      if (p.y < 0) p.y = H; if (p.y > H) p.y = 0;
+      if (p.x < 0) p.x = W;
+      if (p.x > W) p.x = 0;
+      if (p.y < 0) p.y = H;
+      if (p.y > H) p.y = 0;
 
       drawParticle(ctx, p, pShape, particleColor(p, pCMode, pBColor, t));
     }
@@ -316,18 +370,27 @@ export default function LiveParticles() {
     if (playingRef.current) animRef.current = requestAnimationFrame(loop);
   }, []);
 
-  // Re-init when key params change
+  // start again when the picture size or the particles change
   useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     cancelAnimationFrame(animRef.current);
+    sizeRef.current = { W: frame.w, H: frame.h, k: Math.min(frame.w, frame.h) / 700 };
+    canvas.width = frame.w;
+    canvas.height = frame.h;
     initParticles(pattern, customText, density, particleSize);
-    const canvas = canvasRef.current!;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = stageContext(canvas);
     ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, frame.w, frame.h);
     playingRef.current = true;
     animRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(animRef.current);
-  }, [pattern, density, particleSize, customText, initParticles, tick, bgColor]);
+  }, [pattern, density, particleSize, customText, initParticles, tick, bgColor, frame]);
+
+  // playing again after any restart above
+  useEffect(() => {
+    setIsPlaying(true);
+  }, [pattern, density, particleSize, customText, bgColor, frame]);
 
   // ── Controls ──────────────────────────────────────────────────────────────
   const togglePlay = () => {
@@ -342,23 +405,41 @@ export default function LiveParticles() {
     }
   };
 
+  const reset = () => {
+    const canvas = canvasRef.current;
+    initParticles(pattern, customText, density, particleSize);
+    const ctx = canvas ? stageContext(canvas) : null;
+    if (ctx) {
+      ctx.fillStyle = bgColor;
+      ctx.fillRect(0, 0, frame.w, frame.h);
+    }
+  };
+
   const startRecording = () => {
-    const canvas = canvasRef.current!;
+    const canvas = canvasRef.current;
+    if (!canvas || typeof MediaRecorder === 'undefined') return;
+    const mime = ['video/webm;codecs=vp9', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+    if (!mime) return;
     const stream = canvas.captureStream(30);
-    const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-      ? 'video/webm;codecs=vp9' : 'video/webm';
-    const recorder = new MediaRecorder(stream, { mimeType: mime });
+    const recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
     chunksRef.current = [];
-    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunksRef.current.push(e.data);
+    };
     recorder.onstop = () => {
-      const blob = new Blob(chunksRef.current, { type: 'video/webm' });
+      stream.getTracks().forEach((tr) => tr.stop());
+      const blob = new Blob(chunksRef.current, { type: mime });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'particles.webm'; a.click();
-      URL.revokeObjectURL(url);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `particles-${frame.w}x${frame.h}.${mime.includes('mp4') ? 'mp4' : 'webm'}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
     };
     recorderRef.current = recorder;
     recorder.start(100);
     setIsRecording(true);
+    setRecording(0);
   };
 
   const stopRecording = () => {
@@ -367,249 +448,208 @@ export default function LiveParticles() {
     setIsRecording(false);
   };
 
+  // recording timer
+  useEffect(() => {
+    if (!isRecording) return;
+    const id = setInterval(() => setRecording((s) => s + 1), 1000);
+    return () => clearInterval(id);
+  }, [isRecording]);
+
   const snapshot = () => {
+    const c = canvasRef.current;
+    if (!c) return;
     const a = document.createElement('a');
-    a.href = canvasRef.current!.toDataURL('image/png');
-    a.download = 'particles.png';
+    a.href = c.toDataURL('image/png');
+    a.download = `particles-${pattern}-${frame.w}x${frame.h}.png`;
     a.click();
   };
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = canvasRef.current!.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
-    mouseRef.current = {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
-      active: true,
-    };
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const { W, H } = sizeRef.current;
+    mouseRef.current = { x: ((e.clientX - rect.left) * W) / rect.width, y: ((e.clientY - rect.top) * H) / rect.height, active: true };
   }, []);
-
-  const handleMouseLeave = useCallback(() => {
+  const handlePointerLeave = useCallback(() => {
     mouseRef.current.active = false;
   }, []);
 
-  // ── UI definitions ─────────────────────────────────────────────────────────
-  const PATTERNS: { id: PatternType; label: string; icon: string }[] = [
-    { id: 'flower',    label: 'Flower',    icon: '✿' },
-    { id: 'vortex',    label: 'Vortex',    icon: '🌀' },
-    { id: 'lissajous', label: 'Knot',      icon: '∞' },
-    { id: 'wave',      label: 'Wave',      icon: '〜' },
-    { id: 'spiral',    label: 'Spiral',    icon: 'φ' },
-    { id: 'noise',     label: 'Noise',     icon: '≈' },
-    { id: 'starfield', label: 'Stars',     icon: '✦' },
-    { id: 'text',      label: 'Text',      icon: 'Aa' },
-  ];
+  /* ---------- panels ---------- */
 
-  const SHAPES: { id: ParticleShape; icon: string }[] = [
-    { id: 'circle', icon: '●' }, { id: 'dot', icon: '·' },
-    { id: 'square', icon: '■' }, { id: 'star', icon: '★' },
-    { id: 'line',   icon: '─' },
-  ];
+  const flowPanel = (
+    <>
+      <PanelSection hint="How the particles move.">
+        <div className="grid grid-cols-3 gap-2">
+          {PATTERNS.map((p) => (
+            <OptionButton key={p.id} selected={pattern === p.id} onClick={() => setPattern(p.id)} className="px-1 text-sm">
+              {p.label}
+            </OptionButton>
+          ))}
+        </div>
+        {pattern === 'text' && (
+          <div className="mt-4">
+            <input
+              type="text"
+              value={customText}
+              maxLength={12}
+              onChange={(e) => setCustomText(e.target.value.toUpperCase())}
+              aria-label="Your text"
+              placeholder="Type a word"
+              className={cn(fieldClass, 'h-14 text-xl font-semibold tracking-[-0.02em]')}
+            />
+          </div>
+        )}
+      </PanelSection>
+      <PanelSection title="Mouse" hint="What the particles do when you point at them">
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ['repel', 'Push away'],
+              ['attract', 'Pull in'],
+              ['none', 'Off'],
+            ] as const
+          ).map(([id, label]) => (
+            <OptionButton key={id} selected={hoverMode === id} onClick={() => setHoverMode(id)} className="px-1 text-sm">
+              {label}
+            </OptionButton>
+          ))}
+        </div>
+      </PanelSection>
+      <div className="border-t border-gray-100 dark:border-white/10">
+        <SliderRow id="lp-speed" title="Speed" value={Math.round(speed * 10)} display={`${speed.toFixed(1)}×`} min={1} max={30} onChange={(v) => setSpeed(v / 10)} minLabel="Calm" maxLabel="Fast" />
+      </div>
+    </>
+  );
 
-  const COLOR_MODES: { id: ColorMode; label: string; preview: string }[] = [
-    { id: 'rainbow', label: 'Rainbow', preview: 'linear-gradient(135deg,#ff0,#f0f,#0ff)' },
-    { id: 'neon',    label: 'Neon',    preview: 'linear-gradient(135deg,#39ff14,#ff006e)' },
-    { id: 'fire',    label: 'Fire',    preview: 'linear-gradient(135deg,#ff6a00,#ff0000)' },
-    { id: 'ocean',   label: 'Ocean',   preview: 'linear-gradient(135deg,#00b4d8,#0077b6)' },
-    { id: 'single',  label: 'Custom',  preview: baseColor },
-  ];
+  const coloursPanel = (
+    <>
+      <PanelSection title="Colours">
+        <div className="grid grid-cols-2 gap-2">
+          {COLOR_MODES.map((c) => {
+            const on = colorMode === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setColorMode(c.id)}
+                aria-pressed={on}
+                className={cn(
+                  'rounded-xl border-[1.5px] p-2 text-left transition-colors',
+                  on ? 'border-ft-purple ring-4 ring-ft-purple/15 bg-ft-lilac/40' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
+                )}
+              >
+                <span className="block h-5 rounded-md ring-1 ring-black/5" style={{ background: c.preview || baseColor }} />
+                <span className={cn('block mt-1.5 text-sm font-medium', on ? 'text-ft-purple dark:text-ft-violet' : 'text-gray-700 dark:text-gray-300')}>{c.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {colorMode === 'single' && (
+          <div className="mt-4">
+            <ColourField id="lp-colour" label="Particle colour" value={baseColor} onChange={setBaseColor} />
+          </div>
+        )}
+      </PanelSection>
+      <PanelSection title="Background">
+        <div className="grid grid-cols-6 gap-2 mb-3">
+          {BACKGROUNDS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => setBgColor(c)}
+              aria-label={`Background ${c}`}
+              aria-pressed={bgColor === c}
+              className={cn('aspect-square rounded-xl border-[1.5px] transition-colors', bgColor === c ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10')}
+              style={{ background: c }}
+            />
+          ))}
+        </div>
+        <ColourField id="lp-bg" label="Your colour" value={bgColor} onChange={setBgColor} />
+      </PanelSection>
+      <div className="border-t border-gray-100 dark:border-white/10">
+        <SliderRow id="lp-trail" title="Trail length" value={trail} display={trail ? `${trail}%` : 'Off'} min={0} max={100} onChange={setTrail} minLabel="None" maxLabel="Long" />
+      </div>
+    </>
+  );
+
+  const particlesPanel = (
+    <>
+      <PanelSection title="Shape">
+        <div className="grid grid-cols-5 gap-1.5">
+          {SHAPES.map((s) => (
+            <OptionButton key={s.id} selected={shape === s.id} onClick={() => setShape(s.id)} label={s.label} className="h-auto py-3 flex-col gap-2 px-0 text-[11px]">
+              <span className="h-3.5 grid place-items-center">{s.icon}</span>
+              {s.label}
+            </OptionButton>
+          ))}
+        </div>
+      </PanelSection>
+      <div className="divide-y divide-gray-100 dark:divide-white/10">
+        <SliderRow id="lp-density" title="How many" value={density} display={density.toLocaleString()} min={300} max={4000} onChange={(v) => setDensity(Math.round(v / 100) * 100)} minLabel="Few" maxLabel="Lots" />
+        <SliderRow id="lp-size" title="Size" value={Math.round(particleSize * 10)} display={`${particleSize.toFixed(1)}`} min={5} max={80} onChange={(v) => setParticleSize(Math.round(v / 5) / 2)} minLabel="Tiny" maxLabel="Big" />
+      </div>
+    </>
+  );
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full">
       <SEOHelmet
         title="Live Particle Canvas — Interactive Animated Particle Patterns"
-        description="Create stunning animated particle patterns: flower, vortex, starfield, text and more. Interact with hover, record as video, export as PNG."
+        description="Create animated particle art: flower, vortex, rain, stars, your own text and more. Pick colours and trails, play with your mouse, record a video or save a PNG."
       />
-
-      <div className="text-center space-y-2">
-        <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mx-auto transform rotate-3">
-          <Sparkles className="w-8 h-8 text-blue-600 dark:text-blue-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Live Particle Canvas</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Interactive particle animations with 8 flow patterns — hover to interact, record as video, export as PNG.
-        </p>
-      </div>
-
-      <div className="flex flex-col xl:flex-row gap-5 items-start">
-
-        {/* ── LEFT panel ────────────────────────────────────────────────── */}
-        <div className="flex-shrink-0 w-full xl:w-52 space-y-3">
-
-          {/* Pattern picker */}
-          <Card className="p-4 dark:bg-gray-800/50">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">Pattern</p>
-            <div className="grid grid-cols-2 gap-1.5">
-              {PATTERNS.map(p => (
-                <button key={p.id} onClick={() => setPattern(p.id)}
-                  className={`flex items-center gap-1.5 px-2 py-2 rounded-xl text-xs font-semibold transition-all ${pattern === p.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}>
-                  <span className="text-sm">{p.icon}</span> {p.label}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          {/* Text mode input */}
-          {pattern === 'text' && (
-            <Card className="p-4 dark:bg-gray-800/50">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Text</p>
-              <input
-                type="text"
-                value={customText}
-                maxLength={10}
-                onChange={e => setCustomText(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white font-black text-center tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <p className="text-xs text-gray-400 mt-1 text-center">Up to 10 chars</p>
-            </Card>
-          )}
-
-          {/* Particle shape */}
-          <Card className="p-4 dark:bg-gray-800/50">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Shape</p>
-            <div className="flex gap-1">
-              {SHAPES.map(s => (
-                <button key={s.id} onClick={() => setShape(s.id)}
-                  className={`flex-1 py-2 rounded-xl text-sm transition-all ${shape === s.id ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50'}`}>
-                  {s.icon}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          {/* Density + Size + Speed */}
-          <Card className="p-4 dark:bg-gray-800/50 space-y-4">
-            <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Density: {density}</label>
-              <input type="range" min="300" max="4000" step="100" value={density} onChange={e => setDensity(+e.target.value)} className="w-full accent-blue-500" />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Size: {particleSize.toFixed(1)}px</label>
-              <input type="range" min="0.5" max="8" step="0.5" value={particleSize} onChange={e => setParticleSize(+e.target.value)} className="w-full accent-blue-500" />
-            </div>
-            <div>
-              <label className="text-xs font-medium text-gray-500 mb-1 block">Speed: {speed.toFixed(1)}×</label>
-              <input type="range" min="0.1" max="3" step="0.1" value={speed} onChange={e => setSpeed(+e.target.value)} className="w-full accent-blue-500" />
-            </div>
-          </Card>
-        </div>
-
-        {/* ── CENTER: Canvas ─────────────────────────────────────────────── */}
-        <div className="flex-1 min-w-0 space-y-3">
-          <div className="relative group rounded-2xl overflow-hidden shadow-2xl"
-            style={{ background: bgColor }}>
+      <Editor
+        tabs={[
+          { id: 'flow', label: 'Flow', icon: Wind, content: flowPanel },
+          { id: 'colours', label: 'Colours', icon: Palette, content: coloursPanel },
+          { id: 'particles', label: 'Particles', icon: Circle, content: particlesPanel },
+        ]}
+        aspect={frame.w / frame.h}
+        toolbar={
+          <>
+            <ToolbarSegment label="Picture size" value={frameId} onChange={setFrameId} options={FRAMES.map((f) => ({ value: f.id, label: f.label, title: `${f.w}×${f.h} px` }))} />
+            <button type="button" onClick={togglePlay} className={toolbarSecondary} aria-label={isPlaying ? 'Pause' : 'Play'} title={isPlaying ? 'Pause' : 'Play'}>
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+            </button>
+            <button type="button" onClick={reset} className={toolbarSecondary} aria-label="Start again" title="Start again">
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={isRecording ? stopRecording : startRecording}
+              className={cn(toolbarSecondary, isRecording && 'border-red-500 text-red-600 dark:text-red-400')}
+            >
+              {isRecording ? <span className="w-2.5 h-2.5 rounded-[3px] bg-current" /> : <Video className="w-4 h-4" />}
+              <span className="hidden sm:inline">{isRecording ? `Stop · ${recording}s` : 'Record'}</span>
+            </button>
+            <button type="button" onClick={snapshot} className={toolbarPrimary}>
+              <Download className="w-4 h-4" />
+              Download
+            </button>
+          </>
+        }
+        canvas={
+          <>
             <canvas
               ref={canvasRef}
-              width={W} height={H}
-              className="w-full block cursor-crosshair"
-              style={{ aspectRatio: '1/1', maxHeight: '70vh' }}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseLeave}
+              role="img"
+              aria-label={`${pattern} particle animation`}
+              className="absolute inset-0 w-full h-full cursor-crosshair touch-none"
+              style={{ background: bgColor }}
+              onPointerMove={handlePointerMove}
+              onPointerLeave={handlePointerLeave}
             />
-            {/* Recording indicator */}
             {isRecording && (
-              <div className="absolute top-3 right-3 flex items-center gap-2 bg-red-600 text-white text-xs font-bold px-3 py-1.5 rounded-full animate-pulse">
-                <div className="w-2 h-2 rounded-full bg-white" /> REC
-              </div>
+              <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
+                <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" /> Recording {recording}s
+              </span>
             )}
-            {/* Hover hint */}
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-80 transition-opacity bg-black/60 text-white text-xs px-3 py-1 rounded-full pointer-events-none">
-              {hoverMode === 'repel' ? '🖱 Hover to repel particles' : hoverMode === 'attract' ? '🖱 Hover to attract particles' : '🖱 Hover interaction off'}
-            </div>
-          </div>
-
-          {/* Controls row */}
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={togglePlay} variant="secondary" className="gap-2 flex-1">
-              {isPlaying ? <><Pause className="w-4 h-4" /> Pause</> : <><Play className="w-4 h-4" /> Play</>}
-            </Button>
-            <Button onClick={() => initParticles(pattern, customText, density, particleSize)}
-              variant="secondary" className="gap-2 flex-1">
-              <RefreshCw className="w-4 h-4" /> Reset
-            </Button>
-            {!isRecording ? (
-              <Button onClick={startRecording} className="gap-2 flex-1 bg-red-600 hover:bg-red-700 text-white">
-                <Video className="w-4 h-4" /> Record
-              </Button>
-            ) : (
-              <Button onClick={stopRecording} className="gap-2 flex-1 bg-red-700 hover:bg-red-800 text-white animate-pulse">
-                <StopCircle className="w-4 h-4" /> Stop & Save
-              </Button>
-            )}
-            <Button onClick={snapshot} variant="secondary" className="gap-2 flex-1">
-              <Download className="w-4 h-4" /> PNG
-            </Button>
-          </div>
-        </div>
-
-        {/* ── RIGHT panel ────────────────────────────────────────────────── */}
-        <div className="flex-shrink-0 w-full xl:w-52 space-y-3">
-
-          {/* Color mode */}
-          <Card className="p-4 dark:bg-gray-800/50">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-3">Color Mode</p>
-            <div className="space-y-1.5">
-              {COLOR_MODES.map(c => (
-                <button key={c.id} onClick={() => setColorMode(c.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${colorMode === c.id ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}>
-                  <span className="w-5 h-5 rounded-md flex-shrink-0" style={{ background: c.preview }} />
-                  <span className="text-xs font-semibold">{c.label}</span>
-                </button>
-              ))}
-            </div>
-            {colorMode === 'single' && (
-              <div className="flex items-center gap-2 mt-3">
-                <input type="color" value={baseColor} onChange={e => setBaseColor(e.target.value)}
-                  className="w-9 h-9 rounded-xl cursor-pointer border-0 p-0" />
-                <span className="text-xs text-gray-400">{baseColor}</span>
-              </div>
-            )}
-          </Card>
-
-          {/* Background color */}
-          <Card className="p-4 dark:bg-gray-800/50">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Background</p>
-            <div className="flex items-center gap-3">
-              <input type="color" value={bgColor} onChange={e => setBgColor(e.target.value)}
-                className="w-9 h-9 rounded-xl cursor-pointer border-0 p-0 flex-shrink-0" />
-              <div className="flex gap-1 flex-wrap">
-                {['#05050f','#0a0a0a','#1a0a2e','#040d0a','#f5f5f5'].map(c => (
-                  <button key={c} onClick={() => setBgColor(c)}
-                    className={`w-6 h-6 rounded-md border-2 transition-all ${bgColor === c ? 'border-white scale-110' : 'border-transparent'}`}
-                    style={{ background: c }} />
-                ))}
-              </div>
-            </div>
-          </Card>
-
-          {/* Hover mode */}
-          <Card className="p-4 dark:bg-gray-800/50">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Hover Effect</p>
-            <div className="space-y-1.5">
-              {(['repel','attract','none'] as HoverMode[]).map(m => (
-                <button key={m} onClick={() => setHoverMode(m)}
-                  className={`w-full py-2 rounded-xl text-xs font-semibold capitalize transition-all ${hoverMode === m ? 'bg-blue-600 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20'}`}>
-                  {m === 'repel' ? '↖ Repel' : m === 'attract' ? '↘ Attract' : '○ No hover effect'}
-                </button>
-              ))}
-            </div>
-          </Card>
-
-          {/* Info card */}
-          <Card className="p-4 bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800">
-            <p className="text-xs text-blue-700 dark:text-blue-300">
-              💡 <strong>Record tip:</strong> Start recording, let the animation run a few seconds, then click Stop & Save to download a <code>.webm</code> video.
-            </p>
-          </Card>
-
-          {/* Stats */}
-          <Card className="p-4 dark:bg-gray-800/50 text-center">
-            <p className="text-2xl font-black text-blue-500">{density.toLocaleString()}</p>
-            <p className="text-xs text-gray-400 mt-1">particles · {pattern}</p>
-          </Card>
-        </div>
-      </div>
+          </>
+        }
+        footer={`Point at the animation to ${hoverMode === 'attract' ? 'pull particles in' : hoverMode === 'repel' ? 'push particles away' : 'see it up close'} · PNG ${frame.w}×${frame.h} px · Video WebM`}
+      />
     </div>
   );
 }

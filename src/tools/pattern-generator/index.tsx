@@ -1,349 +1,433 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Download, RefreshCw, Shapes } from 'lucide-react';
-import { Card } from '@/components/ui/Card';
-import { Button } from '@/components/ui/Button';
+/*
+ * SVG pattern generator + pattern library.
+ *
+ *   engine/      types, geometry, rendering, sanitising, exports, storage (no UI)
+ *   patterns/    the registry: one file per category, every pattern described by a spec
+ *   gallery/     filtering and sorting of the library
+ *   components/  gallery, panels, slider field, full-screen preview
+ *
+ * This file only holds state and wires the pieces together; adding a pattern never touches it.
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { byLightness, fitColors } from '@/lib/handoff/core';
+import { useToastStore } from '../../store/toastStore';
+import { ChevronLeft, ChevronRight, ClipboardCopy, Dices, Download, FileDown, Grid3x3, Heart, Maximize2, Palette, SlidersHorizontal } from 'lucide-react';
 import { SEOHelmet } from '@/components/SEOHelmet';
+import { Editor, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { toast } from '@/store/toastStore';
+import { cn } from '@/lib/utils';
+import { clampExport, copyText, downloadPng, downloadText, safeFileName } from './engine/export';
+import { PALETTES } from './engine/palettes';
+import { configFor, fullSvg, normalizeConfig, repeatSize, tileSvg, toCss, toDataUri, toReact } from './engine/render';
+import { parseIdList, useStoredState } from './engine/storage';
+import type { PatternConfig } from './engine/types';
+import { CATEGORIES, PATTERNS, categoryName, getPattern } from './patterns';
+import { filterPatterns, isFilter, isSort, type GalleryFilter, type GallerySort } from './gallery/filter';
+import { Gallery } from './components/Gallery';
+import { FullscreenPreview, type PreviewMode } from './components/FullscreenPreview';
+import { ColoursPanel, CustomizePanel, ExportPanel, NO_LOCKS, type ExportAction, type LockKey, type Locks } from './components/Panels';
 
-type PatternType = 'grid' | 'hexagons' | 'triangles' | 'circles' | 'chevron' | 'diamonds' | 'waves' | 'dots';
-type ColorScheme = 'violet' | 'ocean' | 'sunset' | 'forest' | 'mono' | 'candy' | 'fire' | 'custom';
+const DEFAULT_ID = 'japanese-seigaiha';
+const KEY = 'freetool:pattern-generator';
 
-const COLOR_SCHEMES: Record<Exclude<ColorScheme, 'custom'>, [string, string]> = {
-  violet:  ['#7c3aed','#ddd6fe'],
-  ocean:   ['#0ea5e9','#e0f2fe'],
-  sunset:  ['#f97316','#fef3c7'],
-  forest:  ['#16a34a','#dcfce7'],
-  mono:    ['#111827','#f9fafb'],
-  candy:   ['#ec4899','#fce7f3'],
-  fire:    ['#dc2626','#fef9c3'],
-};
-
-
-function drawPattern(
-  canvas: HTMLCanvasElement,
-  type: PatternType,
-  color1: string,
-  color2: string,
-  size: number,
-  rotation: number,
-  opacity: number,
-) {
-  const ctx = canvas.getContext('2d')!;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = color2;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.globalAlpha = opacity / 100;
-  ctx.fillStyle = color1;
-  ctx.strokeStyle = color1;
-
-  const w = canvas.width, h = canvas.height;
-  const s = size;
-
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate((rotation * Math.PI) / 180);
-  ctx.translate(-w, -h);
-
-  switch (type) {
-    case 'grid':
-      ctx.lineWidth = Math.max(1, s * 0.1);
-      for (let x = -w; x < w * 2; x += s) {
-        ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x, h * 2); ctx.stroke();
-      }
-      for (let y = -h; y < h * 2; y += s) {
-        ctx.beginPath(); ctx.moveTo(-w, y); ctx.lineTo(w * 2, y); ctx.stroke();
-      }
-      break;
-
-    case 'dots':
-      for (let x = -w; x < w * 2; x += s) {
-        for (let y = -h; y < h * 2; y += s) {
-          ctx.beginPath();
-          ctx.arc(x, y, s * 0.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      break;
-
-    case 'circles':
-      ctx.lineWidth = Math.max(1, s * 0.08);
-      for (let x = -w; x < w * 2; x += s) {
-        for (let y = -h; y < h * 2; y += s) {
-          ctx.beginPath();
-          ctx.arc(x, y, s * 0.45, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-      break;
-
-    case 'hexagons': {
-      const hexH = s * Math.sqrt(3);
-      ctx.lineWidth = Math.max(1, s * 0.06);
-      for (let row = -2; row < h * 2 / hexH + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const xOff = (row % 2) * (s * 0.75);
-          const cx = col * s * 1.5 + xOff;
-          const cy = row * hexH;
-          ctx.beginPath();
-          for (let i = 0; i < 6; i++) {
-            const angle = (Math.PI / 3) * i;
-            const hx = cx + s * 0.5 * Math.cos(angle);
-            const hy = cy + s * 0.5 * Math.sin(angle);
-            if(i === 0) {
-              ctx.moveTo(hx, hy);
-            } else {
-              ctx.lineTo(hx, hy);
-            }
-          }
-          ctx.closePath();
-          ctx.stroke();
-        }
-      }
-      break;
-    }
-
-    case 'triangles': {
-      const th = s * Math.sqrt(3) / 2;
-      for (let row = -2; row < h * 2 / th + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const x0 = col * s + (row % 2 === 0 ? 0 : s / 2);
-          const y0 = row * th;
-          const flip = (col + row) % 2 === 0;
-          ctx.beginPath();
-          if (flip) {
-            ctx.moveTo(x0, y0); ctx.lineTo(x0 + s, y0); ctx.lineTo(x0 + s/2, y0 + th);
-          } else {
-            ctx.moveTo(x0 + s/2, y0); ctx.lineTo(x0, y0 + th); ctx.lineTo(x0 + s, y0 + th);
-          }
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-      break;
-    }
-
-    case 'chevron':
-      ctx.lineWidth = Math.max(1, s * 0.1);
-      for (let row = -2; row < h * 2 / s + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const x0 = col * s, y0 = row * s;
-          ctx.beginPath();
-          ctx.moveTo(x0, y0 + s/2);
-          ctx.lineTo(x0 + s/2, y0);
-          ctx.lineTo(x0 + s, y0 + s/2);
-          ctx.stroke();
-        }
-      }
-      break;
-
-    case 'diamonds':
-      for (let row = -2; row < h * 2 / s + 2; row++) {
-        for (let col = -2; col < w * 2 / s + 2; col++) {
-          const xOff = (row % 2) * (s / 2);
-          const cx = col * s + xOff, cy = row * s;
-          ctx.beginPath();
-          ctx.moveTo(cx, cy - s * 0.4);
-          ctx.lineTo(cx + s * 0.4, cy);
-          ctx.lineTo(cx, cy + s * 0.4);
-          ctx.lineTo(cx - s * 0.4, cy);
-          ctx.closePath();
-          ctx.fill();
-        }
-      }
-      break;
-
-    case 'waves':
-      ctx.lineWidth = Math.max(1, s * 0.08);
-      for (let row = -2; row < h * 2 / (s/2) + 2; row++) {
-        ctx.beginPath();
-        const y0 = row * (s / 2);
-        for (let x = -w; x < w * 2; x += 1) {
-          const y = y0 + (s * 0.3) * Math.sin((x / s) * Math.PI * 2);
-          if(x === -w) {
-            ctx.moveTo(x, y);
-          } else {
-            ctx.lineTo(x, y);
-          }
-        }
-        ctx.stroke();
-      }
-      break;
-  }
-
-  ctx.restore();
-  ctx.globalAlpha = 1;
+interface Saved {
+  id: string;
+  config: PatternConfig;
+}
+interface Prefs {
+  keepSettings: boolean;
+  useMine: boolean;
+  filter: GalleryFilter;
+  sort: GallerySort;
+  exportW: number;
+  exportH: number;
 }
 
+const firstDef = getPattern(DEFAULT_ID) ?? PATTERNS[0];
+const INITIAL: Saved = { id: firstDef.id, config: configFor(firstDef) };
+const DEFAULT_PREFS: Prefs = { keepSettings: false, useMine: false, filter: 'all', sort: 'featured', exportW: 1600, exportH: 1000 };
+
+const parseSaved = (raw: unknown): Saved | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const def = getPattern(typeof r.id === 'string' ? r.id : null);
+  return def ? { id: def.id, config: normalizeConfig(r.config, configFor(def)) } : null;
+};
+
+const parsePrefs = (raw: unknown): Prefs | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  return {
+    keepSettings: r.keepSettings === true,
+    useMine: r.useMine === true,
+    filter: isFilter(r.filter) ? r.filter : 'all',
+    sort: isSort(r.sort) ? r.sort : 'featured',
+    exportW: clampExport(Number(r.exportW) || DEFAULT_PREFS.exportW),
+    exportH: clampExport(Number(r.exportH) || DEFAULT_PREFS.exportH),
+  };
+};
+
+const isKnown = (id: string) => !!getPattern(id);
+const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+
+/** Random settings for "Randomise"; colours come from a random palette. */
+const randomSettings = (current: PatternConfig, locks: Locks = NO_LOCKS): Partial<PatternConfig> => {
+  let pal = pick(PALETTES);
+  while (PALETTES.length > 1 && pal.colors[0] === current.background) pal = pick(PALETTES);
+  const out: Partial<PatternConfig> = {};
+  if (!locks.size) out.size = pick([60, 80, 100, 100, 120, 150, 200]);
+  if (!locks.rotation) out.rotation = pick([0, 0, 0, 15, 30, 45, 60, 90, 135]);
+  if (!locks.stroke) out.stroke = pick([1, 1.5, 2, 2, 2.5, 3, 4]);
+  if (!locks.density) out.density = pick([60, 80, 100, 100, 120, 140]);
+  if (!locks.spacing) {
+    out.spacingX = pick([0, 0, 0, 4, 8, 16]);
+    out.spacingY = pick([0, 0, 0, 4, 8, 16]);
+  }
+  if (!locks.offset) {
+    out.offsetX = 0;
+    out.offsetY = 0;
+  }
+  if (!locks.colors) {
+    out.invert = false;
+    out.background = pal.colors[0];
+    out.colors = [...pal.colors.slice(1), current.colors[4]];
+  }
+  return out;
+};
+
+/** Carry locked settings over from the previous configuration. */
+const keepLocked = (base: PatternConfig, prev: PatternConfig, locks: Locks): PatternConfig => ({
+  ...base,
+  ...(locks.size && { size: prev.size }),
+  ...(locks.rotation && { rotation: prev.rotation }),
+  ...(locks.stroke && { stroke: prev.stroke }),
+  ...(locks.density && { density: prev.density }),
+  ...(locks.spacing && { spacingX: prev.spacingX, spacingY: prev.spacingY }),
+  ...(locks.offset && { offsetX: prev.offsetX, offsetY: prev.offsetY }),
+  ...(locks.colors && { background: prev.background, colors: prev.colors, invert: prev.invert, opacity: prev.opacity, bgOpacity: prev.bgOpacity }),
+});
+
+const copyAndTell = async (text: string, what: string) => {
+  try {
+    await copyText(text);
+    toast.success(`${what} copied`);
+  } catch {
+    toast.error(`Could not copy the ${what}`);
+  }
+};
+
 export default function PatternGenerator() {
-  const [type, setType] = useState<PatternType>('hexagons');
-  const [scheme, setScheme] = useState<ColorScheme>('violet');
-  const [size, setSize] = useState(40);
-  const [rotation, setRotation] = useState(0);
-  const [opacity, setOpacity] = useState(80);
-  const [customColor1, setCustomColor1] = useState('#6366f1');
-  const [customColor2, setCustomColor2] = useState('#f8fafc');
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [saved, setSaved] = useStoredState<Saved>(`${KEY}:state`, INITIAL, parseSaved);
+  const [favorites, setFavorites] = useStoredState<string[]>(`${KEY}:favorites`, [], parseIdList(isKnown, 1000));
+  const [recents, setRecents] = useStoredState<string[]>(`${KEY}:recent`, [], parseIdList(isKnown, 24));
+  const [prefs, setPrefs] = useStoredState<Prefs>(`${KEY}:prefs`, DEFAULT_PREFS, parsePrefs);
+  const [query, setQuery] = useState('');
+  const [fullscreen, setFullscreen] = useState(false);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('full');
+  const [busy, setBusy] = useState(false);
+  const [locks, setLocks] = useState<Locks>(NO_LOCKS);
+  const toggleLock = useCallback((k: LockKey) => setLocks((l) => ({ ...l, [k]: !l[k] })), []);
+  const editorRef = useRef<HTMLDivElement>(null);
 
-  const CANVAS_SIZE = 600;
+  const def = getPattern(saved.id) ?? firstDef;
+  const config = saved.config;
+  const size = useMemo(() => ({ w: prefs.exportW, h: prefs.exportH }), [prefs.exportW, prefs.exportH]);
+  const repeat = repeatSize(def, config);
 
-  const color1 = scheme === 'custom' ? customColor1 : COLOR_SCHEMES[scheme][0];
-  const color2 = scheme === 'custom' ? customColor2 : COLOR_SCHEMES[scheme][1];
+  const update = useCallback((patch: Partial<PatternConfig>) => setSaved((prev) => ({ ...prev, config: { ...prev.config, ...patch } })), [setSaved]);
+  // a palette sent from the Colour Palette tool: the lightest colour is the background
+  useHandoff('pattern-generator', (h) => {
+    if (!h.colors.length) return;
+    const bg = byLightness(h.colors)[0];
+    const rest = h.colors.filter((c) => c !== bg);
+    update({ background: bg, colors: fitColors(rest.length ? rest : [bg], 5) });
+    useToastStore.getState().addToast('Your palette from Colour Palette is applied.', 'success');
+  });
+  const setPref = useCallback(<K extends keyof Prefs>(k: K, v: Prefs[K]) => setPrefs((p) => ({ ...p, [k]: v })), [setPrefs]);
 
-  const render = useCallback(() => {
-    const c = canvasRef.current;
-    if (!c) return;
-    drawPattern(c, type, color1, color2, size, rotation, opacity);
-  }, [type, color1, color2, size, rotation, opacity]);
+  const locksRef = useRef(locks);
+  useEffect(() => {
+    locksRef.current = locks;
+  }, [locks]);
+  const keepRef = useRef(prefs.keepSettings);
+  useEffect(() => {
+    keepRef.current = prefs.keepSettings;
+  }, [prefs.keepSettings]);
 
-  useEffect(() => { render(); }, [render]);
+  const select = useCallback(
+    (id: string, patch?: (cfg: PatternConfig) => Partial<PatternConfig>) => {
+      const next = getPattern(id);
+      if (!next) return;
+      setSaved((prev) => {
+        let base = prev.id === id || keepRef.current ? prev.config : configFor(next);
+        if (base !== prev.config) base = keepLocked(base, prev.config, locksRef.current);
+        return { id, config: patch ? { ...base, ...patch(base) } : base };
+      });
+      setRecents((r) => [id, ...r.filter((x) => x !== id)].slice(0, 24));
+    },
+    [setSaved, setRecents],
+  );
 
-  const randomize = () => {
-    const types: PatternType[] = ['grid','hexagons','triangles','circles','chevron','diamonds','waves','dots'];
-    const schemes: ColorScheme[] = ['violet','ocean','sunset','forest','mono','candy','fire'];
-    setType(types[Math.floor(Math.random() * types.length)]);
-    setScheme(schemes[Math.floor(Math.random() * schemes.length)]);
-    setSize(Math.floor(Math.random() * 60) + 20);
-    setRotation(Math.floor(Math.random() * 45));
-    setOpacity(Math.floor(Math.random() * 40) + 60);
+  const list = useMemo(
+    () => filterPatterns(PATTERNS, { filter: prefs.filter, query, sort: prefs.sort, favorites, recents }),
+    [prefs.filter, query, prefs.sort, favorites, recents],
+  );
+  const listRef = useRef(list);
+  useEffect(() => {
+    listRef.current = list;
+  }, [list]);
+
+  /** Previous / next within what the gallery shows (or the whole library if that is empty). */
+  const idRef = useRef(saved.id);
+  useEffect(() => {
+    idRef.current = saved.id;
+  }, [saved.id]);
+  const step = useCallback(
+    (dir: 1 | -1) => {
+      const source = listRef.current.length ? listRef.current : PATTERNS;
+      const i = source.findIndex((p) => p.id === idRef.current);
+      const next = source[i < 0 ? 0 : (i + dir + source.length) % source.length];
+      if (next.id !== idRef.current) {
+        idRef.current = next.id; // fast repeated key presses keep advancing
+        select(next.id);
+      }
+    },
+    [select],
+  );
+
+  /** Inspire me: random pattern with random settings; locked settings stay. */
+  const inspire = () => {
+    const source = list.length > 1 ? list : PATTERNS;
+    let next = pick(source);
+    while (source.length > 1 && next.id === def.id) next = pick(source);
+    select(next.id, (cfg) => randomSettings(cfg, locks));
   };
 
-  const download = (format: 'png' | 'svg') => {
-    const c = canvasRef.current!;
-    if (format === 'png') {
-      const a = document.createElement('a');
-      a.href = c.toDataURL('image/png');
-      a.download = 'pattern.png';
-      a.click();
-    } else {
-      // Wrap canvas in SVG image
-      const dataUrl = c.toDataURL('image/png');
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"><image href="${dataUrl}" width="${CANVAS_SIZE}" height="${CANVAS_SIZE}"/></svg>`;
-      const blob = new Blob([svg], { type: 'image/svg+xml' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'pattern.svg';
-      a.click();
+  const toggleFavorite = useCallback(
+    (id: string) => setFavorites((f) => (f.includes(id) ? f.filter((x) => x !== id) : [id, ...f])),
+    [setFavorites],
+  );
+
+  const openFullscreen = useCallback(
+    (id: string) => {
+      select(id);
+      setFullscreen(true);
+    },
+    [select],
+  );
+
+  const pickFromGallery = useCallback((id: string) => select(id), [select]);
+
+  // ← / → step through the gallery (not while typing or while the preview handles keys)
+  useEffect(() => {
+    if (fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'ArrowRight') step(1);
+      if (e.key === 'ArrowLeft') step(-1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen, step]);
+
+  const runExport = async (action: ExportAction) => {
+    const name = safeFileName(def.name);
+    switch (action) {
+      case 'png':
+        setBusy(true);
+        try {
+          await downloadPng(fullSvg(def, config, size, 'p'), size.w, size.h, `${name}-${size.w}x${size.h}.png`);
+          toast.success('PNG downloaded');
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : 'Could not make the PNG');
+        } finally {
+          setBusy(false);
+        }
+        return;
+      case 'svg':
+        downloadText(fullSvg(def, config, size, 'p'), `${name}-${size.w}x${size.h}.svg`, 'image/svg+xml');
+        return toast.success('SVG downloaded');
+      case 'tile':
+        downloadText(tileSvg(def, config), `${name}-tile-${repeat.w}x${repeat.h}.svg`, 'image/svg+xml');
+        return toast.success('Seamless tile downloaded');
+      case 'copy-svg':
+        return copyAndTell(fullSvg(def, config, size, 'p'), 'SVG markup');
+      case 'copy-css':
+        return copyAndTell(toCss(def, config), 'CSS');
+      case 'copy-uri':
+        return copyAndTell(toDataUri(fullSvg(def, config, null, 'p')), 'data URI');
+      case 'copy-react':
+        return copyAndTell(toReact(def, config), 'React component');
     }
   };
 
-  const PATTERN_TYPES: { id: PatternType; label: string; icon: string }[] = [
-    { id: 'hexagons',  label: 'Hexagons',  icon: '⬡' },
-    { id: 'grid',      label: 'Grid',      icon: '▦' },
-    { id: 'dots',      label: 'Dots',      icon: '⠿' },
-    { id: 'circles',   label: 'Circles',   icon: '◯' },
-    { id: 'triangles', label: 'Triangles', icon: '△' },
-    { id: 'diamonds',  label: 'Diamonds',  icon: '◇' },
-    { id: 'chevron',   label: 'Chevron',   icon: '∧' },
-    { id: 'waves',     label: 'Waves',     icon: '∿' },
-  ];
+  const canvasSvg = useMemo(() => fullSvg(def, config, size, 'main'), [def, config, size]);
+  const mine = useMemo(() => ({ background: config.background, colors: config.colors, invert: config.invert }), [config.background, config.colors, config.invert]);
+  const index = list.findIndex((p) => p.id === def.id);
+  const favorite = favorites.includes(def.id);
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16">
+    <div className="w-full">
       <SEOHelmet
-        title="Pattern Generator — Geometric SVG Pattern Maker"
-        description="Create beautiful geometric patterns — hexagons, grids, waves, diamonds and more. Export as PNG or SVG. Free and browser-based."
+        title={`SVG Pattern Generator — ${PATTERNS.length} Seamless Background Patterns`}
+        description={`${PATTERNS.length} free seamless SVG patterns in ${CATEGORIES.length} collections: triangles, hexagons, waves, plaid, Japanese, pixel art, Memphis and more. Change colours, size, rotation, stroke and spacing, then download SVG or PNG or copy CSS, a data URI or React code.`}
       />
-
-      <div className="text-center space-y-3">
-        <div className="w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-2xl flex items-center justify-center mx-auto transform rotate-1">
-          <Shapes className="w-8 h-8 text-orange-600 dark:text-orange-400" />
-        </div>
-        <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white">Pattern Generator</h1>
-        <p className="text-gray-500 dark:text-gray-400 max-w-xl mx-auto">
-          Create stunning geometric patterns — hexagons, grids, waves, and more. Export as PNG or SVG.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Canvas Preview */}
-        <div className="lg:col-span-2">
-          <Card className="p-4 dark:bg-gray-800/50 overflow-hidden">
-            <canvas
-              ref={canvasRef}
-              width={CANVAS_SIZE}
-              height={CANVAS_SIZE}
-              className="w-full rounded-xl object-contain"
-              style={{ aspectRatio: '1/1' }}
-            />
-          </Card>
-        </div>
-
-        {/* Controls */}
-        <div className="space-y-4">
-          <Card className="p-5 dark:bg-gray-800/50">
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Pattern Type</h3>
-            <div className="grid grid-cols-2 gap-1.5">
-              {PATTERN_TYPES.map(p => (
-                <button key={p.id} onClick={() => setType(p.id)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all ${type === p.id ? 'bg-orange-500 text-white shadow-lg shadow-orange-400/20' : 'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-orange-50 dark:hover:bg-orange-900/20'}`}>
-                  <span className="text-base">{p.icon}</span> {p.label}
+      <div ref={editorRef}>
+        <Editor
+          tabs={[
+            {
+              id: 'styles',
+              label: 'Styles',
+              icon: Grid3x3,
+              content: (
+                <Gallery
+                  list={list}
+                  selectedId={def.id}
+                  filter={prefs.filter}
+                  onFilter={(f) => setPref('filter', f)}
+                  sort={prefs.sort}
+                  onSort={(s) => setPref('sort', s)}
+                  query={query}
+                  onQuery={setQuery}
+                  favorites={favorites}
+                  recents={recents}
+                  onSelect={pickFromGallery}
+                  onFavorite={toggleFavorite}
+                  onFullscreen={openFullscreen}
+                  useMine={prefs.useMine}
+                  onUseMine={() => setPref('useMine', !prefs.useMine)}
+                  mine={mine}
+                />
+              ),
+            },
+            {
+              id: 'customize',
+              label: 'Adjust',
+              icon: SlidersHorizontal,
+              content: (
+                <CustomizePanel
+                  def={def}
+                  config={config}
+                  update={update}
+                  onRandomize={() => update(randomSettings(config, locks))}
+                  onReset={() => setSaved((prev) => ({ ...prev, config: configFor(def) }))}
+                  keepSettings={prefs.keepSettings}
+                  onKeepSettings={() => setPref('keepSettings', !prefs.keepSettings)}
+                  locks={locks}
+                  onLock={toggleLock}
+                />
+              ),
+            },
+            {
+              id: 'colours',
+              label: 'Colours',
+              icon: Palette,
+              content: (
+                <ColoursPanel
+                  def={def}
+                  config={config}
+                  update={update}
+                  onShuffle={() => {
+                    const r = randomSettings(config);
+                    update({ background: r.background, colors: r.colors });
+                  }}
+                  locked={locks.colors}
+                  onLock={() => toggleLock('colors')}
+                  onResetColours={() => {
+                    const d = configFor(def);
+                    update({ background: d.background, colors: d.colors, invert: false, opacity: 100, bgOpacity: 100 });
+                  }}
+                />
+              ),
+            },
+            {
+              id: 'export',
+              label: 'Export',
+              icon: FileDown,
+              content: (
+                <ExportPanel
+                  config={config}
+                  update={update}
+                  size={size}
+                  onSize={(s) => setPrefs((p) => ({ ...p, exportW: s.w, exportH: s.h }))}
+                  onExport={runExport}
+                  busy={busy}
+                  tileSize={repeat}
+                />
+              ),
+            },
+          ]}
+          aspect={size.w / size.h}
+          toolbar={
+            <>
+              <div className="inline-flex items-center gap-1">
+                <button type="button" onClick={() => step(-1)} className={cn(toolbarSecondary, 'px-2.5')} aria-label="Previous pattern" title="Previous pattern (←)">
+                  <ChevronLeft className="w-4 h-4" />
                 </button>
-              ))}
-            </div>
-          </Card>
-
-          <Card className="p-5 dark:bg-gray-800/50">
-            <h3 className="font-semibold text-gray-900 dark:text-white mb-4">Style</h3>
-            <div className="space-y-4">
-              {/* Color Scheme */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-2 block uppercase tracking-wide">Color Scheme</label>
-                <div className="grid grid-cols-4 gap-1">
-                  {(Object.keys(COLOR_SCHEMES) as Exclude<ColorScheme,'custom'>[]).map(s => (
-                    <button key={s} onClick={() => setScheme(s)}
-                      className={`h-7 rounded-lg transition-all border-2 ${scheme === s ? 'border-gray-900 dark:border-white scale-110' : 'border-transparent'}`}
-                      title={s}
-                      style={{ background: `linear-gradient(135deg, ${COLOR_SCHEMES[s][0]}, ${COLOR_SCHEMES[s][1]})` }} />
-                  ))}
-                </div>
-                {/* Custom colors */}
-                <div className="flex gap-2 mt-2">
-                  <label className="flex items-center gap-1 flex-1 text-xs text-gray-500">
-                    <input type="color" value={customColor1} onChange={e => { setCustomColor1(e.target.value); setScheme('custom'); }} className="w-7 h-7 rounded cursor-pointer border-0 p-0" />
-                    Foreground
-                  </label>
-                  <label className="flex items-center gap-1 flex-1 text-xs text-gray-500">
-                    <input type="color" value={customColor2} onChange={e => { setCustomColor2(e.target.value); setScheme('custom'); }} className="w-7 h-7 rounded cursor-pointer border-0 p-0" />
-                    Background
-                  </label>
-                </div>
+                <button type="button" onClick={inspire} className={toolbarSecondary} title="Random pattern and settings (locked settings stay)">
+                  <Dices className="w-4 h-4" />
+                  <span className="hidden sm:inline">Inspire me</span>
+                </button>
+                <button type="button" onClick={() => step(1)} className={cn(toolbarSecondary, 'px-2.5')} aria-label="Next pattern" title="Next pattern (→)">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
               </div>
-
-              {/* Size */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Size: {size}px</label>
-                <input type="range" min="10" max="120" value={size} onChange={e => setSize(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-
-              {/* Rotation */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Rotation: {rotation}°</label>
-                <input type="range" min="0" max="90" value={rotation} onChange={e => setRotation(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-
-              {/* Opacity */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 mb-1 block">Opacity: {opacity}%</label>
-                <input type="range" min="10" max="100" value={opacity} onChange={e => setOpacity(+e.target.value)} className="w-full accent-orange-500" />
-              </div>
-            </div>
-          </Card>
-
-          <div className="grid grid-cols-2 gap-2">
-            <Button variant="secondary" onClick={randomize} className="gap-2">
-              <RefreshCw className="w-4 h-4" /> Shuffle
-            </Button>
-            <Button onClick={() => download('png')} className="gap-2 bg-orange-500 hover:bg-orange-600 text-white">
-              <Download className="w-4 h-4" /> PNG
-            </Button>
-          </div>
-          <Button variant="secondary" onClick={() => download('svg')} className="w-full gap-2">
-            <Download className="w-4 h-4" /> Export SVG
-          </Button>
-        </div>
+              <span className="hidden md:inline min-w-0 truncate text-sm">
+                <span className="font-semibold text-ft-ink dark:text-white">{def.name}</span>
+                <span className="text-gray-500 dark:text-gray-400">
+                  {' '}
+                  · {categoryName(def.category)}
+                  {index >= 0 && ` · ${index + 1}/${list.length}`}
+                </span>
+              </span>
+            </>
+          }
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={() => toggleFavorite(def.id)}
+                aria-pressed={favorite}
+                aria-label={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                title={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                className={cn(toolbarSecondary, 'px-2.5', favorite && 'border-ft-orange text-ft-orange dark:border-ft-orange dark:text-ft-orange')}
+              >
+                <Heart className={cn('w-4 h-4', favorite && 'fill-current')} />
+              </button>
+              <button type="button" onClick={() => setFullscreen(true)} className={cn(toolbarSecondary, 'px-2.5')} aria-label="Full-screen preview" title="Full-screen, desktop and mobile preview">
+                <Maximize2 className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={() => runExport('copy-css')} className={cn(toolbarSecondary, 'hidden sm:inline-flex')}>
+                <ClipboardCopy className="w-4 h-4" />
+                CSS
+              </button>
+              <button type="button" onClick={() => runExport('png')} disabled={busy} className={toolbarPrimary}>
+                <Download className="w-4 h-4" />
+                PNG
+              </button>
+            </>
+          }
+          canvas={
+            <div
+              role="img"
+              aria-label={`${def.name} pattern preview`}
+              className="absolute inset-0 [&>svg]:block [&>svg]:w-full [&>svg]:h-full"
+              style={config.transparent ? { backgroundImage: 'repeating-conic-gradient(#e5e7eb 0% 25%, #ffffff 0% 50%)', backgroundSize: '16px 16px' } : undefined}
+              // markup comes from fullSvg: generated geometry, validated colours, and an allow-list sanitiser
+              dangerouslySetInnerHTML={{ __html: canvasSvg }}
+            />
+          }
+          footer={`${size.w}×${size.h} px · repeats every ${repeat.w}×${repeat.h} px · ${def.slots} ${def.slots === 1 ? 'colour' : 'colours'} · made in your browser, nothing is uploaded`}
+        />
       </div>
+
+      {fullscreen && (
+        <FullscreenPreview def={def} config={config} mode={previewMode} onMode={setPreviewMode} onClose={() => setFullscreen(false)} onStep={step} />
+      )}
     </div>
   );
 }

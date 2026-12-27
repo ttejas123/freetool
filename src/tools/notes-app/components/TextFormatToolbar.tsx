@@ -70,7 +70,7 @@ export function TextFormatToolbar({ position, onApplyStyle, onAddComment }: Text
             icon={Wand2} 
             label="Improve writing" 
             onMouseDown={() => {}} 
-            className="text-purple-600 dark:text-purple-400"
+            className="text-brand-600 dark:text-brand-400"
           />
           <ActionButton 
             icon={CheckCircle2} 
@@ -91,7 +91,7 @@ export function TextFormatToolbar({ position, onApplyStyle, onAddComment }: Text
             <input 
               type="text" 
               placeholder="Ask AI to edit..." 
-              className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg py-1.5 pl-3 pr-10 text-xs focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition-all"
+              className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg py-1.5 pl-3 pr-10 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500/50 transition-all"
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-mono text-zinc-400 opacity-0 group-focus-within:opacity-100 transition-opacity">
               ^E

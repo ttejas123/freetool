@@ -180,34 +180,21 @@ export default function ImageCompressor() {
         title="Image Compressor - Optimize for Web"
         description="Compress JPG, PNG, and WebP images to a target file size. Fast, secure, and running entirely in your browser."
       />
-      <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 pb-16 px-4 font-sans">
-        {/* Header */}
-        <div className="text-center space-y-4">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full text-xs font-bold tracking-wider uppercase mb-2">
-            <Zap className="w-3 h-3" />
-            <span>Smart Optimization Engine</span>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Image <span className="text-blue-600">Compressor</span>
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 w-full mx-auto text-lg">
-            Squeeze your images without losing the magic. Target specific file sizes or use one-click presets.
-          </p>
-        </div>
+      <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 font-sans">
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Main Content */}
           <div className="lg:col-span-8 space-y-6">
             {!originalUrl ? (
-              <Card className="p-2 dark:bg-gray-800/40 border-dashed border-2 border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 transition-all duration-300">
+              <Card className="p-2 dark:bg-gray-800/40 border-dashed border-2 border-gray-200 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-500 transition-all duration-300">
                 <div
                   className="bg-gray-50 dark:bg-gray-900/50 rounded-2xl p-16 text-center cursor-pointer group"
                   onClick={() => fileInputRef.current?.click()}
                   onDrop={handleDrop}
                   onDragOver={(e) => e.preventDefault()}
                 >
-                  <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform group-hover:scale-110 transition-transform duration-300">
-                    <Upload className="w-10 h-10 text-blue-600 dark:text-blue-500" />
+                  <div className="w-20 h-20 bg-brand-100 dark:bg-brand-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform group-hover:scale-110 transition-transform duration-300">
+                    <Upload className="w-10 h-10 text-brand-600 dark:text-brand-500" />
                   </div>
                   <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Drop your image here</h3>
                   <p className="text-gray-500 dark:text-gray-400 max-w-xs mx-auto mb-6">
@@ -277,7 +264,7 @@ export default function ImageCompressor() {
                             <div className="text-center p-8 space-y-3">
                               {isProcessing ? (
                                 <div className="space-y-4">
-                                  <Loader className="w-10 h-10 text-blue-600 animate-spin mx-auto" />
+                                  <Loader className="w-10 h-10 text-brand-600 animate-spin mx-auto" />
                                   <p className="text-xs font-medium text-gray-400 uppercase tracking-widest animate-pulse">Processing...</p>
                                 </div>
                               ) : (
@@ -308,7 +295,7 @@ export default function ImageCompressor() {
           <div className="lg:col-span-4 space-y-6">
             <Card className="p-6 dark:bg-gray-800/40 border-none shadow-xl">
               <div className="flex items-center gap-2 mb-6">
-                <Settings2 className="w-5 h-5 text-blue-500" />
+                <Settings2 className="w-5 h-5 text-brand-500" />
                 <h3 className="font-bold text-gray-900 dark:text-white uppercase tracking-wider text-sm">Optimization Panel</h3>
               </div>
 
@@ -325,21 +312,21 @@ export default function ImageCompressor() {
                   <div className="space-y-3">
                     <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Quick Presets</label>
                     <div className="grid grid-cols-2 gap-2">
-                       <button onClick={() => applyPreset('whatsapp')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-left flex items-center gap-3 group">
-                         <Smartphone className="w-4 h-4 text-gray-400 group-hover:text-blue-500" />
-                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-blue-700 dark:group-hover:text-blue-300">WhatsApp</span>
+                       <button onClick={() => applyPreset('whatsapp')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all text-left flex items-center gap-3 group">
+                         <Smartphone className="w-4 h-4 text-gray-400 group-hover:text-brand-500" />
+                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-brand-700 dark:group-hover:text-brand-300">WhatsApp</span>
                        </button>
-                       <button onClick={() => applyPreset('email')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-left flex items-center gap-3 group">
-                         <Mail className="w-4 h-4 text-gray-400 group-hover:text-blue-500" />
-                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-blue-700 dark:group-hover:text-blue-300">Email</span>
+                       <button onClick={() => applyPreset('email')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all text-left flex items-center gap-3 group">
+                         <Mail className="w-4 h-4 text-gray-400 group-hover:text-brand-500" />
+                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-brand-700 dark:group-hover:text-brand-300">Email</span>
                        </button>
-                       <button onClick={() => applyPreset('thumbnail')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-left flex items-center gap-3 group">
-                         <Grid className="w-4 h-4 text-gray-400 group-hover:text-blue-500" />
-                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-blue-700 dark:group-hover:text-blue-300">Thumbnail</span>
+                       <button onClick={() => applyPreset('thumbnail')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all text-left flex items-center gap-3 group">
+                         <Grid className="w-4 h-4 text-gray-400 group-hover:text-brand-500" />
+                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-brand-700 dark:group-hover:text-brand-300">Thumbnail</span>
                        </button>
-                       <button onClick={() => applyPreset('hd')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all text-left flex items-center gap-3 group">
-                         <Monitor className="w-4 h-4 text-gray-400 group-hover:text-blue-500" />
-                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-blue-700 dark:group-hover:text-blue-300">HD (1080p)</span>
+                       <button onClick={() => applyPreset('hd')} className="p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all text-left flex items-center gap-3 group">
+                         <Monitor className="w-4 h-4 text-gray-400 group-hover:text-brand-500" />
+                         <span className="text-xs font-bold text-gray-600 dark:text-gray-400 italic group-hover:not-italic group-hover:text-brand-700 dark:group-hover:text-brand-300">HD (1080p)</span>
                        </button>
                     </div>
                   </div>
@@ -349,7 +336,7 @@ export default function ImageCompressor() {
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <label htmlFor="target-size" className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Target Size</label>
-                        <span className="text-xs font-black text-blue-600">{settings.targetSizeKB} KB</span>
+                        <span className="text-xs font-black text-brand-600">{settings.targetSizeKB} KB</span>
                       </div>
                       <input
                         id="target-size"
@@ -359,7 +346,7 @@ export default function ImageCompressor() {
                         step="50"
                         value={settings.targetSizeKB}
                         onChange={(e) => setSettings({ ...settings, targetSizeKB: Number(e.target.value) })}
-                        className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg accent-blue-600 appearance-none cursor-pointer"
+                        className="w-full h-1.5 bg-gray-200 dark:bg-gray-700 rounded-lg accent-brand-600 appearance-none cursor-pointer"
                       />
                     </div>
 
@@ -370,7 +357,7 @@ export default function ImageCompressor() {
                           id="format-select"
                           value={settings.format}
                           onChange={(e) => setSettings({ ...settings, format: e.target.value as any })}
-                          className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs font-medium focus:ring-2 focus:ring-blue-500 outline-none"
+                          className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-2 text-xs font-medium focus:ring-2 focus:ring-brand-500 outline-none"
                         >
                           <option value="auto">Auto (Best)</option>
                           <option value="webp">WebP</option>
@@ -382,7 +369,7 @@ export default function ImageCompressor() {
                          <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Smart Mode</label>
                          <button 
                             onClick={() => setSettings({...settings, autoOptimize: !settings.autoOptimize})}
-                            className={`w-full p-2 rounded-lg text-xs font-bold border transition-all ${settings.autoOptimize ? 'bg-blue-600 text-white border-blue-600' : 'bg-transparent text-gray-400 border-gray-200 dark:border-gray-700'}`}
+                            className={`w-full p-2 rounded-lg text-xs font-bold border transition-all ${settings.autoOptimize ? 'bg-brand-600 text-white border-brand-600' : 'bg-transparent text-gray-400 border-gray-200 dark:border-gray-700'}`}
                          >
                             {settings.autoOptimize ? 'Enabled' : 'Disabled'}
                          </button>
@@ -395,7 +382,7 @@ export default function ImageCompressor() {
                     <Button
                       onClick={compressImage}
                       disabled={isProcessing}
-                      className="w-full py-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm uppercase tracking-[2px] shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98]"
+                      className="w-full py-6 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-black text-sm uppercase tracking-[2px] shadow-2xl transition-all hover:scale-[1.02] active:scale-[0.98]"
                     >
                       {isProcessing ? (
                         <div className="flex items-center gap-3">
@@ -424,11 +411,11 @@ export default function ImageCompressor() {
               )}
             </Card>
 
-            <div className="p-6 bg-blue-50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/30">
-               <h4 className="text-[10px] font-bold text-blue-900 dark:text-blue-200 uppercase tracking-widest mb-2 flex items-center gap-2">
+            <div className="p-6 bg-brand-50 dark:bg-brand-900/10 rounded-2xl border border-brand-100 dark:border-brand-900/30">
+               <h4 className="text-[10px] font-bold text-brand-900 dark:text-brand-200 uppercase tracking-widest mb-2 flex items-center gap-2">
                  <CheckCircle2 className="w-3.5 h-3.5" /> High Performance
                </h4>
-               <p className="text-xs text-blue-700 dark:text-blue-400 leading-relaxed">
+               <p className="text-xs text-brand-700 dark:text-brand-400 leading-relaxed">
                  We use **OffscreenCanvas** and **Web Workers** to ensure your browser stays responsive even while processing large images.
                </p>
             </div>

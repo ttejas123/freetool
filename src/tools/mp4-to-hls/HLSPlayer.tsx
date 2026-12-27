@@ -177,13 +177,13 @@ export function HLSPlayer() {
     <div className="w-full flex flex-col items-center">
       {!hasFolder && !error ? (
         <div 
-          className="w-full bg-gray-50 dark:bg-gray-900/50 rounded-2xl p-16 text-center cursor-pointer border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500 transition-colors"
+          className="w-full bg-gray-50 dark:bg-gray-900/50 rounded-2xl p-16 text-center cursor-pointer border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-brand-500 dark:hover:border-brand-500 transition-colors"
           onClick={() => fileInputRef.current?.click()}
           onDrop={handleDrop}
           onDragOver={(e) => e.preventDefault()}
         >
-          <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform hover:scale-110 transition-transform duration-300">
-            <FolderUp className="w-10 h-10 text-blue-600 dark:text-blue-500" />
+          <div className="w-20 h-20 bg-brand-100 dark:bg-brand-900/20 rounded-3xl flex items-center justify-center mx-auto mb-6 transform hover:scale-110 transition-transform duration-300">
+            <FolderUp className="w-10 h-10 text-brand-600 dark:text-brand-500" />
           </div>
           <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Upload HLS Folder</h3>
           <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto mb-6 leading-relaxed">
@@ -215,7 +215,7 @@ export function HLSPlayer() {
         multiple 
       />
 
-      <div className={`w-full overflow-hidden rounded-2xl shadow-2xl bg-black relative transition-all duration-500 ${hasFolder ? 'h-auto opacity-100 ring-4 ring-blue-500/20' : 'h-0 opacity-0 pointer-events-none'}`}>
+      <div className={`w-full overflow-hidden rounded-2xl shadow-2xl bg-black relative transition-all duration-500 ${hasFolder ? 'h-auto opacity-100 ring-4 ring-brand-500/20' : 'h-0 opacity-0 pointer-events-none'}`}>
         <video 
           ref={videoRef} 
           controls 

@@ -15,13 +15,15 @@ import {
 } from '@/lib/toolStats';
 import { toast } from '@/store/toastStore';
 import { trackPageView } from '@/lib/analytics';
-import { getSearchResults } from '@/utils/search';
+import { useToolSearch } from '@/utils/searchAi';
+import { CorrectedNote } from '@/components/layout/SearchPanel';
 import { ArrowDot } from '@/components/home/StudioSections';
 import { ToolArt } from '@/components/home/ToolArt';
+import { TaskSearch } from '@/components/home/TaskSearch';
 
 /*
  * /tools: every tool as a big illustrated card (the home page's original card design),
- * with category chips, search and sort. Opened from "+N more tools" on the home page.
+ * with category tabs, search (the hero, TaskSearch) and sort. Opened from "+N more tools" on the home page.
  */
 
 /** Card tones: the first card is ink, the rest cycle through the pastels. */
@@ -157,9 +159,11 @@ export const ToolsDirectory = () => {
     []
   );
 
+  const outcome = useToolSearch(searchTerm, toolRegistry, !!searchTerm);
+
   const tools = useMemo(() => {
     const term = searchTerm.trim();
-    let list = term ? getSearchResults(term, toolRegistry).map((r) => r.tool) : toolRegistry;
+    let list = term ? outcome.results.map((r) => r.tool) : toolRegistry;
     if (category !== 'All') list = list.filter((t) => t.category === category);
     if (term) return list; // keep search relevance order
     // same numbers the cards show: live stats when loaded, otherwise the per-tool fallback
@@ -173,67 +177,51 @@ export const ToolsDirectory = () => {
       return [...list].sort((a, b) => views(b) + upvotes(b) * 5 - (views(a) + upvotes(a) * 5) || newer(a, b));
     if (sortBy === 'upvotes') return [...list].sort((a, b) => upvotes(b) - upvotes(a) || views(b) - views(a) || newer(a, b));
     return [...list].sort(newer); // newest first
-  }, [searchTerm, category, sortBy, metrics]);
+  }, [searchTerm, outcome, category, sortBy, metrics]);
 
   return (
-    <div className="pt-28 md:pt-36 pb-28">
+    <div className="pb-28">
+      <TaskSearch
+        value={searchTerm}
+        onChange={setSearchTerm}
+        best={outcome.results[0]}
+        onSubmit={() => document.getElementById('tools-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      />
+
       <section className="mx-auto max-w-[1920px] px-3 md:px-4">
-        {/* Hero: big two-line title, tagline bottom-right */}
-        <div className="mb-10 md:mb-12 px-1 md:px-2 flex flex-col md:flex-row md:items-end justify-between gap-4 anim-fade-up">
-          <h1 className="text-6xl md:text-[88px] font-medium tracking-[-0.05em] leading-[0.95] text-gray-900 dark:text-white">
-            Every tool.
-            <br />
-            All free.
-          </h1>
-          <p className="text-base md:text-lg text-gray-500 dark:text-gray-400 md:pb-2">No logins, no uploads, no ads in your way.</p>
-        </div>
-
-        {/* Big search pill */}
-        <form
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            document.getElementById('tools-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-          className="relative mb-6 md:mb-8"
-        >
-          <input
-            type="search"
-            placeholder={`Search ${toolRegistry.length}+ tools — JSON, PDF, QR, colours…`}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            aria-label="Search tools"
-            className="w-full h-12 md:h-14 pl-5 md:pl-6 pr-14 md:pr-16 bg-ft-mist dark:bg-white/5 border border-transparent dark:border-white/10 rounded-full text-[15px] md:text-base text-ft-ink dark:text-white placeholder:text-ft-purple/90 dark:placeholder:text-ft-violet focus:outline-none focus:ring-2 focus:ring-ft-purple/25 transition-shadow [&::-webkit-search-cancel-button]:hidden"
-          />
-          <button
-            type="submit"
-            aria-label="Search"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 md:w-11 md:h-11 rounded-full bg-ft-purple text-white flex items-center justify-center transition-transform hover:scale-105"
-          >
-            <Search className="w-4 h-4 md:w-[18px] md:h-[18px]" />
-          </button>
-        </form>
-
-        {/* Category chips */}
-        <div className="flex gap-2.5 overflow-x-auto hide-scrollbar pb-1 mb-2 px-1 md:px-0">
-          {[{ name: 'All' }, ...categories].map((cat) => {
-            const active = category === cat.name;
-            return (
-              <button
-                key={cat.name}
-                type="button"
-                onClick={() => setCategory(cat.name)}
-                aria-pressed={active}
-                className={`shrink-0 px-5 py-2.5 rounded-full text-[14px] md:text-[15px] font-medium transition-colors ${
-                  active
-                    ? 'bg-ft-ink text-white dark:bg-white dark:text-ft-ink'
-                    : 'bg-gray-100 dark:bg-white/5 text-gray-800 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'
-                }`}
-              >
-                {cat.name === 'All' ? 'All tools' : cat.name}
-              </button>
-            );
-          })}
+        {/* Categories: large words with room around them; one swipeable line on phones */}
+        <div className="-mx-3 md:-mx-4 px-4 md:px-6 pt-6 md:pt-12 pb-10 md:pb-20 overflow-x-auto md:overflow-visible hide-scrollbar">
+          <div className="flex w-max md:w-auto md:flex-wrap gap-x-7 md:gap-x-10 2xl:gap-x-14 md:gap-y-5 2xl:gap-y-7">
+            {[{ name: 'All', count: toolRegistry.length }, ...categories].map((cat) => {
+              const active = category === cat.name;
+              return (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={(e) => {
+                    setCategory(cat.name);
+                    e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                  }}
+                  aria-pressed={active}
+                  className={`group shrink-0 flex items-start text-[1.65rem] md:text-[clamp(1.9rem,2.5vw,3.25rem)] font-light tracking-[-0.045em] leading-[1.25] transition-colors duration-300 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current ${
+                    active ? 'text-gray-900 dark:text-white' : 'text-gray-400 dark:text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                  }`}
+                >
+                  <span
+                    className={`bg-[linear-gradient(currentColor,currentColor)] bg-no-repeat bg-[position:0_100%] transition-[background-size] duration-500 motion-reduce:transition-none ${
+                      active ? 'bg-[length:100%_1px]' : 'bg-[length:0%_1px]'
+                    }`}
+                  >
+                    {cat.name === 'All' ? 'All tools' : cat.name}
+                  </span>
+                  {/* always takes its space, so nothing moves when the choice changes */}
+                  <span className={`ml-1.5 mt-1 w-[2ch] text-left text-xs md:text-sm tracking-normal tabular-nums transition-opacity duration-300 ${active ? '' : 'opacity-0 group-hover:opacity-100'}`}>
+                    {cat.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Sticky bar: stays under the header while scrolling through the cards */}
@@ -248,6 +236,7 @@ export const ToolsDirectory = () => {
             <p className="text-xs text-gray-500 mt-0.5">
               {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
             </p>
+            {tools.length > 0 && <CorrectedNote corrected={outcome.corrected} className="mt-0.5" />}
           </div>
           <div className="flex items-center gap-2">
             <div className="relative">
@@ -288,7 +277,7 @@ export const ToolsDirectory = () => {
                 <Search className="w-7 h-7 text-gray-400" />
               </div>
               <h3 className="text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white mb-2">No tools found</h3>
-              <p className="text-sm text-gray-500 dark:text-gray-400">Try a broader term or another category.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Try describing the task in other words, or another category.</p>
             </div>
           )}
         </div>

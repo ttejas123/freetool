@@ -2,10 +2,8 @@
 
 import React, { useState, useCallback, useEffect, useRef, Suspense } from 'react';
 import { SEOHelmet } from '@/components/SEOHelmet';
-import { toolRegistry } from '@/tools/toolRegistry';
 
 const Editor = React.lazy(() => import('@monaco-editor/react'));
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { 
   Play, 
   Plus,
@@ -54,7 +52,6 @@ export default function JavaScriptRunner() {
   const [exeTime, setExeTime] = useState(0);
   const [isFocusMode, setIsFocusMode] = useState(false);
 
-  const tool = toolRegistry.find(t => t.id === 'js-compiler')!;
   const activeFile = files.find(f => f.id === activeFileId) || files[0];
   const isResizing = useRef(false);
 
@@ -269,8 +266,7 @@ export default function JavaScriptRunner() {
         description="Professional-grade JavaScript editor with modern Result Pane design, Monaco engine, and resizable workspace. 100% private."
       />
 
-      <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 px-4">
-        <Breadcrumbs />
+      <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
         
         {!isMounted ? (
           <div className="w-full h-[800px] flex items-center justify-center bg-gray-50 dark:bg-gray-900 rounded-[1.5rem] border border-dashed border-gray-300 dark:border-gray-700">
@@ -281,21 +277,6 @@ export default function JavaScriptRunner() {
           </div>
         ) : (
           <>
-            {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-brand-500/20">
-               <tool.icon className="w-3 h-3" />
-               <span>Professional Dev Tools</span>
-            </div>
-            <h1 className="text-4xl font-black text-gray-900 dark:text-white">
-               JavaScript <span className="text-brand-500">IDE Pro</span>
-            </h1>
-            <p className="text-gray-500 dark:text-gray-400 font-medium">
-               A high-performance environment with real-time console output and modern Result Pane.
-            </p>
-          </div>
-        </div>
 
         <div 
           onClick={() => !isFocusMode && setIsFocusMode(true)}

@@ -48,7 +48,7 @@ export default function BlockEditor() {
                 <Home size={18} />
               </button>
               <h1 className="text-lg font-bold flex items-center gap-2">
-                <span className="bg-gradient-to-br from-indigo-500 to-purple-600 bg-clip-text text-transparent">NoteSpace</span>
+                <span className="bg-gradient-to-br from-brand-500 to-brand-600 bg-clip-text text-transparent">NoteSpace</span>
               </h1>
             </div>
             <div className="flex items-center gap-2">
@@ -56,14 +56,14 @@ export default function BlockEditor() {
                 onClick={toggleCommentSidebar}
                 className={`p-2 rounded-md transition-colors flex items-center gap-2 ${
                   isCommentSidebarOpen 
-                    ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400' 
+                    ? 'bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400' 
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-500'
                 }`}
                 title="Toggle Comments"
               >
                 <MessageSquare size={18} />
                 {activePage.comments && activePage.comments.filter(c => !c.isResolved).length > 0 && (
-                  <span className="text-xs font-bold bg-indigo-500 text-white px-1.5 h-4 flex items-center justify-center rounded-full">
+                  <span className="text-xs font-bold bg-brand-500 text-white px-1.5 h-4 flex items-center justify-center rounded-full">
                     {activePage.comments.filter(c => !c.isResolved).length}
                   </span>
                 )}

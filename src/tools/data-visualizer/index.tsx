@@ -12,6 +12,8 @@ import { DataTable } from './components/DataTable';
 import { DataCharts } from './components/DataCharts';
 import { useToolStore } from '../../store/toolStore';
 import { ToolChainer } from '../../components/ToolChainer';
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { useToastStore } from '../../store/toastStore';
 
 export default function DataVisualizer() {
   const currentInput = useToolStore(state => state.currentInput);
@@ -26,6 +28,24 @@ export default function DataVisualizer() {
   const [view, setView] = useState<'table' | 'chart'>('table');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // chart colours sent from the Colour Palette tool
+  const [chartColors, setChartColors] = useState<string[]>([]);
+  useHandoff('data-visualizer', async (h) => {
+    if (h.text) {
+      // a table sent from Data Converter (CSV)
+      setInput(h.text);
+      const result = await parseData(h.text);
+      if (result.error) setError(result.error);
+      else {
+        setData(result.data);
+        setColumns(result.columns);
+      }
+      return;
+    }
+    if (!h.colors.length) return;
+    setChartColors(h.colors);
+    useToastStore.getState().addToast('Charts now use your palette from Colour Palette.', 'success');
+  });
 
   const processFile = (file: File) => {
     setIsLoading(true);
@@ -126,17 +146,13 @@ export default function DataVisualizer() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6 animate-in fade-in duration-500">
       <SEOHelmet 
         title="Free JSON & CSV Data Visualizer Online" 
         description="Visualize, filter, and chart JSON and CSV datasets directly in your browser without uploading." 
       />
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Data Visualizer</h1>
-          <p className="mt-1 text-gray-500">Transform JSON/CSV into tables and charts.</p>
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.length > 0 && (
             <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1 mr-4">
@@ -227,7 +243,7 @@ export default function DataVisualizer() {
           {view === 'table' ? (
              <DataTable data={data} columns={columns} />
           ) : (
-             <DataCharts data={data} columns={columns} />
+             <DataCharts data={data} columns={columns} colors={chartColors} onResetColors={() => setChartColors([])} />
           )}
         </div>
       )}

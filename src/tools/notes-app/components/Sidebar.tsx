@@ -58,7 +58,7 @@ export function Sidebar() {
                 onClick={() => setActivePage(page.id)}
               >
                 <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                  <div className={`p-1 rounded ${activePageId === page.id ? 'text-indigo-500' : 'text-zinc-400'}`}>
+                  <div className={`p-1 rounded ${activePageId === page.id ? 'text-brand-500' : 'text-zinc-400'}`}>
                     <PageIcon iconName={page.icon} className="w-4 h-4" />
                   </div>
                   <span className="truncate text-sm font-medium">{page.title}</span>

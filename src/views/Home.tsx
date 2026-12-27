@@ -2,8 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { toolRegistry, type RegistryTool } from '../tools/toolRegistry';
-import { PinOff, ArrowUpRight } from 'lucide-react';
-import { useSearchParams } from 'next/navigation';
+import { ArrowUpRight } from 'lucide-react';
 import {
   fetchAllToolMetrics,
   getCachedMetrics,
@@ -15,47 +14,22 @@ import { toast } from '../store/toastStore';
 import { trackPageView } from '../lib/analytics';
 import { UpcomingTools } from '../components/home/UpcomingTools';
 import {
-  ToolsBento,
   ServicesRow,
   StudioStatement,
-  Eyebrow,
   Reveal,
 } from '../components/home/StudioSections';
 import { PopularTools } from '../components/home/PopularTools';
 import { AllTools } from '../components/home/AllTools';
 import { WhyFreeTool } from '../components/home/WhyFreeTool';
 import { HeroCollage } from '../components/home/HeroCollage';
+import { TodayInTech } from '../components/home/TodayInTech';
+import { BrowserWindow } from '../components/home/BrowserWindow';
+import { YourTools } from '../components/home/YourTools';
+import { FromTheBlog } from '../components/home/FromTheBlog';
+import type { BlogSummary } from '../data/blogs';
 import { HeroTitle, HeroWordmark } from '../components/home/HeroWordmark';
 
-/** Each category gets one of the studio pastels, so a tool's colour is stable everywhere. */
-const PASTEL_BY_CATEGORY = ['bg-ft-lavender', 'bg-ft-lime', 'bg-ft-pink', 'bg-ft-sky', 'bg-ft-yellow'];
-const categoryOrder = Array.from(new Set(toolRegistry.map((t) => t.category)));
-const pastelFor = (category: string) =>
-  PASTEL_BY_CATEGORY[Math.max(categoryOrder.indexOf(category), 0) % PASTEL_BY_CATEGORY.length];
-
-
-/** Compact row used for pinned and recent tools. */
-const MiniToolLink = ({ tool, children }: { tool: RegistryTool; children?: React.ReactNode }) => (
-  <div className="relative group">
-    <a
-      href={`/${tool.path}`}
-      className="flex items-center gap-4 p-3 pr-4 rounded-[14px] bg-white dark:bg-[#0A0A0A] border border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white/40 transition-colors h-full"
-    >
-      <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center text-ft-ink ${pastelFor(tool.category)}`}>
-        <tool.icon className="w-4 h-4" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{tool.name}</div>
-        <Eyebrow className="text-gray-500">{tool.category}</Eyebrow>
-      </div>
-    </a>
-    {children}
-  </div>
-);
-
-export const Home = () => {
-  const searchParams = useSearchParams();
-
+export const Home = ({ posts }: { posts: BlogSummary[] }) => {
   const [mounted, setMounted] = useState(false);
   const [metrics, setMetrics] = useState<Record<string, ToolMetric>>({});
   const [recentTools, setRecentTools] = useState<RegistryTool[]>([]);
@@ -85,7 +59,7 @@ export const Home = () => {
     }, 0);
 
     return () => clearTimeout(timer);
-  }, [searchParams]);
+  }, []);
 
   useEffect(() => {
     trackPageView('/');
@@ -93,9 +67,9 @@ export const Home = () => {
 
   // Old links searched on the home page (/?search=…); searching now lives on /tools.
   useEffect(() => {
-    const q = searchParams.get('search');
+    const q = new URLSearchParams(window.location.search).get('search');
     if (q) window.location.replace(`/tools?search=${encodeURIComponent(q)}`);
-  }, [searchParams]);
+  }, []);
 
   const handleTogglePin = (toolId: string) => {
     try {
@@ -157,7 +131,7 @@ export const Home = () => {
           <HeroWordmark>
             <HeroTitle />
             <p className="mt-6 text-lg md:text-xl text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1">
-              Free, private, instant.
+              Create. Convert. Optimize
             </p>
           </HeroWordmark>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 anim-fade-up anim-delay-2">
@@ -187,53 +161,30 @@ export const Home = () => {
 
       {/* Pinned & recent */}
       {mounted && (pinnedTools.length > 0 || recentTools.length > 0) && (
-        <section className="container mx-auto px-6 mb-24 grid gap-10 md:grid-cols-2 anim-fade-up">
-          {pinnedTools.length > 0 && (
-            <div>
-              <Eyebrow className="block mb-4 text-gray-500">Pinned</Eyebrow>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {pinnedTools.map((tool) => (
-                  <MiniToolLink key={`pinned-${tool.id}`} tool={tool}>
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        handleTogglePin(tool.id);
-                      }}
-                      className="absolute top-1/2 -translate-y-1/2 right-3 p-1.5 rounded-md text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-white/5 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
-                      aria-label={`Unpin ${tool.name}`}
-                    >
-                      <PinOff className="w-4 h-4" />
-                    </button>
-                  </MiniToolLink>
-                ))}
-              </div>
-            </div>
-          )}
-          {recentTools.length > 0 && (
-            <div>
-              <Eyebrow className="block mb-4 text-gray-500">Recently used</Eyebrow>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {recentTools.slice(0, 4).map((tool) => (
-                  <MiniToolLink key={`recent-${tool.id}`} tool={tool} />
-                ))}
-              </div>
-            </div>
-          )}
-        </section>
+        <YourTools recent={recentTools} pinned={pinnedTools} onUnpin={handleTogglePin} />
       )}
-
-      <ToolsBento />
-
-      <ServicesRow />
-
-      <StudioStatement categories={categories.map((c) => c.name).sort()} onPick={pickCategory} />
-
-      <PopularTools tools={rankedTools.slice(0, 4)} />
 
       <AllTools allTools={rankedTools} />
 
-      <section className="mx-auto max-w-[1920px] px-3 md:px-4 mb-32">
-        {/* Missing something? */}
+      <ServicesRow />
+
+      {/* from here on, busy sections (giant words, pictures, icons, colour) take turns with calm ones */}
+      <WhyFreeTool />
+
+      <PopularTools tools={rankedTools.slice(0, 4)} />
+
+      <TodayInTech />
+
+      <StudioStatement categories={categories.map((c) => c.name).sort()} onPick={pickCategory} />
+
+      <BrowserWindow />
+
+      <FromTheBlog posts={posts} />
+
+      <UpcomingTools />
+
+      {/* Missing something? */}
+      <section className="mx-auto max-w-[1920px] px-4 md:px-6 mb-28 md:mb-36">
         <Reveal>
           <div className="rounded-[18px] bg-ft-ink text-white dark:ring-1 dark:ring-white/10 p-7 md:p-10 flex flex-col md:flex-row md:items-end justify-between gap-8">
             <div>
@@ -254,13 +205,6 @@ export const Home = () => {
           </div>
         </Reveal>
       </section>
-
-      {/* Upcoming Tools Section */}
-      <UpcomingTools />
-
-      {/* Why FreeTool */}
-      <WhyFreeTool />
-
     </div>
   );
 };

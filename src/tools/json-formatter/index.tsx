@@ -1,554 +1,542 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef } from 'react';
-import { SEOHelmet } from '../../components/SEOHelmet';
-import { toolRegistry } from '@/tools/toolRegistry';
-import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
-import { Button } from '../../components/ui/Button';
-import { CopyButton } from '../../components/ui/CopyButton';
-import { FileDown, AlertTriangle } from 'lucide-react';
-import { useToolStore } from '../../store/toolStore';
-import { ToolChainer } from '../../components/ToolChainer';
-import { Textarea } from '../../components/ui/Input';
-import { trackEvent } from '../../lib/analytics';
-import { toast } from '../../store/toastStore';
-import { Toggle } from '../../components/ui/Toggle';
-import { Search, X, CheckCircle, Code2, CornerDownRight, ChevronRight, ChevronDown, Check, Copy } from 'lucide-react';
-import { cn } from '../../components/ui/Button';
+/*
+ * JSON Formatter in the Canva-style editor:
+ *   panels Format / Find / Convert / Details on the left,
+ *   a page in the middle (your JSON, then the result: pretty, tree, minified, TypeScript, YAML or CSV),
+ *   view switch and Paste / Upload in the top bar, Download and Copy on the right.
+ */
+import { useHandoff } from '@/lib/handoff/useHandoff';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRightLeft, Braces, Check, ChevronDown, ChevronRight, Info, Search, Wand2 } from 'lucide-react';
 import { FixedSizeList as List } from 'react-window';
+import { SEOHelmet } from '../../components/SEOHelmet';
+import { ToolChainer } from '../../components/ToolChainer';
+import { useToolStore } from '../../store/toolStore';
+import { trackEvent } from '../../lib/analytics';
+import { Editor, PanelSection, ToolbarSegment, toolbarSecondary } from '@/components/tools/Editor';
+import { Switch, fieldClass } from '@/components/tools/Studio';
+import { ChoiceTile, CopyAction, DownloadAction, Page, PageOutput, PageSection, PageTextarea, StatTile, TextInputButtons, ToggleRow, saveText, usePageAspect, useWide } from '@/components/tools/TextKit';
+import { cn } from '@/lib/utils';
+import { SAMPLE, childPath, formatBytes, formatJson, minifyJson, parseJson, query, repairJson, stats, toCsv, toTypeScript, toYaml, type Indent, type Json } from './utils';
 
-// --- Utilities ---
-
-const repairJson = (str: string): string => {
-  let repaired = str.trim();
-  
-  // 1. Fix unquoted keys (js object notation)
-  // Match keys that start with letter/underscore/dollar and are not quoted
-  repaired = repaired.replace(/([{,]\s*)([a-zA-Z_$][a-zA-Z0-9_$]*)(\s*:)/g, '$1"$2"$3');
-  
-  // 2. Convert single quotes to double quotes (only for strings, not within existing double quotes)
-  // This is tricky for nested quotes, but handles simple case
-  repaired = repaired.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, '"$1"');
-  
-  // 3. Remove trailing commas in objects and arrays
-  repaired = repaired.replace(/,\s*([}\]])/g, '$1');
-  
-  // 4. Handle undefined/NaN
-  repaired = repaired.replace(/:\s*undefined/g, ': null');
-  repaired = repaired.replace(/:\s*NaN/g, ': null');
-
-  return repaired;
+type View = 'pretty' | 'tree' | 'min' | 'ts' | 'yaml' | 'csv';
+const VIEW_FILE: Record<View, [string, string, string]> = {
+  pretty: ['json', 'application/json', 'Formatted JSON'],
+  tree: ['json', 'application/json', 'Tree'],
+  min: ['json', 'application/json', 'Minified JSON'],
+  ts: ['ts', 'text/plain', 'TypeScript types'],
+  yaml: ['yaml', 'text/yaml', 'YAML'],
+  csv: ['csv', 'text/csv', 'CSV'],
 };
 
-interface JsonRow {
+/* ---------- colour for the pretty view (skipped for very large text) ---------- */
+
+const TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+const Highlighted = ({ text }: { text: string }) => {
+  const parts = useMemo(() => {
+    if (text.length > 300_000) return null;
+    const out: React.ReactNode[] = [];
+    let last = 0;
+    let k = 0;
+    for (const m of text.matchAll(TOKEN)) {
+      if (m.index! > last) out.push(text.slice(last, m.index));
+      const [all, str, colon, bool] = m;
+      const cls = str ? (colon ? 'text-ft-purple dark:text-ft-violet' : 'text-[#0f7b4b] dark:text-ft-lime') : bool ? 'text-[#c2410c] dark:text-ft-orange' : all === 'null' ? 'text-gray-400' : 'text-[#1d4ed8] dark:text-ft-sky';
+      out.push(
+        <span key={k++} className={cls}>
+          {str ?? all}
+        </span>,
+      );
+      if (colon) out.push(colon);
+      last = m.index! + all.length;
+    }
+    out.push(text.slice(last));
+    return out;
+  }, [text]);
+  return <pre className="flex-1 min-h-0 overflow-auto font-mono text-[13px] sm:text-sm leading-relaxed text-ft-ink dark:text-white whitespace-pre">{parts ?? text}</pre>;
+};
+
+/* ---------- tree ---------- */
+
+interface Row {
   path: string;
+  depth: number;
   key: string | null;
-  value: any;
-  type: string;
-  indent: number;
-  isExpandable: boolean;
-  isArrayItem: boolean;
-  itemIndex?: number;
+  kind: 'open' | 'close' | 'leaf';
+  value: Json;
+  count?: number;
+  bracket?: '{' | '[';
 }
 
-const flattenJson = (
-  data: any,
-  path = '',
-  indent = 0,
-  rows: JsonRow[] = [],
-  visited = new Set()
-): JsonRow[] => {
-  const type = data === null ? 'null' : typeof data;
-  const isArray = Array.isArray(data);
-  const isObject = type === 'object' && !isArray && data !== null;
-
-  if (isObject || isArray) {
-    if (visited.has(data)) {
-      rows.push({ path, key: null, value: '[Circular Reference]', type: 'circular', indent, isExpandable: false, isArrayItem: false });
-      return rows;
-    }
-    visited.add(data);
-  }
-
-  if (isArray) {
-    rows.push({ path, key: null, value: '[', type: 'array_start', indent, isExpandable: true, isArrayItem: false });
-    data.forEach((item, i) => {
-      const itemPath = path ? `${path}[${i}]` : `[${i}]`;
-      flattenJson(item, itemPath, indent + 1, rows, visited);
-    });
-    rows.push({ path, key: null, value: ']', type: 'array_end', indent, isExpandable: false, isArrayItem: false });
-  } else if (isObject) {
-    rows.push({ path, key: null, value: '{', type: 'object_start', indent, isExpandable: true, isArrayItem: false });
-    Object.keys(data).forEach((key) => {
-      const itemPath = path ? `${path}.${key}` : key;
-      const isComplex = typeof data[key] === 'object' && data[key] !== null;
-      
-      if (!isComplex) {
-        rows.push({ path: itemPath, key, value: data[key], type: data[key] === null ? 'null' : typeof data[key], indent: indent + 1, isExpandable: false, isArrayItem: false });
-      } else {
-        rows.push({ path: itemPath, key, value: null, type: 'key_only', indent: indent + 1, isExpandable: false, isArrayItem: false });
-        flattenJson(data[key], itemPath, indent + 1, rows, visited);
-      }
-    });
-    rows.push({ path, key: null, value: '}', type: 'object_end', indent, isExpandable: false, isArrayItem: false });
-  } else {
-    // Basic root value
-    rows.push({ path, key: null, value: data, type, indent, isExpandable: false, isArrayItem: false });
-  }
-
+const buildRows = (v: Json, collapsed: Set<string>): Row[] => {
+  const rows: Row[] = [];
+  const walk = (x: Json, path: string, depth: number, key: string | null) => {
+    if (x && typeof x === 'object') {
+      const arr = Array.isArray(x);
+      const entries: [string | number, Json][] = arr ? x.map((y, i) => [i, y]) : Object.entries(x);
+      rows.push({ path, depth, key, kind: 'open', value: x, count: entries.length, bracket: arr ? '[' : '{' });
+      if (collapsed.has(path) || !entries.length) return;
+      for (const [k, y] of entries) walk(y, childPath(path, k), depth + 1, arr ? null : String(k));
+      rows.push({ path, depth, key: null, kind: 'close', value: x, bracket: arr ? '[' : '{' });
+    } else rows.push({ path, depth, key, kind: 'leaf', value: x });
+  };
+  walk(v, '', 0, null);
   return rows;
 };
 
+const leafText = (v: Json) => (typeof v === 'string' ? JSON.stringify(v) : String(v));
+const leafClass = (v: Json) =>
+  typeof v === 'string' ? 'text-[#0f7b4b] dark:text-ft-lime' : typeof v === 'number' ? 'text-[#1d4ed8] dark:text-ft-sky' : typeof v === 'boolean' ? 'text-[#c2410c] dark:text-ft-orange' : 'text-gray-400';
 
-// Helper for type highlighting
-const ValueDisplay = ({ 
-  row, 
-  showTypes, 
-  showPaths,
-  searchTerm, 
-  onCopyPath 
-}: { 
-  row: JsonRow, 
-  showTypes: boolean, 
-  showPaths: boolean,
-  searchTerm: string, 
-  onCopyPath: (path: string) => void 
-}) => {
-  const { key, value, type, indent, path } = row;
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = () => {
-    onCopyPath(path);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+const Tree = ({ value, onPath }: { value: Json; onPath: (p: string) => void }) => {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const rows = useMemo(() => buildRows(value, collapsed), [value, collapsed]);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const toggle = (p: string) =>
+    setCollapsed((s) => {
+      const n = new Set(s);
+      if (n.has(p)) n.delete(p);
+      else n.add(p);
+      return n;
+    });
+  const allPaths = () => {
+    const s = new Set<string>();
+    const walk = (x: Json, p: string) => {
+      if (x && typeof x === 'object') {
+        if (p) s.add(p);
+        if (Array.isArray(x)) x.forEach((y, i) => walk(y, childPath(p, i)));
+        else for (const [k, y] of Object.entries(x)) walk(y, childPath(p, k));
+      }
+    };
+    walk(value, '');
+    return s;
   };
-
-  const highlight = (text: string) => {
-    if (!searchTerm) return text;
-    const parts = String(text).split(new RegExp(`(${searchTerm})`, 'gi'));
-    return parts.map((part, i) => 
-      part.toLowerCase() === searchTerm.toLowerCase() 
-        ? <span key={i} className="bg-yellow-200 dark:bg-yellow-800/50 text-black dark:text-white px-0.5 rounded">{part}</span> 
-        : part
-    );
-  };
-
-  const renderValueByStyle = () => {
-    if (type === 'string') return <span className="text-green-600 dark:text-green-400">"{highlight(value)}"</span>;
-    if (type === 'number') return <span className="text-blue-600 dark:text-blue-400">{value}</span>;
-    if (type === 'boolean') return <span className="text-purple-600 dark:text-purple-400 font-medium">{String(value)}</span>;
-    if (type === 'null') return <span className="text-gray-400 italic">null</span>;
-    if (type === 'array_start' || type === 'array_end' || type === 'object_start' || type === 'object_end') {
-      return <span className="text-gray-500 font-bold">{value}</span>;
-    }
-    return <span className="text-gray-700 dark:text-gray-300">{highlight(String(value))}</span>;
-  };
-
   return (
-    <div 
-      className="group flex items-center py-0.5 hover:bg-gray-100 dark:hover:bg-gray-800/50 transition-colors cursor-default whitespace-pre"
-      style={{ paddingLeft: `${indent * 1.5}rem` }}
-    >
-      {key && (
-        <>
-          <span 
-            className={cn(
-              "text-indigo-600 dark:text-indigo-400 font-semibold",
-              showPaths ? "cursor-pointer hover:underline decoration-brand-500/50 underline-offset-4" : "cursor-default"
-            )}
-            onClick={() => showPaths && handleCopy()}
-            title={showPaths ? "Click to copy JSON path" : undefined}
-          >
-            "{highlight(key)}"
-          </span>
-          <span className="text-gray-400 mx-1">:</span>
-        </>
-      )}
-      
-      {renderValueByStyle()}
-
-      {showTypes && (type !== 'array_start' && type !== 'array_end' && type !== 'object_start' && type !== 'object_end' && type !== 'key_only' && type !== 'circular') && (
-        <span className="ml-2 text-[10px] uppercase tracking-wider text-gray-400 bg-gray-100 dark:bg-gray-800 px-1 rounded border dark:border-gray-700">
-          {type}
-        </span>
-      )}
-      
-      {showPaths && (
-        <button 
-          className={cn(
-            "opacity-0 group-hover:opacity-100 ml-2 p-1 rounded-md transition-all duration-200",
-            copied ? "text-green-500 bg-green-50 dark:bg-green-950/30" : "text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30"
-          )}
-          onClick={handleCopy}
-        >
-          {copied ? (
-            <div className="flex items-center gap-1 text-[10px] font-bold px-1">
-              <Check className="w-3 h-3" />
-              <span>Copied!</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1 text-[10px] font-bold px-1">
-              <Copy className="w-3 h-3" />
-              <span>Copy Path</span>
-            </div>
-          )}
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex gap-1.5 pb-2">
+        <button type="button" onClick={() => setCollapsed(new Set())} className="rounded-full border border-gray-200 dark:border-white/15 px-2.5 py-0.5 text-xs text-gray-600 dark:text-gray-300 hover:border-gray-900">
+          Open all
         </button>
-      )}
+        <button type="button" onClick={() => setCollapsed(allPaths())} className="rounded-full border border-gray-200 dark:border-white/15 px-2.5 py-0.5 text-xs text-gray-600 dark:text-gray-300 hover:border-gray-900">
+          Close all
+        </button>
+      </div>
+      <div ref={boxRef} className="flex-1 min-h-0 font-mono text-[13px]">
+        {size.h > 0 && (
+          <List height={size.h} width={size.w} itemCount={rows.length} itemSize={24} itemData={rows}>
+            {({ index, style, data }: { index: number; style: React.CSSProperties; data: Row[] }) => {
+              const r = data[index];
+              const pad = { paddingLeft: r.depth * 16 };
+              const isClosed = r.kind === 'open' && collapsed.has(r.path);
+              return (
+                <div style={{ ...style, ...pad }} className="flex items-center gap-1 whitespace-nowrap pr-2 hover:bg-ft-mist/70 dark:hover:bg-white/5 rounded">
+                  {r.kind === 'open' && r.count ? (
+                    <button type="button" onClick={() => toggle(r.path)} aria-label={isClosed ? 'Open' : 'Close'} className="w-4 h-4 grid place-items-center text-gray-400 hover:text-ft-ink">
+                      {isClosed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+                  ) : (
+                    <span className="w-4" />
+                  )}
+                  {r.key !== null && (
+                    <button type="button" onClick={() => onPath(r.path)} title={`Copy path: ${r.path}`} className="text-ft-purple dark:text-ft-violet hover:underline">
+                      {JSON.stringify(r.key)}
+                    </button>
+                  )}
+                  {r.key !== null && <span className="text-gray-400">:</span>}
+                  {r.kind === 'leaf' && <span className={leafClass(r.value)}>{leafText(r.value)}</span>}
+                  {r.kind === 'open' && (
+                    <span className="text-gray-500">
+                      {r.bracket}
+                      {(isClosed || !r.count) && (
+                        <>
+                          {r.count ? ' … ' : ''}
+                          {r.bracket === '{' ? '}' : ']'}
+                          {r.count ? <span className="ml-1.5 text-gray-400 font-sans text-xs">{r.count} {r.bracket === '{' ? (r.count === 1 ? 'key' : 'keys') : r.count === 1 ? 'item' : 'items'}</span> : null}
+                        </>
+                      )}
+                    </span>
+                  )}
+                  {r.kind === 'close' && <span className="text-gray-500">{r.bracket === '{' ? '}' : ']'}</span>}
+                </div>
+              );
+            }}
+          </List>
+        )}
+      </div>
     </div>
   );
 };
 
+/* ---------- page ---------- */
+
 export default function JsonFormatter() {
-  const currentInput = useToolStore(state => state.currentInput);
-  const sourceToolId = useToolStore(state => state.sourceToolId);
-  const setInputGlobal = useToolStore(state => state.setInput);
-  const setSourceToolGlobal = useToolStore(state => state.setSourceTool);
-  const setOutputGlobal = useToolStore(state => state.setOutput);
+  const currentInput = useToolStore((s) => s.currentInput);
+  const sourceToolId = useToolStore((s) => s.sourceToolId);
+  const setInputGlobal = useToolStore((s) => s.setInput);
+  const setSourceToolGlobal = useToolStore((s) => s.setSourceTool);
+  const setOutputGlobal = useToolStore((s) => s.setOutput);
 
-  const [input, setInput] = useState(() => currentInput || '');
-  const [debouncedInput, setDebouncedInput] = useState('');
-  const [showTypes, setShowTypes] = useState(false);
-  const [showPaths, setShowPaths] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [input, setInput] = useState('');
+  useHandoff('json-formatter', (h) => {
+    if (h.text) setInput(h.text);
+  });
+  const [text, setText] = useState(''); // debounced
+  const [view, setView] = useState<View>('pretty');
+  const [indent, setIndent] = useState<Indent>('2');
+  const [sorted, setSorted] = useState(false);
+  const [search, setSearch] = useState('');
+  const [path, setPath] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  const aspect = usePageAspect(1.45, 0.62);
+  const wide = useWide();
 
-  const tool = toolRegistry.find(t => t.id === 'json-formatter')!;
-  const [needsFix, setNeedsFix] = useState(false);
-  const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(new Set());
+  const flash = (m: string) => {
+    setNote(m);
+    window.setTimeout(() => setNote((n) => (n === m ? null : n)), 1800);
+  };
 
-  const [containerNode, setContainerNode] = useState<HTMLDivElement | null>(null);
-  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
-
-  useEffect(() => {
-    if (!containerNode) return;
-    const observer = new ResizeObserver((entries) => {
-      const { width, height } = entries[0].contentRect;
-      setContainerSize({ width, height });
-    });
-    observer.observe(containerNode);
-    return () => observer.disconnect();
-  }, [containerNode]);
-
-  // Consume global input once — only if this hand-off was addressed to us,
-  // so a hand-off meant for another tool doesn't get picked up here instead.
+  // a hand-off from another tool ("Use output in…") lands here once
   useEffect(() => {
     if (currentInput && sourceToolId === 'json-formatter') {
-      setInput(currentInput);
+      const t = window.setTimeout(() => setInput(currentInput), 0);
       setInputGlobal(null);
       setSourceToolGlobal(null);
+      return () => window.clearTimeout(t);
     }
   }, [currentInput, sourceToolId, setInputGlobal, setSourceToolGlobal]);
 
-  // Debouncing heavy JSON parsing
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedInput(input);
-      // Check if it might need a fix
-      if (input.trim()) {
-        try {
-          JSON.parse(input);
-          setNeedsFix(false);
-        } catch (e) {
-          // If parsing fails, see if repairing it would help
-          try {
-            const repaired = repairJson(input);
-            JSON.parse(repaired);
-            setNeedsFix(true);
-          } catch (e2) {
-            setNeedsFix(false); 
-          }
-        }
-      } else {
-        setNeedsFix(false);
-      }
-    }, 300);
-    return () => clearTimeout(timer);
+    const t = window.setTimeout(() => setText(input), input.length > 200_000 ? 400 : 150);
+    return () => window.clearTimeout(t);
   }, [input]);
 
-  const parsedJson = useMemo(() => {
-    if (!debouncedInput.trim()) return null;
-    try { return JSON.parse(debouncedInput); } catch (e) { return e; }
-  }, [debouncedInput]);
+  const parsed = useMemo(() => (text.trim() ? parseJson(text) : null), [text]);
+  const value = parsed && !parsed.error ? parsed.value : null;
+  const valid = !!parsed && !parsed.error;
+  const fixed = useMemo(() => {
+    if (!parsed?.error) return null;
+    const r = repairJson(text);
+    return parseJson(r).error ? null : r;
+  }, [parsed, text]);
 
-  const isValid = parsedJson && !(parsedJson instanceof Error);
-  const formattedString = isValid ? JSON.stringify(parsedJson, null, 2) : '';
-
-  const flatRows = useMemo(() => {
-    if (!isValid) return [];
-    // For very large JSON, flattening is heavy, but much better than recursive components
-    return flattenJson(parsedJson);
-  }, [parsedJson, isValid]);
-
-  const filteredRows = useMemo(() => {
-    // 1. First filter by collapsed paths
-    let rows = flatRows;
-    if (collapsedPaths.size > 0) {
-      rows = flatRows.filter(row => {
-        // If any of the row's parent paths are collapsed, hide it
-        // A parent path for 'a.b.c' would be 'a' or 'a.b'
-        for (const collapsedPath of collapsedPaths) {
-          if (row.path.startsWith(collapsedPath + '.') || row.path.startsWith(collapsedPath + '[')) {
-            return false;
-          }
-        }
-        return true;
-      });
-    }
-
-    // 2. Then filter by search term if present
-    if (!searchTerm) return rows;
-    const term = searchTerm.toLowerCase();
-    return rows.filter(row => 
-      (row.key && row.key.toLowerCase().includes(term)) || 
-      (row.type !== 'array_start' && row.type !== 'array_end' && row.type !== 'object_start' && row.type !== 'object_end' && String(row.value).toLowerCase().includes(term))
-    );
-  }, [flatRows, searchTerm, collapsedPaths]);
-
-  // Sync valid output to global store
-  useEffect(() => {
-    if (isValid && debouncedInput.trim()) {
-      setOutputGlobal(formattedString);
-      trackEvent("tool_used", {
-        tool: "json-formatter",
-        input_size: debouncedInput.length
-      });
-    } else {
-      setOutputGlobal(null);
-    }
-  }, [formattedString, isValid, debouncedInput, setOutputGlobal]);
-
-  const downloadJson = () => {
-    if (!isValid) return;
-    const blob = new Blob([formattedString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'formatted.json'; a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleApplyFix = () => {
-    const fixed = repairJson(input);
-    setInput(fixed);
-    setNeedsFix(false);
-    trackEvent('json_fixed', { tool: 'json-formatter' });
-  };
-
-  const toggleCollapse = (path: string) => {
-    setCollapsedPaths(prev => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
-  };
-
-  const expandAll = () => {
-    setCollapsedPaths(new Set());
-    trackEvent('expand_all_clicked', { tool: 'json-formatter' });
-  };
-
-  const collapseAll = () => {
-    // Collapse all object/array starts
-    const allCollapsible = flatRows
-      .filter(r => r.type === 'object_start' || r.type === 'array_start')
-      .map(r => r.path);
-    setCollapsedPaths(new Set(allCollapsible));
-    trackEvent('collapse_all_clicked', { tool: 'json-formatter' });
-  };
-
-  const copyPath = async (path: string) => {
+  const output = useMemo(() => {
+    if (!valid) return { text: '', error: null as string | null };
     try {
-      await navigator.clipboard.writeText(path);
+      if (view === 'pretty' || view === 'tree') return { text: formatJson(value, indent, sorted), error: null };
+      if (view === 'min') return { text: minifyJson(value, sorted), error: null };
+      if (view === 'ts') return { text: toTypeScript(sorted ? JSON.parse(formatJson(value, '2', true)) : value), error: null };
+      if (view === 'yaml') return { text: toYaml(sorted ? JSON.parse(formatJson(value, '2', true)) : value), error: null };
+      return { text: toCsv(value), error: null };
+    } catch (e) {
+      return { text: '', error: e instanceof Error ? e.message : 'Couldn’t convert this JSON' };
+    }
+  }, [valid, value, view, indent, sorted]);
+
+  const info = useMemo(() => (valid ? stats(value) : null), [valid, value]);
+  const minSize = useMemo(() => (valid ? new Blob([JSON.stringify(value)]).size : 0), [valid, value]);
+  const inSize = useMemo(() => new Blob([text]).size, [text]);
+
+  // the formatted result is what "Use output in…" passes on
+  useEffect(() => {
+    setOutputGlobal(valid ? formatJson(value, indent, sorted) : null);
+  }, [valid, value, indent, sorted, setOutputGlobal]);
+  const tracked = useRef(false);
+  useEffect(() => {
+    if (valid && !tracked.current) {
+      tracked.current = true;
+      trackEvent('tool_used', { tool: 'json-formatter', input_size: text.length });
+    }
+  }, [valid, text.length]);
+
+  const queryResult = useMemo(() => {
+    if (!valid || !path.trim()) return null;
+    try {
+      return { values: query(value, path), error: null };
+    } catch (e) {
+      return { values: [], error: e instanceof Error ? e.message : 'Can’t read that path' };
+    }
+  }, [valid, value, path]);
+
+  const matches = useMemo(() => {
+    if (!valid || !search.trim()) return null;
+    const term = search.toLowerCase();
+    const out: { path: string; value: Json }[] = [];
+    const walk = (x: Json, p: string) => {
+      if (out.length >= 500) return;
+      if (x && typeof x === 'object') {
+        if (Array.isArray(x)) x.forEach((y, i) => walk(y, childPath(p, i)));
+        else
+          for (const [k, y] of Object.entries(x)) {
+            const cp = childPath(p, k);
+            if (k.toLowerCase().includes(term) && (y === null || typeof y !== 'object')) out.push({ path: cp, value: y });
+            else walk(y, cp);
+          }
+      } else if (String(x).toLowerCase().includes(term)) out.push({ path: p || '(root)', value: x });
+    };
+    walk(value, '');
+    return out;
+  }, [valid, value, search]);
+
+  const copyPath = async (p: string) => {
+    try {
+      await navigator.clipboard.writeText(p);
+      flash(`Copied ${p}`);
     } catch {
-      toast.error('Failed to copy path');
+      flash(p);
     }
   };
 
-  return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pt-8 px-4 flex flex-col min-h-[85vh]">
-      <SEOHelmet title="Pro JSON Formatter & Search" description="High-performance JSON viewer with search, path copying, and auto-fix capabilities." />
-      
-      <Breadcrumbs />
+  const applyFix = () => {
+    if (!fixed) return;
+    setInput(formatJson(JSON.parse(fixed), indent, false));
+    flash('Fixed');
+  };
+  const tidyInput = () => valid && setInput(formatJson(value, indent, sorted));
 
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand-100 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 rounded-full text-[10px] font-black uppercase tracking-widest border border-brand-500/20">
-             <tool.icon className="w-3 h-3" />
-             <span>Professional Dev Tools</span>
-          </div>
-          <h1 className="text-4xl font-black text-gray-900 dark:text-white">
-             {tool.name.split(' ')[0]} <span className="text-brand-500">{tool.name.split(' ').slice(1).join(' ')}</span>
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 font-medium">
-             {tool.description}
+  /* ---------- panels ---------- */
+
+  const formatPanel = (
+    <>
+      <PanelSection title="Indent">
+        <ToolbarSegment
+          label="Indent"
+          value={indent}
+          onChange={setIndent}
+          options={[
+            { value: '2', label: '2 spaces' },
+            { value: '4', label: '4 spaces' },
+            { value: 'tab', label: 'Tab' },
+          ]}
+        />
+      </PanelSection>
+      <PanelSection>
+        <ToggleRow title="Sort keys A–Z" hint="Handy for comparing two files">
+          <Switch checked={sorted} onChange={() => setSorted(!sorted)} label="Sort keys A–Z" />
+        </ToggleRow>
+      </PanelSection>
+      <PanelSection title="Your JSON">
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={tidyInput} disabled={!valid} className={cn(toolbarSecondary, 'w-full')}>
+            Tidy it up
+          </button>
+          <button type="button" onClick={() => valid && setInput(minifyJson(value, sorted))} disabled={!valid} className={cn(toolbarSecondary, 'w-full')}>
+            Make it small
+          </button>
+          <button type="button" onClick={() => valid && setInput(JSON.stringify(JSON.stringify(value)))} disabled={!valid} className={cn(toolbarSecondary, 'w-full')} title="Wrap the JSON in quotes, for code or another JSON value">
+            To a string
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                const inner = JSON.parse(input);
+                if (typeof inner === 'string') setInput(formatJson(JSON.parse(inner), indent, sorted));
+                else flash('That isn’t JSON inside a string');
+              } catch {
+                flash('That isn’t JSON inside a string');
+              }
+            }}
+            disabled={!input.trim()}
+            className={cn(toolbarSecondary, 'w-full')}
+            title="Read JSON that was saved inside a string"
+          >
+            From a string
+          </button>
+        </div>
+      </PanelSection>
+      {parsed?.error && (
+        <PanelSection title="Fix">
+          <p className="text-sm text-gray-600 dark:text-gray-300">
+            Line {parsed.error.line}, column {parsed.error.column}: {parsed.error.message}.
           </p>
-        </div>
-      </div>
-
-        <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-gray-800 p-1.5 px-3 rounded-xl border shadow-sm">
-          <div className="flex items-center gap-1">
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-[10px] uppercase font-bold" onClick={expandAll}>Expand All</Button>
-            <Button size="sm" variant="ghost" className="h-8 px-2 text-[10px] uppercase font-bold" onClick={collapseAll}>Collapse All</Button>
-          </div>
-          <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
-          <Toggle 
-            label="Paths" 
-            checked={showPaths} 
-            onChange={(e) => setShowPaths(e.target.checked)} 
-            className="scale-90"
-          />
-          <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
-          <Toggle 
-            label="Types" 
-            checked={showTypes} 
-            onChange={(e) => setShowTypes(e.target.checked)} 
-            className="scale-90"
-          />
-          <div className="h-4 w-[1px] bg-gray-200 dark:bg-gray-700 hidden sm:block" />
-          <div className="relative group">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 group-focus-within:text-brand-500" />
-            <input 
-              type="text" 
-              placeholder="Search..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-9 pr-8 py-1.5 text-sm bg-gray-50 dark:bg-gray-900 border-none focus:ring-1 focus:ring-brand-500 rounded-lg w-32 md:w-48 transition-all"
-            />
-            {searchTerm && (
-              <button 
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-      {needsFix && (
-        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl flex items-center justify-between animate-in slide-in-from-top-2">
-          <div className="flex items-center gap-3">
-            <div className="bg-amber-100 dark:bg-amber-800 p-2 rounded-full">
-              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">Invalid JSON detected</p>
-              <p className="text-xs text-amber-700 dark:text-amber-400">It looks like a JS object or has syntax errors. I can fix it for you.</p>
-            </div>
-          </div>
-          <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white border-none" onClick={handleApplyFix}>
-            <CheckCircle className="w-4 h-4 mr-2" /> Fix and Format
-          </Button>
-        </div>
+          {fixed ? (
+            <button type="button" onClick={applyFix} className="mt-3 h-11 w-full rounded-xl bg-ft-purple text-white text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-ft-purple/90">
+              <Wand2 className="w-4 h-4" /> Fix it for me
+            </button>
+          ) : (
+            <p className="mt-2 text-sm text-gray-500">This one needs a hand edit. The arrow on the page shows where.</p>
+          )}
+        </PanelSection>
       )}
+    </>
+  );
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 min-h-[600px]">
-        <Card className="flex flex-col h-full rounded-2xl overflow-hidden border bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm group">
-          <CardHeader className="py-3 px-4 border-b flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
-            <div className="flex items-center gap-2">
-              <CornerDownRight className="w-4 h-4 text-brand-500" />
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-500">Input Editor</CardTitle>
-            </div>
-            <Button size="sm" variant="ghost" className="h-8 text-xs hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20" onClick={() => { setInput(''); trackEvent('clear_clicked', { tool: 'json-formatter' }); }}>Clear</Button>
-          </CardHeader>
-          <Textarea
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            placeholder='{paste_json: "here"}'
-            className="flex-1 border-0 focus:ring-0 resize-none font-mono text-sm bg-transparent p-6 leading-relaxed"
-            spellCheck="false"
-          />
-        </Card>
-
-        <Card className="flex flex-col h-full rounded-2xl overflow-hidden border shadow-lg group">
-          <CardHeader className="py-3 px-4 border-b flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
-            <div className="flex items-center gap-2">
-              <div className={cn("w-2 h-2 rounded-full", isValid ? "bg-green-500" : "bg-red-500")} />
-              <CardTitle className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                {isValid ? `Formatted Output (${flatRows.length} nodes)` : "Validation Error"}
-              </CardTitle>
-            </div>
-            <div className="flex gap-2">
-              <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { downloadJson(); trackEvent('download_clicked', { tool: 'json-formatter' }); }} disabled={!isValid}>
-                <FileDown className="w-3.5 h-3.5 mr-2"/> Download
-              </Button>
-              <CopyButton size="sm" className="h-8 text-xs" value={formattedString} onClick={() => trackEvent('copy_clicked', { tool: 'json-formatter' })} />
-            </div>
-          </CardHeader>
-          <CardContent className="flex-1 p-0 overflow-hidden bg-white dark:bg-[#0d1117] relative">
-            {!debouncedInput.trim() ? (
-              <div className="absolute inset-0 flex items-center justify-center text-gray-400 italic bg-gray-50 dark:bg-gray-900/20">
-                <div className="flex flex-col items-center gap-3">
-                  <div className="w-12 h-12 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-full flex items-center justify-center">
-                    <Code2 className="w-6 h-6 opacity-20" />
-                  </div>
-                  <span>Awaiting input...</span>
-                </div>
-              </div>
-            ) : !isValid ? (
-              <div className="absolute inset-0 flex items-center justify-center text-red-500 flex-col gap-3 p-8 bg-red-50/30 dark:bg-red-950/10">
-                <div className="bg-red-100 dark:bg-red-900/30 p-3 rounded-2xl">
-                  <AlertTriangle className="w-8 h-8 opacity-50" />
-                </div>
-                <span className="text-sm font-bold uppercase tracking-widest">Syntax Error</span>
-                <span className="text-xs opacity-75 text-center font-mono max-w-sm leading-relaxed bg-white dark:bg-gray-900 p-4 rounded-xl border border-red-100 dark:border-red-900/50 shadow-sm break-all">
-                  {(parsedJson as Error).message}
-                </span>
-              </div>
-            ) : (
-              <div ref={setContainerNode} className="absolute inset-0">
-                {filteredRows.length > 0 && containerSize.width > 0 ? (
-                  <List
-                    height={containerSize.height}
-                    itemCount={filteredRows.length}
-                    itemSize={28} // ~28px row height
-                    width={containerSize.width}
-                    itemData={{
-                      rows: filteredRows,
-                      collapsedPaths,
-                      toggleCollapse,
-                      showTypes,
-                      showPaths,
-                      searchTerm,
-                      copyPath,
-                    }}
-                    className="scrollbar-thin scrollbar-thumb-gray-200 dark:scrollbar-thumb-gray-800"
-                  >
-                    {({ index, style, data }) => {
-                      const row = data.rows[index];
-                      const isCollapsed = data.collapsedPaths.has(row.path);
-                      const canToggle = row.type === 'object_start' || row.type === 'array_start';
-
-                      return (
-                        <div style={style} className="flex items-center min-w-max pr-4">
-                          <div
-                            className="w-6 h-full flex items-center justify-center cursor-pointer text-gray-400 hover:text-brand-500 shrink-0"
-                            onClick={() => canToggle && data.toggleCollapse(row.path)}
-                          >
-                            {canToggle && (
-                              isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />
-                            )}
-                          </div>
-                          <ValueDisplay
-                            row={row}
-                            showTypes={data.showTypes}
-                            showPaths={data.showPaths}
-                            searchTerm={data.searchTerm}
-                            onCopyPath={data.copyPath}
-                          />
-                        </div>
-                      );
-                    }}
-                  </List>
-                ) : (
-                  containerSize.width > 0 && <div className="p-8 text-center text-gray-400 italic">No matches found for "{searchTerm}"</div>
-                )}
+  const findPanel = (
+    <>
+      <PanelSection title="Search" hint="Finds keys and values anywhere in the JSON.">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="name, 220, true…" aria-label="Search" className={cn(fieldClass, 'pl-9')} />
+        </div>
+        {matches && <p className="mt-2 text-sm text-gray-500">{matches.length >= 500 ? '500+ matches (showing 500)' : `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`} on the page</p>}
+      </PanelSection>
+      <PanelSection title="Pick values" hint="Write a path like menu[0].name. Use [*] for every item: menu[*].price.">
+        <input value={path} onChange={(e) => setPath(e.target.value)} placeholder="menu[*].name" aria-label="Path" className={cn(fieldClass, 'font-mono text-sm')} spellCheck={false} />
+        {queryResult?.error && <p className="mt-2 text-sm text-[#be123c]">{queryResult.error}</p>}
+        {queryResult && !queryResult.error && (
+          <>
+            <p className="mt-2 text-sm text-gray-500">{queryResult.values.length ? `${queryResult.values.length} found` : 'Nothing at that path'}</p>
+            {queryResult.values.length > 0 && (
+              <pre className="mt-2 max-h-56 overflow-auto rounded-xl bg-ft-mist dark:bg-white/5 p-3 font-mono text-[12px] text-ft-ink dark:text-white">{JSON.stringify(queryResult.values.length === 1 ? queryResult.values[0] : queryResult.values, null, 2)}</pre>
+            )}
+            {queryResult.values.length > 0 && (
+              <div className="mt-2">
+                <CopyAction text={JSON.stringify(queryResult.values.length === 1 ? queryResult.values[0] : queryResult.values, null, 2)} label="Copy values" primary={false} />
               </div>
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </>
+        )}
+      </PanelSection>
+      <p className="pt-3 text-sm text-gray-500 dark:text-gray-400">In Tree view, click any key to copy its path.</p>
+    </>
+  );
 
+  const convertPanel = (
+    <PanelSection title="Turn it into">
+      <div className="grid gap-2">
+        <ChoiceTile selected={view === 'pretty'} onClick={() => setView('pretty')} title="Formatted JSON" hint="Easy to read, with colours" />
+        <ChoiceTile selected={view === 'ts'} onClick={() => setView('ts')} title="TypeScript types" hint="Interfaces for your code; missing keys become optional" />
+        <ChoiceTile selected={view === 'yaml'} onClick={() => setView('yaml')} title="YAML" hint="For config files" />
+        <ChoiceTile selected={view === 'csv'} onClick={() => setView('csv')} title="CSV" hint="A list of objects becomes a table for Excel or Sheets" />
+      </div>
+    </PanelSection>
+  );
+
+  const detailsPanel = info ? (
+    <PanelSection>
+      <div className="grid grid-cols-2 gap-2">
+        <StatTile label="Size" value={formatBytes(inSize)} />
+        <StatTile label="Minified" value={formatBytes(minSize)} />
+        <StatTile label="Keys" value={info.keys.toLocaleString()} />
+        <StatTile label="Levels deep" value={info.depth} />
+        <StatTile label="Objects" value={info.objects.toLocaleString()} />
+        <StatTile label="Lists" value={info.arrays.toLocaleString()} />
+        <StatTile label="Text values" value={info.strings.toLocaleString()} />
+        <StatTile label="Numbers" value={info.numbers.toLocaleString()} />
+      </div>
+    </PanelSection>
+  ) : (
+    <p className="text-sm text-gray-500 dark:text-gray-400">Paste valid JSON to see its details.</p>
+  );
+
+  /* ---------- page ---------- */
+
+  const resultLabel = parsed?.error ? `Problem on line ${parsed.error.line}` : VIEW_FILE[view][2];
+  const page = (
+    <Page onFile={(f) => f.text().then(setInput)}>
+      <div className={cn('flex-1 min-h-0 flex', wide ? 'flex-row' : 'flex-col')}>
+        <PageSection label="Your JSON" htmlFor="json-input" className={wide ? 'basis-1/2' : ''}>
+          <PageTextarea id="json-input" ref={boxRef} value={input} onChange={setInput} mono placeholder={'Paste JSON here, or drop a .json file.\n\nAlmost-JSON is fine too: single quotes, comments and trailing commas can be fixed.'} />
+        </PageSection>
+        <PageSection
+          label={resultLabel}
+          accent={!parsed?.error}
+          tint
+          divider
+          className={wide ? 'basis-1/2 border-t-0 border-l border-dashed border-gray-200 dark:border-white/10' : ''}
+          action={
+            parsed?.error && fixed ? (
+              <button type="button" onClick={applyFix} className="inline-flex items-center gap-1 rounded-full bg-ft-purple px-3 py-1 text-xs font-semibold text-white">
+                <Wand2 className="w-3.5 h-3.5" /> Fix it
+              </button>
+            ) : null
+          }
+        >
+          {parsed?.error ? (
+            <div className="flex-1 min-h-0 overflow-auto">
+              <p className="text-[15px] font-medium text-[#be123c] dark:text-ft-pink">{parsed.error.message}</p>
+              <pre className="mt-3 overflow-x-auto rounded-xl bg-white dark:bg-black/30 p-3 font-mono text-[13px] text-ft-ink dark:text-white">{parsed.error.snippet}</pre>
+              <p className="mt-3 text-sm text-gray-500">{fixed ? 'Press Fix it to repair quotes, commas and comments for you.' : 'Fix this by hand, then the result shows here.'}</p>
+            </div>
+          ) : !valid ? (
+            <PageOutput value="" placeholder="The result shows here as you type." mono />
+          ) : matches ? (
+            <ul className="flex-1 min-h-0 overflow-auto font-mono text-[13px] space-y-0.5">
+              {matches.map((m) => (
+                <li key={m.path} className="flex items-baseline gap-2 rounded px-1 hover:bg-white dark:hover:bg-white/5">
+                  <button type="button" onClick={() => copyPath(m.path)} className="text-ft-purple dark:text-ft-violet hover:underline shrink-0" title="Copy path">
+                    {m.path}
+                  </button>
+                  <span className={cn('truncate', leafClass(m.value))}>{leafText(m.value)}</span>
+                </li>
+              ))}
+              {!matches.length && <li className="font-sans text-gray-400">No matches for “{search}”.</li>}
+            </ul>
+          ) : view === 'tree' ? (
+            <Tree value={value} onPath={copyPath} />
+          ) : view === 'pretty' ? (
+            <Highlighted text={output.text} />
+          ) : (
+            <PageOutput value={output.text} error={output.error} mono />
+          )}
+        </PageSection>
+      </div>
+    </Page>
+  );
+
+  const [ext, mime] = VIEW_FILE[view];
+  return (
+    <div className="w-full">
+      <SEOHelmet title="JSON Formatter, Validator and Fixer — Tree View, Search, TypeScript and CSV" description="Format, validate and fix JSON with the exact line of any error. Explore it as a tree, search and pick values by path, and turn it into TypeScript types, YAML or CSV." />
+      <Editor
+        hints="info"
+        tabs={[
+          { id: 'format', label: 'Format', icon: Braces, content: formatPanel },
+          { id: 'find', label: 'Find', icon: Search, content: findPanel },
+          { id: 'convert', label: 'Convert', icon: ArrowRightLeft, content: convertPanel },
+          { id: 'details', label: 'Details', icon: Info, content: detailsPanel },
+        ]}
+        aspect={aspect}
+        toolbar={
+          <>
+            <ToolbarSegment
+              label="View"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'pretty', label: 'Pretty' },
+                { value: 'tree', label: 'Tree' },
+                { value: 'min', label: 'Mini', title: 'Minified: no spaces' },
+                ...(view === 'ts' || view === 'yaml' || view === 'csv' ? [{ value: view, label: view === 'ts' ? 'TS' : view.toUpperCase() }] : []),
+              ]}
+            />
+            <TextInputButtons value={input} onChange={setInput} sample={SAMPLE} accept=".json,.txt,application/json,text/*" onNote={flash} focusRef={boxRef} />
+            {note && (
+              <span className="hidden sm:inline-flex items-center gap-1 text-sm font-medium text-ft-purple dark:text-ft-violet" role="status">
+                <Check className="w-4 h-4" /> {note}
+              </span>
+            )}
+          </>
+        }
+        actions={
+          <>
+            <DownloadAction onClick={() => saveText(output.text, `data.${ext}`, mime)} disabled={!output.text} />
+            <CopyAction text={output.text} />
+          </>
+        }
+        canvas={page}
+        footer={
+          parsed?.error ? (
+            <span className="text-[#be123c] dark:text-ft-pink">Not valid JSON: line {parsed.error.line}, column {parsed.error.column}</span>
+          ) : valid && info ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Check className="w-3.5 h-3.5 text-[#0f7b4b]" /> Valid JSON · {formatBytes(inSize)} · {info.keys.toLocaleString()} keys · {info.depth} levels deep
+            </span>
+          ) : (
+            'Checked on your device. Nothing is uploaded.'
+          )
+        }
+      />
       <ToolChainer currentToolId="json-formatter" />
     </div>
   );

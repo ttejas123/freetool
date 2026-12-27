@@ -59,7 +59,7 @@ export function CommentPopover({ position, onSave, onCancel }: CommentPopoverPro
             <button 
               onClick={handleSave}
               disabled={!text.trim()}
-              className="flex items-center gap-1.5 p-1 px-3 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-bold transition-all"
+              className="flex items-center gap-1.5 p-1 px-3 bg-brand-500 hover:bg-brand-600 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md text-xs font-bold transition-all"
             >
               <Send size={12} />
               <span>Comment</span>

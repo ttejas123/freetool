@@ -121,7 +121,7 @@ export default function SpeechToText() {
   };
 
   return (
-    <div className="w-full mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 py-8 px-4">
+    <div className="w-full space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <SEOHelmet 
         title="Offline Speech to Text - AI Audio Transcription" 
         description="Convert audio to text locally in your browser. Powered by OpenAI's Whisper and Transformers.js. No server uploads, 100% private and secure." 
@@ -129,18 +129,6 @@ export default function SpeechToText() {
 
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-full text-xs font-bold tracking-wider uppercase mb-3">
-            <Mic className="w-3 h-3" />
-            <span>WASM + WebGPU Accelerated</span>
-          </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Speech <span className="text-emerald-600">to Text</span>
-          </h1>
-          <p className="mt-3 text-lg text-gray-500 dark:text-gray-400 w-full">
-            Convert any audio or video file into accurate text locally. Zero data leaves your device. High-fidelity transcription for 100+ languages.
-          </p>
-        </div>
         <div className="flex items-center gap-3">
           <div className="relative group">
              <select 

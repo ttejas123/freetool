@@ -8,6 +8,31 @@ import { clsx } from 'clsx';
 import { CheckCircle2, Loader2, Play, Trash2, AlertCircle, Download } from 'lucide-react';
 
 import { toolRegistry } from '@/tools/toolRegistry';
+import { DEV_NODE_SETTINGS } from '@/lib/devdata/pipeline';
+
+// ── Settings of the JSON studio and text-tool steps (declared in lib/devdata/pipeline) ──
+function DevConfigPanel({ id, config, toolId }: { id: string; config: Record<string, any>; toolId: string }) {
+  const updateNodeData = usePipelineStore(s => s.updateNodeData);
+  const field = 'w-full text-xs px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100';
+  return (
+    <div className="mb-3 space-y-1.5">
+      {DEV_NODE_SETTINGS[toolId].map((s) => (
+        <div key={s.key} className="space-y-1">
+          <label htmlFor={`${id}-${s.key}`} className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">{s.label}</label>
+          {s.type === 'select' ? (
+            <select id={`${id}-${s.key}`} value={config[s.key] ?? s.default} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-8')}>
+              {s.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          ) : s.type === 'textarea' ? (
+            <textarea id={`${id}-${s.key}`} value={config[s.key] ?? s.default} placeholder={s.placeholder} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-14 py-1 font-mono resize-none')} />
+          ) : (
+            <input id={`${id}-${s.key}`} value={config[s.key] ?? s.default} placeholder={s.placeholder} onChange={(e) => updateNodeData(id, { config: { ...config, [s.key]: e.target.value } })} className={clsx(field, 'h-8 font-mono')} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ── Compression selector for download-zip node ────────────────────────────────
 function ZipConfigPanel({ id, config }: { id: string; config: Record<string, any> }) {
@@ -31,6 +56,84 @@ function ZipConfigPanel({ id, config }: { id: string; config: Record<string, any
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// ── Output format for the colour-palette node ──────────────────────────────────
+const PALETTE_FORMATS = [
+  ['css', 'CSS variables'],
+  ['scss', 'SCSS'],
+  ['json', 'JSON'],
+  ['dtcg', 'Design tokens (DTCG)'],
+  ['tw4', 'Tailwind 4'],
+  ['tw3', 'Tailwind 3'],
+  ['hex', 'HEX list'],
+  ['swift', 'SwiftUI'],
+  ['flutter', 'Flutter'],
+  ['android', 'Android XML'],
+  ['gpl', 'GIMP palette'],
+] as const;
+function PaletteConfigPanel({ id, config }: { id: string; config: Record<string, any> }) {
+  const updateNodeData = usePipelineStore(s => s.updateNodeData);
+  return (
+    <div className="mb-3 space-y-1.5">
+      <label htmlFor={`${id}-format`} className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Output format</label>
+      <select
+        id={`${id}-format`}
+        value={config.format ?? 'css'}
+        onChange={(e) => updateNodeData(id, { config: { ...config, format: e.target.value } })}
+        className="w-full h-8 text-xs px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+      >
+        {PALETTE_FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
+}
+
+// ── Data recipe node (Data Converter): a saved recipe and the output format ──────
+const RECIPE_FORMATS = [
+  ['csv', 'CSV'],
+  ['tsv', 'TSV'],
+  ['json', 'JSON'],
+  ['jsonl', 'JSON Lines'],
+  ['yaml', 'YAML'],
+  ['xml', 'XML'],
+  ['markdown', 'Markdown table'],
+  ['html', 'HTML table'],
+  ['sql', 'SQL'],
+] as const;
+function RecipeConfigPanel({ id, config }: { id: string; config: Record<string, any> }) {
+  const updateNodeData = usePipelineStore(s => s.updateNodeData);
+  const loaded = typeof config.recipe === 'string' && config.recipe ? (() => { try { return (JSON.parse(config.recipe) as { name?: unknown }).name; } catch { return null; } })() : null;
+  return (
+    <div className="mb-3 space-y-1.5">
+      <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Recipe</span>
+      <div className="flex items-center gap-2">
+        <label className="h-8 px-2.5 inline-flex items-center rounded-md border border-zinc-200 dark:border-zinc-700 text-xs cursor-pointer text-zinc-700 dark:text-zinc-200">
+          {config.recipe ? 'Change' : 'Load recipe'}
+          <input
+            type="file"
+            accept=".json,application/json"
+            className="sr-only"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f && f.size <= 2_000_000) updateNodeData(id, { config: { ...config, recipe: await f.text() } });
+            }}
+          />
+        </label>
+        <span className="min-w-0 truncate text-xs text-zinc-500">{config.recipe ? (typeof loaded === 'string' ? loaded : 'Not a recipe file') : 'None: converts only'}</span>
+      </div>
+      <label htmlFor={`${id}-dformat`} className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">Output format</label>
+      <select
+        id={`${id}-dformat`}
+        value={config.format ?? 'csv'}
+        onChange={(e) => updateNodeData(id, { config: { ...config, format: e.target.value } })}
+        className="w-full h-8 text-xs px-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+      >
+        {RECIPE_FORMATS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
     </div>
   );
 }
@@ -95,11 +198,13 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
   const handleDownload = () => {
     if (!output) return;
     const content = typeof output === 'string' ? output : JSON.stringify(output, null, 2);
-    const blob = new Blob([content], { type: 'application/json' });
+    // the Data Converter node writes the format chosen in its settings
+    const ext = tool.id === 'parquet-converter' ? ({ markdown: 'md', jsonl: 'jsonl' } as Record<string, string>)[config.format] ?? (config.format || 'csv') : 'json';
+    const blob = new Blob([content], { type: ext === 'json' ? 'application/json' : 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${tool.id}-result.json`;
+    a.download = `${tool.id === 'parquet-converter' ? 'data' : tool.id}-result.${ext}`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -148,7 +253,7 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
         <div className="mb-3">
           <textarea
             className="w-full h-16 text-xs p-2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 resize-none focus:outline-none focus:ring-1 focus:ring-brand-500"
-            placeholder="Enter input here (one URL per line)..."
+                        placeholder={tool.id === 'color-palette' ? 'Paste colours or CSS, JSON, tokens…' : tool.id === 'parquet-converter' ? 'Paste CSV, JSON, YAML or XML data…' : DEV_NODE_SETTINGS[tool.id] ? (tool.id === 'json-compare' ? 'Paste [first, second] JSON…' : 'Paste the input…') : 'Enter input here (one URL per line)...'}
             value={input || ''}
             onChange={(e) => updateNodeData(id, { input: e.target.value })}
             disabled={isRunning}
@@ -160,6 +265,9 @@ export function ToolNode({ id, data }: NodeProps<PipelineNodeData>) {
       {tool.id === 'download-zip' && (
         <ZipConfigPanel id={id} config={config} />
       )}
+      {tool.id === 'color-palette' && <PaletteConfigPanel id={id} config={config} />}
+      {tool.id === 'parquet-converter' && <RecipeConfigPanel id={id} config={config} />}
+      {DEV_NODE_SETTINGS[tool.id] && <DevConfigPanel id={id} config={config} toolId={tool.id} />}
 
       {/* Output preview */}
       {isSuccess && output && (

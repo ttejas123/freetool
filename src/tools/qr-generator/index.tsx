@@ -1,771 +1,552 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { useFilePaste } from '@/hooks/useFilePaste';
-import QRCodeStyling, { 
-  type TypeNumber, 
-  type Mode, 
-  type ErrorCorrectionLevel, 
-  type DotType, 
-  type CornerSquareType, 
-  type CornerDotType,
-  type FileExtension
-} from 'qr-code-styling';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import QRCodeStyling, { type CornerDotType, type CornerSquareType, type DotType, type ErrorCorrectionLevel, type Options } from 'qr-code-styling';
 import { jsPDF } from 'jspdf';
+import chroma from 'chroma-js';
+import { Check, Copy, Download, FileText, ImagePlus, Link as LinkIcon, Mail, MessageCircle, Palette, Phone, Shapes, User, Wifi } from 'lucide-react';
+import { useFilePaste } from '@/hooks/useFilePaste';
 import { SEOHelmet } from '@/components/SEOHelmet';
-import { Card, CardContent } from '@/components/ui/Card';
-import { Input, Textarea } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { 
-  Download, 
-  Link as LinkIcon, 
-  FileText, 
-  Mail, 
-  Phone, 
-  MessageCircle, 
-  Wifi, 
-  User, 
-  Palette, 
-  Settings, 
-  Image as ImageIcon,
-  Type,
-  Layers,
-  Check,
-  ChevronRight,
-  Upload
-} from 'lucide-react';
+import { Editor, PanelSection, ToolbarSegment, toolbarPrimary, toolbarSecondary } from '@/components/tools/Editor';
+import { ColourField, OptionButton, SliderRow, Switch, fieldClass, rowTitle } from '@/components/tools/Studio';
 import { cn } from '@/lib/utils';
 
+/*
+ * QR codes in the Canva-style editor:
+ *   panels Content / Styles / Colours / Logo on the left, the live code in the middle,
+ *   file type and size in the top bar, Copy and Download on the right.
+ */
+
 type QrType = 'url' | 'text' | 'email' | 'phone' | 'whatsapp' | 'wifi' | 'vcard';
+type Format = 'png' | 'svg' | 'pdf';
+type Size = 'small' | 'medium' | 'large';
+
+interface Look {
+  dot: DotType;
+  corner: CornerSquareType;
+  cornerDot: CornerDotType;
+  fg: string;
+  fade: boolean;
+  fg2: string;
+  angle: number;
+  corners: string;
+  bg: string;
+  clear: boolean;
+}
+
+const QR_TYPES: { id: QrType; label: string; icon: typeof LinkIcon }[] = [
+  { id: 'url', label: 'Link', icon: LinkIcon },
+  { id: 'text', label: 'Text', icon: FileText },
+  { id: 'email', label: 'Email', icon: Mail },
+  { id: 'phone', label: 'Phone', icon: Phone },
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { id: 'wifi', label: 'WiFi', icon: Wifi },
+  { id: 'vcard', label: 'Contact', icon: User },
+];
+
+const STYLES: { name: string; look: Look }[] = [
+  { name: 'Classic', look: { dot: 'square', corner: 'square', cornerDot: 'square', fg: '#000000', fade: false, fg2: '#000000', angle: 0, corners: '#000000', bg: '#ffffff', clear: false } },
+  { name: 'Studio', look: { dot: 'rounded', corner: 'extra-rounded', cornerDot: 'dot', fg: '#5b2be0', fade: false, fg2: '#5b2be0', angle: 0, corners: '#17161c', bg: '#ffffff', clear: false } },
+  { name: 'Soft dots', look: { dot: 'dots', corner: 'extra-rounded', cornerDot: 'dot', fg: '#17161c', fade: false, fg2: '#17161c', angle: 0, corners: '#17161c', bg: '#f3f1f8', clear: false } },
+  { name: 'Lime', look: { dot: 'classy-rounded', corner: 'extra-rounded', cornerDot: 'square', fg: '#17161c', fade: false, fg2: '#17161c', angle: 0, corners: '#17161c', bg: '#d4fbb6', clear: false } },
+  { name: 'Sunset', look: { dot: 'extra-rounded', corner: 'extra-rounded', cornerDot: 'dot', fg: '#be123c', fade: true, fg2: '#f97316', angle: 45, corners: '#9d174d', bg: '#fff7ed', clear: false } },
+  { name: 'Ocean', look: { dot: 'rounded', corner: 'extra-rounded', cornerDot: 'dot', fg: '#0c4a6e', fade: true, fg2: '#0284c7', angle: 90, corners: '#0c4a6e', bg: '#f0f9ff', clear: false } },
+  { name: 'Candy', look: { dot: 'dots', corner: 'dot', cornerDot: 'dot', fg: '#db2777', fade: true, fg2: '#7c3aed', angle: 135, corners: '#7c3aed', bg: '#ffffff', clear: false } },
+  { name: 'Elegant', look: { dot: 'classy', corner: 'square', cornerDot: 'square', fg: '#27272a', fade: false, fg2: '#27272a', angle: 0, corners: '#27272a', bg: '#fafaf9', clear: false } },
+];
+
+const PATTERNS: { id: DotType; label: string }[] = [
+  { id: 'square', label: 'Square' },
+  { id: 'dots', label: 'Dots' },
+  { id: 'rounded', label: 'Rounded' },
+  { id: 'extra-rounded', label: 'Soft' },
+  { id: 'classy', label: 'Classy' },
+  { id: 'classy-rounded', label: 'Classy soft' },
+];
+const CORNERS: { id: CornerSquareType; label: string }[] = [
+  { id: 'square', label: 'Square' },
+  { id: 'extra-rounded', label: 'Rounded' },
+  { id: 'dot', label: 'Circle' },
+];
+const CORNER_DOTS: { id: CornerDotType; label: string }[] = [
+  { id: 'square', label: 'Square' },
+  { id: 'dot', label: 'Circle' },
+];
+const SAFETY: { id: ErrorCorrectionLevel; label: string }[] = [
+  { id: 'L', label: 'Low' },
+  { id: 'M', label: 'Medium' },
+  { id: 'Q', label: 'High' },
+  { id: 'H', label: 'Highest' },
+];
+const SIZES: Record<Size, number> = { small: 512, medium: 1024, large: 2048 };
+
+/** WiFi codes need ; , : \ and " escaped. */
+const wifiEscape = (s: string) => s.replace(/([\\;,:"])/g, '\\$1');
+
+/** qr-code-styling options for a size. Margins are kept in proportion so every size looks the same. */
+const buildOptions = (look: Look, data: string, w: number, extra: { logo: string; logoSize: number; logoSpace: number; margin: number; safety: ErrorCorrectionLevel }): Options => {
+  const k = w / 300;
+  return {
+    width: w,
+    height: w,
+    data: data || ' ',
+    margin: Math.round(extra.margin * k),
+    qrOptions: { typeNumber: 0, mode: 'Byte', errorCorrectionLevel: extra.safety },
+    dotsOptions: look.fade
+      ? { type: look.dot, gradient: { type: 'linear', rotation: (look.angle * Math.PI) / 180, colorStops: [{ offset: 0, color: look.fg }, { offset: 1, color: look.fg2 }] } }
+      : { type: look.dot, color: look.fg },
+    cornersSquareOptions: { type: look.corner, color: look.corners },
+    cornersDotOptions: { type: look.cornerDot, color: look.corners },
+    backgroundOptions: { color: look.clear ? 'transparent' : look.bg },
+    image: extra.logo || undefined,
+    imageOptions: { crossOrigin: 'anonymous', margin: Math.round(extra.logoSpace * k), imageSize: extra.logoSize / 100, hideBackgroundDots: true },
+  };
+};
+
+/** A small live picture of a style, drawn with its own colours. */
+const StyleThumb = ({ look }: { look: Look }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const q = new QRCodeStyling({ ...buildOptions(look, 'https://freetool.shop', 120, { logo: '', logoSize: 30, logoSpace: 0, margin: 8, safety: 'L' }), type: 'svg' });
+    el.innerHTML = '';
+    q.append(el);
+  }, [look]);
+  return <div ref={ref} aria-hidden className="w-full aspect-square [&_svg]:w-full [&_svg]:h-full" style={{ background: look.bg }} />;
+};
 
 export default function QrGenerator() {
   const [type, setType] = useState<QrType>('url');
-  const [options, setOptions] = useState({
-    width: 300,
-    height: 300,
-    margin: 10,
-    dotsOptions: {
-      color: '#000000',
-      type: 'square' as DotType,
-      gradient: {
-        type: 'linear' as 'linear' | 'radial',
-        rotation: 0,
-        colorStops: [
-          { offset: 0, color: '#000000' },
-          { offset: 1, color: '#000000' }
-        ]
-      }
-    },
-    backgroundOptions: {
-      color: '#ffffff',
-    },
-    imageOptions: {
-      crossOrigin: 'anonymous',
-      margin: 5,
-      imageSize: 0.4
-    },
-    cornersSquareOptions: {
-      color: '#000000',
-      type: 'square' as CornerSquareType,
-    },
-    cornersDotOptions: {
-      color: '#000000',
-      type: 'square' as CornerDotType,
-    },
-    qrOptions: {
-      typeNumber: 0 as TypeNumber,
-      mode: 'Byte' as Mode,
-      errorCorrectionLevel: 'H' as ErrorCorrectionLevel
-    },
-    image: '',
-  });
+  const [url, setUrl] = useState('https://freetool.shop');
+  const [text, setText] = useState('');
+  const [email, setEmail] = useState({ to: '', subject: '', body: '' });
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState({ phone: '', message: '' });
+  const [wifi, setWifi] = useState({ ssid: '', password: '', encryption: 'WPA', hidden: false });
+  const [vcard, setVcard] = useState({ firstName: '', lastName: '', org: '', title: '', phone: '', email: '', url: '' });
 
-  // Specific data for each type
-  const [urlData, setUrlData] = useState('https://example.com');
-  const [textData, setTextData] = useState('');
-  const [emailData, setEmailData] = useState({ to: '', subject: '', body: '' });
-  const [phoneData, setPhoneData] = useState('');
-  const [whatsappData, setWhatsappData] = useState({ phone: '', message: '' });
-  const [wifiData, setWifiData] = useState({ ssid: '', password: '', encryption: 'WPA' });
-  const [vcardData, setVcardData] = useState({ 
-    firstName: '', lastName: '', org: '', title: '', phone: '', email: '', url: '', address: '' 
-  });
-    const [activeTab, setActiveTab] = useState<'content' | 'style' | 'logo' | 'colors'>('content');
+  const [look, setLook] = useState<Look>(STYLES[1].look);
+  const [logo, setLogo] = useState('');
+  const [logoSize, setLogoSize] = useState(30);
+  const [logoSpace, setLogoSpace] = useState(5);
+  const [margin, setMargin] = useState(12);
+  const [safety, setSafety] = useState<ErrorCorrectionLevel>('H');
+  const [format, setFormat] = useState<Format>('png');
+  const [size, setSize] = useState<Size>('medium');
+  const [copied, setCopied] = useState(false);
 
-  const qrRef = useRef<HTMLDivElement>(null);
-  const [qrCode, setQrCode] = useState<QRCodeStyling | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const qrRef = useRef<QRCodeStyling | null>(null);
+  const logoInput = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    setQrCode(new QRCodeStyling(options));
-  }, []);
-
-  useFilePaste((files) => {
-    const file = files[0];
-    if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setOptions(prev => ({ ...prev, image: event.target?.result as string }));
-        setActiveTab('logo');
-      };
-      reader.readAsDataURL(file);
-    }
-  });
-
-  // Update QR when content or options change
-  useEffect(() => {
-    let finalContent = '';
+  const data = useMemo(() => {
     switch (type) {
-      case 'url': finalContent = urlData; break;
-      case 'text': finalContent = textData; break;
-      case 'email': finalContent = `mailto:${emailData.to}?subject=${encodeURIComponent(emailData.subject)}&body=${encodeURIComponent(emailData.body)}`; break;
-      case 'phone': finalContent = `tel:${phoneData}`; break;
-      case 'whatsapp': finalContent = `https://wa.me/${phoneData.replace(/\+/g, '')}?text=${encodeURIComponent(whatsappData.message)}`; break;
-      case 'wifi': finalContent = `WIFI:S:${wifiData.ssid};T:${wifiData.encryption};P:${wifiData.password};;`; break;
-      case 'vcard': 
-        finalContent = `BEGIN:VCARD\nVERSION:3.0\nN:${vcardData.lastName};${vcardData.firstName}\nFN:${vcardData.firstName} ${vcardData.lastName}\nORG:${vcardData.org}\nTITLE:${vcardData.title}\nTEL;TYPE=CELL:${vcardData.phone}\nEMAIL:${vcardData.email}\nURL:${vcardData.url}\nADR:;;${vcardData.address}\nEND:VCARD`;
-        break;
+      case 'url':
+        return url.trim();
+      case 'text':
+        return text;
+      case 'email':
+        return email.to || email.subject || email.body ? `mailto:${email.to}?subject=${encodeURIComponent(email.subject)}&body=${encodeURIComponent(email.body)}` : '';
+      case 'phone':
+        return phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '';
+      case 'whatsapp':
+        return whatsapp.phone ? `https://wa.me/${whatsapp.phone.replace(/\D/g, '')}${whatsapp.message ? `?text=${encodeURIComponent(whatsapp.message)}` : ''}` : '';
+      case 'wifi':
+        return wifi.ssid ? `WIFI:T:${wifi.encryption};S:${wifiEscape(wifi.ssid)};P:${wifi.encryption === 'nopass' ? '' : wifiEscape(wifi.password)};${wifi.hidden ? 'H:true;' : ''};` : '';
+      case 'vcard': {
+        const v = vcard;
+        if (!Object.values(v).some(Boolean)) return '';
+        return [
+          'BEGIN:VCARD',
+          'VERSION:3.0',
+          `N:${v.lastName};${v.firstName}`,
+          `FN:${`${v.firstName} ${v.lastName}`.trim()}`,
+          v.org && `ORG:${v.org}`,
+          v.title && `TITLE:${v.title}`,
+          v.phone && `TEL;TYPE=CELL:${v.phone}`,
+          v.email && `EMAIL:${v.email}`,
+          v.url && `URL:${v.url}`,
+          'END:VCARD',
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
     }
-    if (!qrCode) return;
+  }, [type, url, text, email, phone, whatsapp, wifi, vcard]);
 
-    qrCode.update({ 
-      ...options,
-      data: finalContent || ' ' 
-    });
-  }, [type, urlData, textData, emailData, phoneData, whatsappData, wifiData, vcardData, options, qrCode]);
+  const extra = useMemo(() => ({ logo, logoSize, logoSpace, margin, safety }), [logo, logoSize, logoSpace, margin, safety]);
 
+  // live preview, drawn at 600 px and scaled to the picture box
   useEffect(() => {
-    if (qrRef.current && qrCode) {
-      qrRef.current.innerHTML = '';
-      qrCode.append(qrRef.current);
-    }
-  }, [qrCode]);
+    const opts = buildOptions(look, data, 600, extra);
+    if (!qrRef.current) {
+      qrRef.current = new QRCodeStyling({ ...opts, type: 'canvas' });
+      if (stageRef.current) {
+        stageRef.current.innerHTML = '';
+        qrRef.current.append(stageRef.current);
+      }
+    } else qrRef.current.update(opts);
+  }, [look, data, extra]);
 
-  const onImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        setOptions(prev => ({ ...prev, image: event.target?.result as string }));
-      };
-      reader.readAsDataURL(file);
+  const readLogo = (file: File) => {
+    if (!file.type.startsWith('image/')) return;
+    const r = new FileReader();
+    r.onload = (e) => setLogo(e.target?.result as string);
+    r.readAsDataURL(file);
+  };
+  useFilePaste((files) => files[0] && readLogo(files[0]));
+
+  const exporter = (kind: 'canvas' | 'svg') => new QRCodeStyling({ ...buildOptions(look, data, SIZES[size], extra), type: kind });
+
+  const download = async () => {
+    const name = `qr-code-${SIZES[size]}`;
+    if (format === 'svg') return exporter('svg').download({ name: 'qr-code', extension: 'svg' });
+    if (format === 'png') return exporter('canvas').download({ name, extension: 'png' });
+    const blob = (await exporter('canvas').getRawData('png')) as Blob | null;
+    if (!blob) return;
+    const url = await new Promise<string>((res) => {
+      const r = new FileReader();
+      r.onload = (e) => res(e.target?.result as string);
+      r.readAsDataURL(blob);
+    });
+    const doc = new jsPDF();
+    doc.addImage(url, 'PNG', 40, 40, 130, 130);
+    doc.save(`${name}.pdf`);
+  };
+
+  const copyImage = async () => {
+    try {
+      const blob = (await exporter('canvas').getRawData('png')) as Blob | null;
+      if (!blob) return;
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard blocked */
     }
   };
 
-  const download = (ext: FileExtension | 'pdf') => {
-    if (!qrCode) return;
+  const set = (patch: Partial<Look>) => setLook((l) => ({ ...l, ...patch }));
+  const activeStyle = STYLES.find((s) => JSON.stringify(s.look) === JSON.stringify(look))?.name;
+  const contrast = look.clear ? 21 : Math.min(chroma.contrast(look.fg, look.bg), look.fade ? chroma.contrast(look.fg2, look.bg) : 21, chroma.contrast(look.corners, look.bg));
+  const inverted = !look.clear && chroma(look.bg).luminance() < chroma(look.fg).luminance();
 
-    if (ext === 'pdf') {
-      const doc = new jsPDF();
-      qrCode.getRawData('png').then((blob) => {
-        if (blob) {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            const imgData = e.target?.result as string;
-            doc.addImage(imgData, 'PNG', 40, 40, 130, 130);
-            doc.save('qr-code.pdf');
-          };
-          reader.readAsDataURL(blob as Blob);
-        }
-      });
-    } else {
-      qrCode.download({ name: 'qr-code', extension: ext as FileExtension });
-    }
-  };
+  /* ---------- panels ---------- */
 
-  const qrTypes = [
-    { id: 'url', icon: LinkIcon, label: 'URL' },
-    { id: 'text', icon: FileText, label: 'Text' },
-    { id: 'email', icon: Mail, label: 'Email' },
-    { id: 'phone', icon: Phone, label: 'Phone' },
-    { id: 'whatsapp', icon: MessageCircle, label: 'WhatsApp' },
-    { id: 'wifi', icon: Wifi, label: 'WiFi' },
-    { id: 'vcard', icon: User, label: 'vCard' },
-  ] as const;
+  const input = (id: string, label: string, value: string, onChange: (v: string) => void, placeholder = '', kind = 'text') => (
+    <label htmlFor={id} className="block">
+      <span className="block mb-2 text-sm text-gray-600 dark:text-gray-400">{label}</span>
+      <input id={id} type={kind} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={fieldClass} />
+    </label>
+  );
+  const area = (id: string, label: string, value: string, onChange: (v: string) => void, placeholder = '') => (
+    <label htmlFor={id} className="block">
+      <span className="block mb-2 text-sm text-gray-600 dark:text-gray-400">{label}</span>
+      <textarea id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} rows={4} className={cn(fieldClass, 'h-auto py-3 resize-none')} />
+    </label>
+  );
 
-  const patterns: { id: DotType; label: string }[] = [
-    { id: 'square', label: 'Square' },
-    { id: 'dots', label: 'Dots' },
-    { id: 'rounded', label: 'Rounded' },
-    { id: 'extra-rounded', label: 'Extra Rounded' },
-    { id: 'classy', label: 'Classy' },
-    { id: 'classy-rounded', label: 'Classy Rounded' },
-  ];
-
-  const cornerSquares: { id: CornerSquareType; label: string }[] = [
-    { id: 'square', label: 'Square' },
-    { id: 'dot', label: 'Dot' },
-    { id: 'extra-rounded', label: 'Extra Rounded' },
-  ];
-
-  return (
-    <div className="w-full mx-auto space-y-6 animate-in fade-in duration-500 pb-20">
-      <SEOHelmet title="Premium QR Code Generator" description="Generate professional, custom-branded QR codes with logos, colors, and gradients." />
-      
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            Professional QR Generator <span className="text-xs uppercase bg-brand-500 text-white px-2 py-0.5 rounded-full">v2</span>
-          </h1>
-          <p className="mt-1 text-gray-500">Create high-quality, branded QR codes for any purpose.</p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left: Input Controls */}
-        <div className="lg:col-span-12 xl:col-span-8 space-y-6">
-          {/* Main Tabs */}
-          <div className="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl overflow-x-auto no-scrollbar">
-            {[
-              { id: 'content', icon: Type, label: 'Content' },
-              { id: 'style', icon: Layers, label: 'Style' },
-              { id: 'colors', icon: Palette, label: 'Colors' },
-              { id: 'logo', icon: ImageIcon, label: 'Logo' },
-            ].map((tab) => (
+  const contentPanel = (
+    <>
+      <PanelSection title="What should it open?">
+        <div className="grid grid-cols-4 gap-2">
+          {QR_TYPES.map((t) => {
+            const on = type === t.id;
+            return (
               <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                key={t.id}
+                type="button"
+                onClick={() => setType(t.id)}
+                aria-pressed={on}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg text-sm font-medium transition-all whitespace-nowrap",
-                  activeTab === tab.id 
-                    ? "bg-white dark:bg-gray-700 text-brand-600 dark:text-brand-400 shadow-sm" 
-                    : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                  'flex flex-col items-center gap-1.5 rounded-xl border-[1.5px] px-1 py-2.5 text-xs font-medium transition-colors',
+                  on ? 'border-ft-purple ring-4 ring-ft-purple/15 text-ft-purple dark:text-ft-violet' : 'border-gray-200 dark:border-white/10 text-gray-700 dark:text-gray-300 hover:border-gray-900 dark:hover:border-white',
                 )}
               >
-                <tab.icon className="w-4 h-4" />
-                {tab.label}
+                <t.icon className="w-4 h-4" strokeWidth={1.8} />
+                {t.label}
               </button>
+            );
+          })}
+        </div>
+      </PanelSection>
+      <PanelSection>
+        <div className="grid gap-4">
+          {type === 'url' && input('qr-url', 'Link', url, setUrl, 'https://yourwebsite.com', 'url')}
+          {type === 'text' && area('qr-text', 'Message', text, setText, 'Write your message here')}
+          {type === 'email' && (
+            <>
+              {input('qr-email-to', 'Send to', email.to, (v) => setEmail({ ...email, to: v }), 'hello@example.com', 'email')}
+              {input('qr-email-subj', 'Subject', email.subject, (v) => setEmail({ ...email, subject: v }), 'Subject line')}
+              {area('qr-email-body', 'Message', email.body, (v) => setEmail({ ...email, body: v }), 'Email text')}
+            </>
+          )}
+          {type === 'phone' && input('qr-phone', 'Phone number with country code', phone, setPhone, '+44 7700 900123', 'tel')}
+          {type === 'whatsapp' && (
+            <>
+              {input('qr-wa-phone', 'WhatsApp number with country code', whatsapp.phone, (v) => setWhatsapp({ ...whatsapp, phone: v }), '+44 7700 900123', 'tel')}
+              {area('qr-wa-msg', 'Message (optional)', whatsapp.message, (v) => setWhatsapp({ ...whatsapp, message: v }), 'Hi! I found you through your QR code')}
+            </>
+          )}
+          {type === 'wifi' && (
+            <>
+              {input('qr-wifi-ssid', 'Network name', wifi.ssid, (v) => setWifi({ ...wifi, ssid: v }), 'Home WiFi')}
+              {wifi.encryption !== 'nopass' && input('qr-wifi-pass', 'Password', wifi.password, (v) => setWifi({ ...wifi, password: v }), '••••••••', 'password')}
+              <div>
+                <span className="block mb-2 text-sm text-gray-600 dark:text-gray-400">Security</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    ['WPA', 'WPA/WPA2'],
+                    ['WEP', 'WEP'],
+                    ['nopass', 'None'],
+                  ].map(([id, label]) => (
+                    <OptionButton key={id} selected={wifi.encryption === id} onClick={() => setWifi({ ...wifi, encryption: id })} className="text-sm px-1">
+                      {label}
+                    </OptionButton>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-700 dark:text-gray-300">Hidden network</span>
+                <Switch checked={wifi.hidden} onChange={() => setWifi({ ...wifi, hidden: !wifi.hidden })} label="Hidden network" />
+              </div>
+            </>
+          )}
+          {type === 'vcard' && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                {input('qr-vc-first', 'First name', vcard.firstName, (v) => setVcard({ ...vcard, firstName: v }))}
+                {input('qr-vc-last', 'Last name', vcard.lastName, (v) => setVcard({ ...vcard, lastName: v }))}
+              </div>
+              {input('qr-vc-phone', 'Phone', vcard.phone, (v) => setVcard({ ...vcard, phone: v }), '', 'tel')}
+              {input('qr-vc-email', 'Email', vcard.email, (v) => setVcard({ ...vcard, email: v }), '', 'email')}
+              <div className="grid grid-cols-2 gap-3">
+                {input('qr-vc-org', 'Company', vcard.org, (v) => setVcard({ ...vcard, org: v }))}
+                {input('qr-vc-title', 'Job title', vcard.title, (v) => setVcard({ ...vcard, title: v }))}
+              </div>
+              {input('qr-vc-url', 'Website', vcard.url, (v) => setVcard({ ...vcard, url: v }), '', 'url')}
+            </>
+          )}
+        </div>
+      </PanelSection>
+    </>
+  );
+
+  const stylesPanel = (
+    <>
+      <PanelSection title="Ready styles">
+        <div className="grid grid-cols-2 gap-2">
+          {STYLES.map((s) => {
+            const on = activeStyle === s.name;
+            return (
+              <button
+                key={s.name}
+                type="button"
+                onClick={() => setLook(s.look)}
+                aria-pressed={on}
+                className={cn(
+                  'rounded-xl overflow-hidden border-[1.5px] text-left transition-colors',
+                  on ? 'border-ft-purple ring-4 ring-ft-purple/15' : 'border-gray-200 dark:border-white/10 hover:border-gray-900 dark:hover:border-white',
+                )}
+              >
+                <span className="block p-3" style={{ background: s.look.bg }}>
+                  <StyleThumb look={s.look} />
+                </span>
+                <span className={cn('block px-3 py-2 text-sm font-medium', on ? 'text-ft-purple dark:text-ft-violet' : 'text-gray-700 dark:text-gray-300')}>{s.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </PanelSection>
+      <PanelSection title="Pattern">
+        <div className="grid grid-cols-3 gap-2">
+          {PATTERNS.map((p) => (
+            <OptionButton key={p.id} selected={look.dot === p.id} onClick={() => set({ dot: p.id })} className="text-sm px-1">
+              {p.label}
+            </OptionButton>
+          ))}
+        </div>
+      </PanelSection>
+      <PanelSection title="Corner frames">
+        <div className="grid grid-cols-3 gap-2">
+          {CORNERS.map((c) => (
+            <OptionButton key={c.id} selected={look.corner === c.id} onClick={() => set({ corner: c.id })} className="text-sm px-1">
+              {c.label}
+            </OptionButton>
+          ))}
+        </div>
+        <p className="mt-4 mb-2 text-sm text-gray-600 dark:text-gray-400">Corner centres</p>
+        <div className="grid grid-cols-3 gap-2">
+          {CORNER_DOTS.map((c) => (
+            <OptionButton key={c.id} selected={look.cornerDot === c.id} onClick={() => set({ cornerDot: c.id })} className="text-sm px-1">
+              {c.label}
+            </OptionButton>
+          ))}
+        </div>
+      </PanelSection>
+      <PanelSection>
+        <SliderRow id="qr-margin" title="White space around" value={margin} display={`${margin}`} min={0} max={40} onChange={setMargin} />
+        <div className="pb-2">
+          <p className={cn(rowTitle, 'mb-1')}>Scan safety</p>
+          <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">Higher still scans when part of the code is covered. Use Highest with a logo.</p>
+          <div className="grid grid-cols-4 gap-2">
+            {SAFETY.map((s) => (
+              <OptionButton key={s.id} selected={safety === s.id} onClick={() => setSafety(s.id)} className="text-[13px] px-1">
+                {s.label}
+              </OptionButton>
             ))}
           </div>
-
-          <Card className="border-none shadow-xl bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm overflow-hidden">
-            <CardContent className="p-6">
-              {activeTab === 'content' && (
-                <div className="space-y-6">
-                  {/* QR Type Selection */}
-                  <div className="flex flex-wrap gap-2">
-                    {qrTypes.map((t) => (
-                      <button
-                        key={t.id}
-                        onClick={() => setType(t.id)}
-                        className={cn(
-                          "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all border",
-                          type === t.id 
-                            ? "bg-brand-50 border-brand-200 text-brand-600 dark:bg-brand-900/30 dark:border-brand-800 dark:text-brand-400" 
-                            : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:text-gray-400"
-                        )}
-                      >
-                        <t.icon className="w-4 h-4" />
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
-                    {type === 'url' && (
-                      <div className="space-y-2">
-                        <label htmlFor="qr-url" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Target URL</label>
-                        <Input 
-                          id="qr-url"
-                          value={urlData} 
-                          onChange={e => setUrlData(e.target.value)} 
-                          placeholder="https://yourwebsite.com" 
-                        />
-                      </div>
-                    )}
-
-                    {type === 'text' && (
-                      <div className="space-y-2">
-                        <label htmlFor="qr-text" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Message Content</label>
-                        <Textarea 
-                          id="qr-text"
-                          value={textData} 
-                          onChange={e => setTextData(e.target.value)} 
-                          placeholder="Write your message here..."
-                          className="min-h-[120px]"
-                        />
-                      </div>
-                    )}
-
-                    {type === 'email' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="md:col-span-2 space-y-2">
-                          <label htmlFor="qr-email-to" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Recipient Email</label>
-                          <Input 
-                            id="qr-email-to"
-                            value={emailData.to} 
-                            onChange={e => setEmailData({...emailData, to: e.target.value})} 
-                            placeholder="hello@example.com" 
-                          />
-                        </div>
-                        <div className="md:col-span-2 space-y-2">
-                          <label htmlFor="qr-email-subj" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Subject</label>
-                          <Input 
-                            id="qr-email-subj"
-                            value={emailData.subject} 
-                            onChange={e => setEmailData({...emailData, subject: e.target.value})} 
-                            placeholder="Subject line" 
-                          />
-                        </div>
-                        <div className="md:col-span-2 space-y-2">
-                          <label htmlFor="qr-email-body" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Email Body</label>
-                          <Textarea 
-                            id="qr-email-body"
-                            value={emailData.body} 
-                            onChange={e => setEmailData({...emailData, body: e.target.value})} 
-                            placeholder="Email content..." 
-                          />
-                        </div>
-                      </div>
-                    )}
-
-                    {type === 'wifi' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label htmlFor="qr-wifi-ssid" className="text-sm font-semibold text-gray-700 dark:text-gray-300">SSID (Network Name)</label>
-                          <Input 
-                            id="qr-wifi-ssid"
-                            value={wifiData.ssid} 
-                            onChange={e => setWifiData({...wifiData, ssid: e.target.value})} 
-                            placeholder="Home WiFi" 
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-wifi-pass" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Password</label>
-                          <Input 
-                            id="qr-wifi-pass"
-                            type="password" 
-                            value={wifiData.password} 
-                            onChange={e => setWifiData({...wifiData, password: e.target.value})} 
-                            placeholder="••••••••" 
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-wifi-enc" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Encryption</label>
-                          <select 
-                            id="qr-wifi-enc"
-                            className="w-full flex h-10 rounded-md border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-gray-800 dark:bg-gray-950 dark:text-white"
-                            value={wifiData.encryption}
-                            onChange={e => setWifiData({...wifiData, encryption: e.target.value})}
-                          >
-                            <option value="WPA">WPA/WPA2</option>
-                            <option value="WEP">WEP</option>
-                            <option value="nopass">No Password</option>
-                          </select>
-                        </div>
-                      </div>
-                    )}
-
-                    {type === 'vcard' && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-first" className="text-sm font-semibold text-gray-700 dark:text-gray-300">First Name</label>
-                          <Input id="qr-vcard-first" value={vcardData.firstName} onChange={e => setVcardData({...vcardData, firstName: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-last" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Last Name</label>
-                          <Input id="qr-vcard-last" value={vcardData.lastName} onChange={e => setVcardData({...vcardData, lastName: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-email" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Email</label>
-                          <Input id="qr-vcard-email" value={vcardData.email} onChange={e => setVcardData({...vcardData, email: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-phone" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Phone</label>
-                          <Input id="qr-vcard-phone" value={vcardData.phone} onChange={e => setVcardData({...vcardData, phone: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-org" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Organization</label>
-                          <Input id="qr-vcard-org" value={vcardData.org} onChange={e => setVcardData({...vcardData, org: e.target.value})} />
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-vcard-title" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Title</label>
-                          <Input id="qr-vcard-title" value={vcardData.title} onChange={e => setVcardData({...vcardData, title: e.target.value})} />
-                        </div>
-                        <div className="md:col-span-2 space-y-2">
-                          <label htmlFor="qr-vcard-url" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Website URL</label>
-                          <Input id="qr-vcard-url" value={vcardData.url} onChange={e => setVcardData({...vcardData, url: e.target.value})} />
-                        </div>
-                      </div>
-                    )}
-
-                    {(type === 'phone' || type === 'whatsapp') && (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label htmlFor="qr-phone" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Phone Number (with country code)</label>
-                          <Input 
-                            id="qr-phone"
-                            value={type === 'phone' ? phoneData : whatsappData.phone} 
-                            onChange={e => type === 'phone' ? setPhoneData(e.target.value) : setWhatsappData({...whatsappData, phone: e.target.value})} 
-                            placeholder="+1234567890" 
-                          />
-                        </div>
-                        {type === 'whatsapp' && (
-                          <div className="md:col-span-2 space-y-2">
-                            <label htmlFor="qr-whatsapp-msg" className="text-sm font-semibold text-gray-700 dark:text-gray-300">Pre-filled Message</label>
-                            <Input 
-                              id="qr-whatsapp-msg"
-                              value={whatsappData.message} 
-                              onChange={e => setWhatsappData({...whatsappData, message: e.target.value})} 
-                              placeholder="Hello, I'm reaching out from the QR code..." 
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'style' && (
-                <div className="space-y-8">
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                      <GridBackground className="w-5 h-5" /> Main Pattern
-                    </h3>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {patterns.map((p) => (
-                        <button
-                          key={p.id}
-                          onClick={() => setOptions({ ...options, dotsOptions: { ...options.dotsOptions, type: p.id } })}
-                          className={cn(
-                            "p-3 rounded-xl border-2 text-sm font-medium transition-all text-center",
-                            options.dotsOptions.type === p.id 
-                              ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/20 dark:text-brand-400" 
-                              : "border-gray-100 hover:border-gray-200 text-gray-600 dark:border-gray-800 dark:text-gray-400"
-                          )}
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">Corner Squares</h3>
-                    <div className="grid grid-cols-3 gap-3">
-                      {cornerSquares.map((c) => (
-                        <button
-                          key={c.id}
-                          onClick={() => setOptions({ ...options, cornersSquareOptions: { ...options.cornersSquareOptions, type: c.id } })}
-                          className={cn(
-                            "p-3 rounded-xl border-2 text-sm font-medium transition-all text-center",
-                            options.cornersSquareOptions.type === c.id 
-                              ? "border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-900/20 dark:text-brand-400" 
-                              : "border-gray-100 hover:border-gray-200 text-gray-600 dark:border-gray-800 dark:text-gray-400"
-                          )}
-                        >
-                          {c.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">Padding & Precision</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <label htmlFor="qr-margin" className="text-sm font-medium text-gray-700 dark:text-gray-300">Margin</label>
-                          <span className="text-xs text-gray-400">{options.margin}px</span>
-                        </div>
-                        <input 
-                          id="qr-margin"
-                          type="range" min="0" max="100" 
-                          value={options.margin} 
-                          onChange={(e) => setOptions({ ...options, margin: parseInt(e.target.value) })}
-                          className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-500"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="qr-error-level" className="text-sm font-medium text-gray-700 dark:text-gray-300">Error Correction</label>
-                        <select 
-                          id="qr-error-level"
-                          className="w-full flex h-10 rounded-md border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 dark:border-gray-800 dark:bg-gray-950"
-                          value={options.qrOptions.errorCorrectionLevel}
-                          onChange={(e) => setOptions({ ...options, qrOptions: { ...options.qrOptions, errorCorrectionLevel: e.target.value as any } })}
-                        >
-                          <option value="L">Low (7%)</option>
-                          <option value="M">Medium (15%)</option>
-                          <option value="Q">Quartile (25%)</option>
-                          <option value="H">High (30% - for Logos)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'colors' && (
-                <div className="space-y-8 animate-in slide-in-from-bottom-2 duration-300">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {/* Dots Color */}
-                    <div className="space-y-4">
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                        <Palette className="w-5 h-5 text-brand-500" /> Pattern Colors
-                      </h3>
-                      
-                      <div className="flex gap-4 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
-                        <div className="space-y-2 flex-col">
-                          <label htmlFor="qr-color1" className="text-xs uppercase tracking-wider font-bold text-gray-400">Color 1</label>
-                          <div className="flex items-center gap-3">
-                            <input 
-                              id="qr-color1"
-                              type="color" 
-                              value={options.dotsOptions.gradient.colorStops[0].color} 
-                              onChange={(e) => {
-                                const stops = [...options.dotsOptions.gradient.colorStops];
-                                stops[0].color = e.target.value;
-                                setOptions({ ...options, dotsOptions: { ...options.dotsOptions, color: e.target.value, gradient: { ...options.dotsOptions.gradient, colorStops: stops } } });
-                              }}
-                              className="w-12 h-12 rounded-lg cursor-pointer bg-transparent border-0"
-                            />
-                            <span className="text-sm font-mono">{options.dotsOptions.gradient.colorStops[0].color.toUpperCase()}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-2">
-                          <label htmlFor="qr-color2" className="text-xs uppercase tracking-wider font-bold text-gray-400">Color 2 (Gradient)</label>
-                          <div className="flex items-center gap-3">
-                            <input 
-                              id="qr-color2"
-                              type="color" 
-                              value={options.dotsOptions.gradient.colorStops[1].color} 
-                              onChange={(e) => {
-                                const stops = [...options.dotsOptions.gradient.colorStops];
-                                stops[1].color = e.target.value;
-                                setOptions({ ...options, dotsOptions: { ...options.dotsOptions, gradient: { ...options.dotsOptions.gradient, colorStops: stops } } });
-                              }}
-                              className="w-12 h-12 rounded-lg cursor-pointer bg-transparent border-0"
-                            />
-                            <span className="text-sm font-mono">{options.dotsOptions.gradient.colorStops[1].color.toUpperCase()}</span>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="space-y-2">
-                        <label htmlFor="qr-gradient-rot" className="text-sm font-medium text-gray-700 dark:text-gray-300">Gradient Rotation</label>
-                        <input 
-                          id="qr-gradient-rot"
-                          type="range" min="0" max="360" 
-                          value={options.dotsOptions.gradient.rotation} 
-                          onChange={(e) => setOptions({ ...options, dotsOptions: { ...options.dotsOptions, gradient: { ...options.dotsOptions.gradient, rotation: parseInt(e.target.value) } } })}
-                          className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-500"
-                        />
-                        <div className="flex justify-end text-xs text-gray-400">{options.dotsOptions.gradient.rotation}°</div>
-                      </div>
-                    </div>
-
-                    {/* Background & Corners */}
-                    <div className="space-y-4">
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                        <Settings className="w-5 h-5 text-brand-500" /> Background & Corners
-                      </h3>
-                      
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
-                          <label htmlFor="qr-bg-color" className="text-xs uppercase tracking-wider font-bold text-gray-400 block mb-2">Background</label>
-                          <div className="flex items-center gap-3">
-                            <input 
-                              id="qr-bg-color"
-                              type="color" 
-                              value={options.backgroundOptions.color} 
-                              onChange={(e) => setOptions({ ...options, backgroundOptions: { ...options.backgroundOptions, color: e.target.value } })}
-                              className="w-10 h-10 rounded-lg cursor-pointer"
-                            />
-                            <span className="text-sm font-mono">{options.backgroundOptions.color.toUpperCase()}</span>
-                          </div>
-                        </div>
-                        <div className="p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/30">
-                          <label htmlFor="qr-corner-color" className="text-xs uppercase tracking-wider font-bold text-gray-400 block mb-2">Corner Square</label>
-                          <div className="flex items-center gap-3">
-                            <input 
-                              id="qr-corner-color"
-                              type="color" 
-                              value={options.cornersSquareOptions?.color || '#000000'} 
-                              onChange={(e) => setOptions({ ...options, cornersSquareOptions: { ...options.cornersSquareOptions, color: e.target.value } })}
-                              className="w-10 h-10 rounded-lg cursor-pointer"
-                            />
-                            <span className="text-sm font-mono">{options.cornersSquareOptions?.color?.toUpperCase() || '#000000'}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'logo' && (
-                <div className="space-y-6 animate-in slide-in-from-bottom-2 duration-300">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="space-y-4">
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                        <Upload className="w-5 h-5 text-brand-500" /> Center Logo
-                      </h3>
-                      <p className="text-sm text-gray-500">Add your company logo or a custom icon to the center of the QR code.</p>
-                      
-                      <div className="relative group">
-                        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl cursor-pointer hover:border-brand-500 hover:bg-brand-50/30 dark:hover:bg-brand-900/10 transition-all">
-                          <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <Upload className="w-8 h-8 mb-3 text-gray-400 group-hover:text-brand-500" />
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                              <span className="font-semibold">Click to upload</span> or drag and drop
-                            </p>
-                          </div>
-                          <input type="file" className="hidden" accept="image/*" onChange={onImageUpload} />
-                        </label>
-                      </div>
-
-                      {options.image && (
-                        <Button 
-                          variant="ghost" 
-                          size="sm" 
-                          onClick={() => setOptions({...options, image: ''})}
-                          className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                        >
-                          Remove Logo
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="space-y-6">
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white">Placement Settings</h3>
-                      
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <div className="flex justify-between">
-                            <label htmlFor="qr-logo-size" className="text-sm font-medium text-gray-700 dark:text-gray-300">Logo Size</label>
-                            <span className="text-xs text-gray-400">{(options.imageOptions.imageSize * 100).toFixed(0)}%</span>
-                          </div>
-                          <input 
-                            id="qr-logo-size"
-                            type="range" min="0.1" max="0.5" step="0.05"
-                            value={options.imageOptions.imageSize} 
-                            onChange={(e) => setOptions({ ...options, imageOptions: { ...options.imageOptions, imageSize: parseFloat(e.target.value) } })}
-                            className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-500"
-                          />
-                        </div>
-                        
-                        <div className="space-y-2">
-                          <div className="flex justify-between">
-                            <label htmlFor="qr-logo-margin" className="text-sm font-medium text-gray-700 dark:text-gray-300">Buffer Texture</label>
-                            <span className="text-xs text-gray-400">{options.imageOptions.margin}px</span>
-                          </div>
-                          <input 
-                            id="qr-logo-margin"
-                            type="range" min="0" max="20" 
-                            value={options.imageOptions.margin} 
-                            onChange={(e) => setOptions({ ...options, imageOptions: { ...options.imageOptions, margin: parseInt(e.target.value) } })}
-                            className="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-brand-500"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-900/20">
-                        <p className="text-xs text-amber-700 dark:text-amber-400 flex gap-2">
-                          <span className="font-bold">TIP:</span> Use 'High' error correction in the Style tab for better scan reliability when using large logos.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
+      </PanelSection>
+    </>
+  );
 
-        {/* Right: Live Preview */}
-        <div className="lg:col-span-12 xl:col-span-4 bottom-0 xl:sticky xl:top-24 space-y-6">
-          <Card className="overflow-hidden border-none shadow-2xl bg-white dark:bg-gray-900 ring-1 ring-gray-100 dark:ring-gray-800">
-            <div className="p-6 pb-0 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">Live Preview</h2>
-              <div className="flex gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-[10px] uppercase font-bold text-gray-400">Real-time</span>
-              </div>
-            </div>
-            
-            <CardContent className="p-8 flex flex-col items-center">
-              <div 
-                className="p-4 bg-white rounded-2xl shadow-inner border border-gray-50 flex items-center justify-center overflow-hidden" 
-                style={{ width: '300px', height: '300px' }}
-                ref={qrRef} 
-              />
-              
-              <div className="w-full mt-10 space-y-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <ChevronRight className="w-4 h-4 text-brand-500" />
-                  <span className="text-xs font-bold uppercase tracking-widest text-gray-500">Download Formats</span>
-                </div>
-                
-                <div className="grid grid-cols-2 gap-3">
-                  <Button 
-                    onClick={() => download('png')} 
-                    className="flex flex-col gap-1 h-auto py-3 bg-brand-600 hover:bg-brand-700"
-                  >
-                    <Download className="w-5 h-5 mb-1" />
-                    <span className="text-xs font-bold">PNG</span>
-                    <span className="text-[10px] opacity-70">Best for web</span>
-                  </Button>
-                  <Button 
-                    variant="secondary"
-                    onClick={() => download('svg')} 
-                    className="flex flex-col gap-1 h-auto py-3 dark:bg-gray-800"
-                  >
-                    <FileText className="w-5 h-5 mb-1" />
-                    <span className="text-xs font-bold">SVG</span>
-                    <span className="text-[10px] opacity-70">Best for design</span>
-                  </Button>
-                  <Button 
-                    variant="ghost"
-                    onClick={() => download('pdf' as any)} 
-                    className="col-span-2 flex items-center justify-center gap-2 py-3 border-dashed border-2"
-                  >
-                    <Check className="w-4 h-4 text-emerald-500" />
-                    <span className="text-sm font-semibold">Generate PDF Export</span>
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-
-            <div className="px-6 py-4 bg-gray-50/80 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800">
-              <p className="text-[10px] text-center text-gray-400 uppercase tracking-widest">
-                Safe & Private • Full Resolution • No Expiration
-              </p>
-            </div>
-          </Card>
-
-          <div className="hidden xl:block p-4 rounded-xl bg-brand-50/30 dark:bg-brand-900/10 border border-brand-100 dark:border-brand-900/20">
-             <div className="flex gap-3">
-                <div className="w-10 h-10 rounded-full bg-brand-100 dark:bg-brand-900/30 flex items-center justify-center text-brand-600 shrink-0">
-                  <ImageIcon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-brand-900 dark:text-brand-300">Pro Tip</h4>
-                  <p className="text-xs text-brand-600/80 dark:text-brand-400/80 mt-1">
-                    Try "Dots" with a linear gradient and "Extra Rounded" corners for a high-end tech aesthetic.
-                  </p>
-                </div>
-             </div>
+  const coloursPanel = (
+    <>
+      <PanelSection>
+        <div className="grid gap-4">
+          <ColourField id="qr-fg" label="Pattern" value={look.fg} onChange={(v) => set({ fg: v })} />
+          <div className="flex items-center justify-between">
+            <span className={rowTitle}>Fade to a second colour</span>
+            <Switch checked={look.fade} onChange={() => set({ fade: !look.fade })} label="Fade to a second colour" />
           </div>
+          {look.fade && (
+            <>
+              <ColourField id="qr-fg2" label="Fade to" value={look.fg2} onChange={(v) => set({ fg2: v })} />
+              <SliderRow id="qr-angle" title="Fade direction" value={look.angle} display={`${look.angle}°`} min={0} max={360} onChange={(v) => set({ angle: v })} />
+            </>
+          )}
+          <ColourField id="qr-corners" label="Corners" value={look.corners} onChange={(v) => set({ corners: v })} />
         </div>
-      </div>
+      </PanelSection>
+      <PanelSection>
+        <div className="grid gap-4">
+          <div className="flex items-center justify-between">
+            <span className={rowTitle}>See-through background</span>
+            <Switch checked={look.clear} onChange={() => set({ clear: !look.clear })} label="See-through background" />
+          </div>
+          {!look.clear && <ColourField id="qr-bg" label="Background" value={look.bg} onChange={(v) => set({ bg: v })} />}
+          <button type="button" onClick={() => set({ corners: look.fg })} className={toolbarSecondary}>
+            Match corners to pattern
+          </button>
+        </div>
+      </PanelSection>
+    </>
+  );
+
+  const logoPanel = (
+    <PanelSection hint="Add your logo to the middle. You can also paste one.">
+      {logo ? (
+        <div className="flex items-center gap-3">
+          <img src={logo} alt="Your logo" className="w-16 h-16 rounded-xl object-contain bg-ft-mist p-2" />
+          <button type="button" onClick={() => logoInput.current?.click()} className={toolbarSecondary}>
+            Replace
+          </button>
+          <button type="button" onClick={() => setLogo('')} className={toolbarSecondary}>
+            Remove
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => logoInput.current?.click()}
+          className="w-full h-36 rounded-xl border-2 border-dashed border-gray-300 dark:border-white/20 flex flex-col items-center justify-center gap-2 text-sm text-gray-500 hover:border-ft-purple hover:bg-ft-lilac/40 transition-colors"
+        >
+          <ImagePlus className="w-7 h-7 text-ft-purple" strokeWidth={1.6} />
+          Choose or paste a logo
+        </button>
+      )}
+      <input
+        ref={logoInput}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        onChange={(e) => {
+          if (e.target.files?.[0]) readLogo(e.target.files[0]);
+          e.target.value = '';
+        }}
+      />
+      {logo && (
+        <>
+          <SliderRow id="qr-logo-size" title="Logo size" value={logoSize} display={`${logoSize}%`} min={10} max={50} onChange={setLogoSize} />
+          <SliderRow id="qr-logo-space" title="Space around logo" value={logoSpace} display={`${logoSpace}`} min={0} max={20} onChange={setLogoSpace} />
+          {safety !== 'H' && (
+            <button type="button" onClick={() => setSafety('H')} className={cn(toolbarSecondary, 'w-full')}>
+              Set scan safety to Highest
+            </button>
+          )}
+        </>
+      )}
+    </PanelSection>
+  );
+
+  const warning = !data
+    ? 'Add your content to make the code work.'
+    : contrast < 3
+      ? 'The colours are close. Some phones may not scan it.'
+      : inverted
+        ? 'Light code on dark works on most phones, not all.'
+        : logo && safety !== 'H'
+          ? 'With a logo, set scan safety to Highest.'
+          : null;
+
+  return (
+    <div className="w-full">
+      <SEOHelmet
+        title="Free QR Code Generator with Logo — Links, WiFi, WhatsApp, Contacts"
+        description="Make a QR code for a link, WiFi, WhatsApp, email or contact card. Pick a style, add colours and your logo, and download PNG, SVG or PDF. Free and never expires."
+      />
+      <Editor
+        tabs={[
+          { id: 'content', label: 'Content', icon: LinkIcon, content: contentPanel },
+          { id: 'styles', label: 'Styles', icon: Shapes, content: stylesPanel },
+          { id: 'colours', label: 'Colours', icon: Palette, content: coloursPanel },
+          { id: 'logo', label: 'Logo', icon: ImagePlus, content: logoPanel },
+        ]}
+        aspect={1}
+        canvasClassName={cn(look.clear && "bg-[conic-gradient(#eee_25%,#fff_0_50%,#eee_0_75%,#fff_0)] bg-[length:20px_20px]")}
+        toolbar={
+          <>
+            <ToolbarSegment
+              label="File type"
+              value={format}
+              onChange={setFormat}
+              options={[
+                { value: 'png', label: 'PNG' },
+                { value: 'svg', label: 'SVG' },
+                { value: 'pdf', label: 'PDF' },
+              ]}
+            />
+            {format !== 'svg' && (
+              <ToolbarSegment
+                label="Size"
+                value={size}
+                onChange={setSize}
+                options={[
+                  { value: 'small', label: 'S', title: '512 px' },
+                  { value: 'medium', label: 'M', title: '1024 px' },
+                  { value: 'large', label: 'L', title: '2048 px' },
+                ]}
+              />
+            )}
+          </>
+        }
+        actions={
+          <>
+            <button type="button" onClick={copyImage} className={toolbarSecondary} title="Copy the picture">
+              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+              <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+            <button type="button" onClick={download} className={toolbarPrimary}>
+              <Download className="w-4 h-4" />
+              Download
+            </button>
+          </>
+        }
+        canvas={<div ref={stageRef} className="absolute inset-0 [&_canvas]:!w-full [&_canvas]:!h-full" />}
+        footer={warning ? <span className="text-[#b45309] dark:text-amber-300">{warning}</span> : 'Scans with any phone camera · Never expires'}
+      />
     </div>
   );
 }
-
-function GridBackground({ className }: { className?: string }) {
-  return (
-    <svg 
-      className={className} 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round"
-    >
-      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-      <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
-    </svg>
-  );
-}
-

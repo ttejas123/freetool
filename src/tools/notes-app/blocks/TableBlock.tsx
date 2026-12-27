@@ -125,7 +125,7 @@ export function TableBlock({ block }: TableBlockProps) {
       <div 
         className={`w-full p-8 mt-2 rounded-xl border-2 border-dashed flex flex-col items-center justify-center transition-all min-h-[250px] ${
           dragActive 
-          ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20 scale-[1.01]' 
+          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-900/20 scale-[1.01]' 
           : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/30 dark:bg-zinc-900/30'
         }`}
         onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
@@ -139,7 +139,7 @@ export function TableBlock({ block }: TableBlockProps) {
         {!showPaste ? (
           <>
             <div className="p-4 bg-white dark:bg-zinc-900 rounded-full shadow-sm mb-4 border border-zinc-100 dark:border-zinc-800">
-              <TableIcon className="text-indigo-500" size={32} />
+              <TableIcon className="text-brand-500" size={32} />
             </div>
             <p className="text-base font-semibold text-zinc-800 dark:text-zinc-200">Start with a table</p>
             <p className="text-sm text-zinc-500 mb-6 text-center max-w-xs">Create a new table or import data from CSV/JSON</p>
@@ -147,7 +147,7 @@ export function TableBlock({ block }: TableBlockProps) {
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button 
                 onClick={initEmptyTable}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-all shadow-md shadow-indigo-500/20"
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-lg flex items-center gap-2 transition-all shadow-md shadow-brand-500/20"
               >
                 <Plus size={16} /> New Table
               </button>
@@ -171,7 +171,7 @@ export function TableBlock({ block }: TableBlockProps) {
             </div>
             <textarea 
               autoFocus
-              className="w-full h-32 p-3 text-xs font-mono bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all custom-scrollbar"
+              className="w-full h-32 p-3 text-xs font-mono bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg outline-none focus:ring-2 focus:ring-brand-500/20 transition-all custom-scrollbar"
               placeholder='[{"Name": "John", "Age": 30}, ...]'
               value={pasteValue}
               onChange={(e) => {
@@ -204,7 +204,7 @@ export function TableBlock({ block }: TableBlockProps) {
                   <div 
                     contentEditable
                     suppressContentEditableWarning
-                    className="font-semibold text-zinc-600 dark:text-zinc-400 outline-none focus:text-indigo-600 transition-colors py-1 truncate"
+                    className="font-semibold text-zinc-600 dark:text-zinc-400 outline-none focus:text-brand-600 transition-colors py-1 truncate"
                     onBlur={(e) => renameColumn(hl, e.currentTarget.textContent || hl)}
                     onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
                   >
@@ -221,7 +221,7 @@ export function TableBlock({ block }: TableBlockProps) {
               <th className="w-10 px-0 py-0 border-l border-zinc-100 dark:border-zinc-800 bg-zinc-50/30">
                 <button 
                   onClick={addColumn}
-                  className="w-full h-full flex items-center justify-center text-zinc-400 hover:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 transition-all"
+                  className="w-full h-full flex items-center justify-center text-zinc-400 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-900/20 transition-all"
                   title="Add Column"
                 >
                   <Plus size={14} />
@@ -263,7 +263,7 @@ export function TableBlock({ block }: TableBlockProps) {
         
         <button 
           onClick={addRow}
-          className="w-full py-2.5 flex items-center justify-center gap-2 text-zinc-400 hover:text-indigo-500 hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-all border-t border-zinc-100 dark:border-zinc-800"
+          className="w-full py-2.5 flex items-center justify-center gap-2 text-zinc-400 hover:text-brand-500 hover:bg-zinc-50/50 dark:hover:bg-zinc-900/50 transition-all border-t border-zinc-100 dark:border-zinc-800"
         >
           <Plus size={14} /> <span className="text-xs font-medium">Add Row</span>
         </button>

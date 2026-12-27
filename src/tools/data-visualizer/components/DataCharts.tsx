@@ -8,11 +8,17 @@ interface DataChartsProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: any[];
   columns: string[];
+  /** Chart colours from the Colour Palette tool (default colours when empty). */
+  colors?: string[];
+  onResetColors?: () => void;
 }
 
 const COLORS = ['#0ea5e9', '#f43f5e', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316'];
 
-export const DataCharts: React.FC<DataChartsProps> = ({ data, columns }) => {
+export const DataCharts: React.FC<DataChartsProps> = ({ data, columns, colors, onResetColors }) => {
+  const palette = colors?.length ? colors : COLORS;
+  const barColor = colors?.length ? colors[0] : '#0ea5e9';
+  const lineColor = colors?.length ? (colors[1] ?? colors[0]) : '#f43f5e';
   const [chartType, setChartType] = useState<'bar' | 'line' | 'pie'>('bar');
   const [xAxis, setXAxis] = useState(columns[0] || '');
   const [yAxis, setYAxis] = useState(columns.length > 1 ? columns[1] : columns[0] || '');
@@ -35,7 +41,7 @@ export const DataCharts: React.FC<DataChartsProps> = ({ data, columns }) => {
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ backgroundColor: 'rgb(31, 41, 55)', color: '#fff', border: 'none', borderRadius: '8px' }} />
               <Legend />
-              <Bar dataKey={yAxis} fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+              <Bar dataKey={yAxis} fill={barColor} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         );
@@ -48,7 +54,7 @@ export const DataCharts: React.FC<DataChartsProps> = ({ data, columns }) => {
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip contentStyle={{ backgroundColor: 'rgb(31, 41, 55)', color: '#fff', border: 'none', borderRadius: '8px' }} />
               <Legend />
-              <Line type="monotone" dataKey={yAxis} stroke="#f43f5e" strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey={yAxis} stroke={lineColor} strokeWidth={2} dot={{ r: 4 }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         );
@@ -67,7 +73,7 @@ export const DataCharts: React.FC<DataChartsProps> = ({ data, columns }) => {
                 label={({ name, percent }) => `${name} ${percent ? (percent * 100).toFixed(0) : 0}%`}
               >
                 {chartData.map((_, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell key={`cell-${index}`} fill={palette[index % palette.length]} />
                 ))}
               </Pie>
               <Tooltip contentStyle={{ backgroundColor: 'rgb(31, 41, 55)', color: '#fff', border: 'none', borderRadius: '8px' }} />
@@ -88,7 +94,23 @@ export const DataCharts: React.FC<DataChartsProps> = ({ data, columns }) => {
     <div className="space-y-6">
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <CardTitle>Chart Configuration</CardTitle>
+          <div className="flex items-center gap-3">
+            <CardTitle>Chart Configuration</CardTitle>
+            {colors?.length ? (
+              <span className="inline-flex items-center gap-2 text-xs text-gray-500">
+                <span className="flex h-4 rounded overflow-hidden ring-1 ring-black/10" aria-label="Chart colours from your palette">
+                  {colors.slice(0, 8).map((c) => (
+                    <span key={c} className="w-3" style={{ background: c }} />
+                  ))}
+                </span>
+                {onResetColors && (
+                  <button type="button" onClick={onResetColors} className="underline hover:text-gray-900 dark:hover:text-white">
+                    Default colours
+                  </button>
+                )}
+              </span>
+            ) : null}
+          </div>
           <div className="flex bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
             {['bar', 'line', 'pie'].map((type) => (
               <button

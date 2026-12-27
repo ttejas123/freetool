@@ -1,163 +1,112 @@
-export type DetectedType = 'jwt' | 'data-url' | 'base64' | 'text' | 'image' | 'json';
+/*
+ * Base64 helpers that work on bytes, so text in any language, images and other files all round-trip.
+ */
 
-export interface AnalysisResult {
-  type: DetectedType;
-  decoded: string;
-  isImage: boolean;
-  isJson: boolean;
-  mimeType?: string;
-  jwtInfo?: {
-    header: any;
-    payload: any;
-    expiry?: Date;
-  };
-  size: number;
-}
+export type Variant = 'standard' | 'url' | 'mime';
 
-export const formatBytes = (bytes: number) => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+const CHUNK = 0x8000;
+
+export const bytesToBase64 = (bytes: Uint8Array, variant: Variant = 'standard') => {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += CHUNK) bin += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
+  let b64 = btoa(bin);
+  if (variant === 'url') b64 = b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  if (variant === 'mime') b64 = b64.replace(/.{1,76}/g, '$&\r\n').trimEnd();
+  return b64;
 };
 
-export const safeDecodeBase64 = (str: string): string => {
-  try {
-    return decodeURIComponent(escape(atob(str)));
-  } catch (e) {
-    try {
-        return atob(str); // Fallback for binary
-    } catch (e2) {
-        return '';
-    }
-  }
+export const textToBase64 = (text: string, variant: Variant = 'standard') => bytesToBase64(new TextEncoder().encode(text), variant);
+
+/** Removes a data URL head, spaces and line breaks, and turns URL-safe letters back into standard ones. */
+export const cleanBase64 = (s: string) => {
+  let t = s.trim().replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  const pad = t.length % 4;
+  if (pad === 2) t += '==';
+  else if (pad === 3) t += '=';
+  return t;
 };
 
-export const safeEncodeBase64 = (str: string): string => {
-  try {
-    return btoa(unescape(encodeURIComponent(str)));
-  } catch (e) {
-    return '';
-  }
+export const base64ToBytes = (s: string) => {
+  const bin = atob(cleanBase64(s));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 };
 
-export const isBase64 = (str: string): boolean => {
-  if (str.trim() === '') return false;
+export const looksLikeBase64 = (s: string) => {
+  const t = s.trim();
+  if (/^data:[^,]*;base64,/i.test(t)) return true;
+  const c = t.replace(/\s+/g, '');
+  if (c.length < 8 || /[^A-Za-z0-9+/_=-]/.test(c)) return false;
+  if (/=/.test(c.replace(/=+$/, ''))) return false;
   try {
-    return btoa(atob(str)) === str.trim().replace(/\s/g, '');
-  } catch (err) {
+    base64ToBytes(c);
+    return c.length % 4 !== 1;
+  } catch {
     return false;
   }
 };
 
-export const isJWT = (str: string): boolean => {
-  const parts = str.split('.');
-  return parts.length === 3 && parts.every(part => /^[A-Za-z0-9-_]+$/.test(part));
+/** File type from the first bytes. */
+export const sniff = (b: Uint8Array): { mime: string; ext: string; label: string } | null => {
+  const hex = Array.from(b.subarray(0, 12), (x) => x.toString(16).padStart(2, '0')).join('');
+  if (hex.startsWith('89504e47')) return { mime: 'image/png', ext: 'png', label: 'PNG image' };
+  if (hex.startsWith('ffd8ff')) return { mime: 'image/jpeg', ext: 'jpg', label: 'JPEG image' };
+  if (hex.startsWith('47494638')) return { mime: 'image/gif', ext: 'gif', label: 'GIF image' };
+  if (hex.startsWith('52494646') && hex.slice(16, 24) === '57454250') return { mime: 'image/webp', ext: 'webp', label: 'WebP image' };
+  if (hex.startsWith('25504446')) return { mime: 'application/pdf', ext: 'pdf', label: 'PDF document' };
+  if (hex.startsWith('504b0304')) return { mime: 'application/zip', ext: 'zip', label: 'ZIP file' };
+  if (hex.startsWith('1f8b')) return { mime: 'application/gzip', ext: 'gz', label: 'GZIP file' };
+  if (hex.startsWith('494433') || hex.startsWith('fffb')) return { mime: 'audio/mpeg', ext: 'mp3', label: 'MP3 audio' };
+  if (hex.slice(8, 16) === '66747970') return { mime: 'video/mp4', ext: 'mp4', label: 'MP4 video' };
+  const head = new TextDecoder().decode(b.subarray(0, 200)).trimStart();
+  if (/^<svg|^<\?xml[\s\S]*<svg/i.test(head)) return { mime: 'image/svg+xml', ext: 'svg', label: 'SVG image' };
+  return null;
 };
 
-export const decodeBase64Url = (str: string): string => {
-  let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-  const pad = base64.length % 4;
-  if (pad) {
-    base64 += '='.repeat(4 - pad);
-  }
-  return atob(base64);
-};
-
-export const analyzeInput = (input: string): AnalysisResult => {
-  const trimmedInput = input.trim();
-  const size = new Blob([input]).size;
-  
-  // 1. Check JWT
-  if (isJWT(trimmedInput)) {
-    try {
-      const parts = trimmedInput.split('.');
-      const header = JSON.parse(decodeBase64Url(parts[0]));
-      const payload = JSON.parse(decodeBase64Url(parts[1]));
-      const expiry = payload.exp ? new Date(payload.exp * 1000) : undefined;
-      return {
-        type: 'jwt',
-        decoded: JSON.stringify(payload, null, 2),
-        isImage: false,
-        isJson: true,
-        jwtInfo: { header, payload, expiry },
-        size
-      };
-    } catch (e) {
-      // Fallback
-    }
-  }
-
-  // 2. Check Data URL
-  const dataUrlMatch = trimmedInput.match(/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,(.*)$/);
-  if (dataUrlMatch) {
-    return {
-      type: 'data-url',
-      decoded: safeDecodeBase64(dataUrlMatch[2]),
-      isImage: dataUrlMatch[1].startsWith('image/'),
-      isJson: false, // Could be JSON, but usually images/files
-      mimeType: dataUrlMatch[1],
-      size
-    };
-  }
-
-  // 3. Check Base64
-  if (isBase64(trimmedInput)) {
-    const decoded = safeDecodeBase64(trimmedInput);
-    let isJson = false;
-    let mimeType: string | undefined;
-
-    try {
-      JSON.parse(decoded);
-      isJson = true;
-    } catch (e) {
-      // eslint-disable-next-line no-empty
-    }
-
-    // Image signature check (simple)
-    if (decoded.startsWith('\xFF\xD8\xFF')) mimeType = 'image/jpeg';
-    else if (decoded.startsWith('\x89PNG\r\n\x1a\n')) mimeType = 'image/png';
-    else if (decoded.startsWith('GIF87a') || decoded.startsWith('GIF89a')) mimeType = 'image/gif';
-    else if (decoded.startsWith('%PDF')) mimeType = 'application/pdf';
-
-    return {
-      type: 'base64',
-      decoded,
-      isImage: !!mimeType?.startsWith('image/'),
-      isJson,
-      mimeType,
-      size
-    };
-  }
-
-  // 4. Default: Text
-  let isJson = false;
+/** Bytes as text if they are valid UTF-8, otherwise null. */
+export const asText = (b: Uint8Array) => {
   try {
-    JSON.parse(trimmedInput);
-    isJson = true;
-  } catch (e) {
-    // eslint-disable-next-line no-empty
+    const t = new TextDecoder('utf-8', { fatal: true }).decode(b);
+    // lots of control characters means it is a binary file
+    let ctrl = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t.charCodeAt(i);
+      if (c < 9 || (c > 13 && c < 32)) ctrl++;
+    }
+    return ctrl > t.length * 0.05 ? null : t;
+  } catch {
+    return null;
   }
-
-  return {
-    type: 'text',
-    decoded: trimmedInput, // Already text
-    isImage: false,
-    isJson,
-    size
-  };
 };
 
-export const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onload = () => {
-        const result = reader.result as string;
-        // Strip data prefix if needed, but data URLs are often preferred
-        resolve(result);
-    };
-    reader.onerror = error => reject(error);
-  });
+export const prettyJson = (t: string) => {
+  try {
+    return JSON.stringify(JSON.parse(t), null, 2);
+  } catch {
+    return null;
+  }
+};
+
+export type Jwt = { header: Record<string, unknown>; payload: Record<string, unknown>; signature: string; expires?: Date; issued?: Date; expired?: boolean };
+
+export const parseJwt = (s: string): Jwt | null => {
+  const parts = s.trim().split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1]) return null;
+  try {
+    const header = JSON.parse(new TextDecoder().decode(base64ToBytes(parts[0])));
+    const payload = JSON.parse(new TextDecoder().decode(base64ToBytes(parts[1])));
+    if (typeof header !== 'object' || !header.alg) return null;
+    const expires = typeof payload.exp === 'number' ? new Date(payload.exp * 1000) : undefined;
+    const issued = typeof payload.iat === 'number' ? new Date(payload.iat * 1000) : undefined;
+    return { header, payload, signature: parts[2], expires, issued, expired: expires ? expires.getTime() < Date.now() : undefined };
+  } catch {
+    return null;
+  }
+};
+
+export const formatBytes = (n: number) => {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
 };
