@@ -142,7 +142,7 @@ export const Contact = () => {
       </div>
 
       <LongLine
-        className={`mt-14 md:mt-20 h-[120px] md:h-[clamp(200px,18.05vw,420px)] ${ink}`}
+        className={`mt-14 md:mt-20 md:h-[clamp(200px,18.05vw,420px)] ${ink}`}
         d="M0 220H150V92H350V220H150V92L250 166L350 92V220H500C690 220 740 60 850 64C940 68 940 186 862 186C784 186 800 52 950 52C1080 52 1110 168 1236 126L1344 48L1180 92L1236 126L1258 180L1344 48"
       />
 

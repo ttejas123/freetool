@@ -12,7 +12,6 @@ import {
   Moon, 
   Sun, 
   Search,
-  Plus,
   Github, 
   Twitter, 
   Compass,
@@ -26,12 +25,16 @@ import { CommandPalette } from '../ui/CommandPalette';
 import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
 import { SiteFooter } from './SiteFooter';
 import { NAV_LINKS } from '@/data/nav';
+import { MenuIcon, type MenuIconVariant } from '../ui/MenuIcon';
 
 import { useToolSearch } from '@/utils/searchAi';
 import { SEARCH_LIST_ID, SearchPanel, searchOptionId } from './SearchPanel';
 
 /** Shown before anything is typed when there are no recent tools or view counts yet. */
 const STARTERS = ['image-compressor', 'merge-pdf', 'remove-background', 'word-to-pdf', 'qr-generator', 'ocr-tool', 'json-formatter', 'password-generator', 'diff-checker'];
+
+/** The menu button's look: 'plus' | 'burger' | 'lines3' | 'grid' | 'dots' | 'pill' (see MenuIcon). */
+const MENU_ICON: MenuIconVariant = 'burger';
 
 const noSubscription = () => () => {};
 const readPopup = () => new URLSearchParams(window.location.search).get('popup') === 'true';
@@ -323,13 +326,13 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             {/* Center: logo */}
             <HeaderLogo merged={pathname !== '/'} />
 
-            {/* Right: contact, browse, menu */}
+            {/* Right: services, browse, menu */}
             <div className="flex items-center justify-end gap-2 sm:gap-3">
               <a
-                href="/contact"
+                href="/services"
                 className="hidden sm:inline-flex px-5 py-2 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-transparent text-gray-900 dark:text-white text-sm hover:border-gray-900 dark:hover:border-white transition-colors"
               >
-                Contact
+                Services
               </a>
               <a
                 href="/tools"
@@ -337,6 +340,15 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
               >
                 Browse tools
               </a>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-10 h-10 rounded-full flex items-center justify-center text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-white/5 transition-colors"
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              >
+                {theme === 'dark' ? <Sun className="w-5 h-5" strokeWidth={1.5} /> : <Moon className="w-5 h-5" strokeWidth={1.5} />}
+              </button>
               <button
                 onClick={() => {
                   closeSearch();
@@ -346,10 +358,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                 aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
                 aria-expanded={isMobileMenuOpen}
               >
-                <Plus
-                  className={`w-6 h-6 transition-transform duration-300 ${isMobileMenuOpen ? 'rotate-45' : ''}`}
-                  strokeWidth={1.5}
-                />
+                <MenuIcon variant={MENU_ICON} open={isMobileMenuOpen} />
               </button>
             </div>
           </div>
@@ -392,19 +401,9 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                       </a>
                     ))}
                   </nav>
-                  <div className="mt-2 pt-3 px-3 pb-1 border-t border-gray-100 dark:border-white/10 flex items-center justify-between">
-                    <div className="flex items-center gap-3 text-gray-500">
-                      <a href="#" aria-label="Twitter" className="hover:text-gray-900 dark:hover:text-white"><Twitter className="w-4 h-4" /></a>
-                      <a href="https://www.github.com/ttejas123" aria-label="GitHub" className="hover:text-gray-900 dark:hover:text-white"><Github className="w-4 h-4" /></a>
-                    </div>
-                    <button
-                      onClick={toggleTheme}
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-ft-mist dark:bg-white/5 text-xs text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
-                      aria-label="Toggle theme"
-                    >
-                      {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-                      {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-                    </button>
+                  <div className="mt-2 pt-3 px-3 pb-1 border-t border-gray-100 dark:border-white/10 flex items-center gap-3 text-gray-500">
+                    <a href="#" aria-label="Twitter" className="hover:text-gray-900 dark:hover:text-white"><Twitter className="w-4 h-4" /></a>
+                    <a href="https://www.github.com/ttejas123" aria-label="GitHub" className="hover:text-gray-900 dark:hover:text-white"><Github className="w-4 h-4" /></a>
                   </div>
                 </motion.div>
               </>
@@ -426,7 +425,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
       <CookieConsent />
 
       {/* Floating Discovery Button */}
-      <AnimatePresence>
+      {/* <AnimatePresence>
         {isScrolled && (
           <motion.button
             initial={{ opacity: 0, x: 20 }}
@@ -452,7 +451,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             </div>
           </motion.button>
         )}
-      </AnimatePresence>
+      </AnimatePresence> */}
     </div>
   );
 };

@@ -33,8 +33,11 @@ export const CookieConsent = () => {
   return (
     <div className="fixed bottom-0 left-0 right-0 p-4 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shadow-lg z-[100] flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="text-sm text-gray-700 dark:text-gray-300 flex-1">
-        We use cookies to analyze traffic and show non-intrusive ads. 
-        Please accept to support our platform.
+        We use cookies to analyze traffic and show non-intrusive ads.
+        Please accept to support our platform.{' '}
+        <a href="/cookie-policy/" className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white">
+          Cookie policy
+        </a>
       </div>
       <div className="flex gap-2">
         <button 

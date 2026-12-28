@@ -196,6 +196,9 @@ export const SiteFooter = () => {
             <a href="/privacy-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Privacy</a>
           </li>
           <li>
+            <a href="/cookie-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Cookies</a>
+          </li>
+          <li>
             <a href="/terms/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Terms</a>
           </li>
         </ul>

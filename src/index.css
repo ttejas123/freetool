@@ -199,6 +199,7 @@
 /* The line under the headline on /about draws itself once. */
 .one-line path { stroke-dasharray: 1; animation: oneLine 5s cubic-bezier(0.45, 0, 0.2, 1) 0.2s both; }
 @keyframes oneLine { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (max-width: 767px) { .one-line path { stroke-width: 4.5; } }
 @media (prefers-reduced-motion: reduce) { .one-line path { animation: none; } }
 
 /* Roadmap drawings (roadmap/Drawing.tsx): each line draws itself once in view; --i staggers them. */
