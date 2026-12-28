@@ -7,13 +7,25 @@ const at = (i: number) => ({ '--i': i }) as React.CSSProperties;
 const paper = 'fill-white dark:fill-[#050505]';
 
 /**
- * One unbroken line across the whole window, drawn on a 1440 × 260 sheet. It draws itself on load;
- * narrow screens show its right-hand end.
+ * One unbroken line across the whole window, drawn on a 1440 × 260 sheet. It draws itself on load.
+ * On phones the whole sheet shows at the window's width (height follows), with a heavier stroke so it
+ * still reads small; `className` sizes it from md up.
  */
 export const LongLine = ({ d, className = '' }: Props & { d: string }) => (
-  <svg viewBox="0 0 1440 260" preserveAspectRatio="xMaxYMid slice" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" className={`one-line block w-full ${className}`} aria-hidden="true">
-    <path pathLength={1} d={d} />
-  </svg>
+  <div className={className}>
+    <svg
+      viewBox="0 0 1440 260"
+      preserveAspectRatio="xMaxYMid slice"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinejoin="round"
+      className="one-line block w-full h-auto md:h-full"
+      aria-hidden="true"
+    >
+      <path pathLength={1} d={d} />
+    </svg>
+  </div>
 );
 
 /** A page, a picture, braces, a clock, a chart and, for "made with care", a heart. */

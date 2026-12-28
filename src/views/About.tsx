@@ -141,7 +141,7 @@ export const About = () => (
         made with care.
       </h1>
     </div>
-    <OneLine className={`mt-14 md:mt-20 h-[120px] md:h-[clamp(200px,18.05vw,420px)] ${ink}`} />
+    <OneLine className={`mt-14 md:mt-20 md:h-[clamp(200px,18.05vw,420px)] ${ink}`} />
     <div className="mx-auto max-w-[1920px] px-4 md:px-6">
 
       <section className="mt-24 md:mt-40">
