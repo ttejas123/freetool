@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { toast } from '@/store/toastStore';
 import { LogoIcon, LogoText } from '../ui/Logo';
 import { Gap } from '../ui/Gap';
-import { NAV_LINKS } from '@/data/nav';
+import { LEGAL_LINKS, NAV_LINKS } from '@/data/nav';
 
 /*
  * Site footer, in the same printed style as /roadmap, /about and /contact: the newsletter signup as one
@@ -110,7 +110,8 @@ const BIRD_RATIO = 58.03 / 220.61; // LogoIcon viewBox height / width
 /* in/out: a quick fade + scale, so the bird seems to vanish in one place and appear in the other */
 const swap = 'transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none';
 
-export const SiteFooter = () => {
+/** `activeHref`: the main link the visitor is on, kept underlined and a little bolder. */
+export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
   const footerRef = useRef<HTMLElement>(null);
   const cursorBirdRef = useRef<HTMLDivElement>(null);
 
@@ -157,7 +158,11 @@ export const SiteFooter = () => {
           <ul className="grid grid-cols-2 sm:grid-cols-[repeat(4,auto)] whitespace-nowrap gap-x-10 lg:gap-x-20 gap-y-3 text-xl md:text-2xl font-light tracking-[-0.025em]">
             {NAV_LINKS.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className={`pb-0.5 ${underlined}`}>
+                <a
+                  href={l.href}
+                  aria-current={l.href === activeHref ? 'page' : undefined}
+                  className={`pb-0.5 ${l.href === activeHref ? 'font-medium border-b border-current' : underlined}`}
+                >
                   {l.label}
                 </a>
               </li>
@@ -192,15 +197,17 @@ export const SiteFooter = () => {
       <div className="mt-5 md:mt-6 flex items-center justify-between gap-6 text-[13px] text-gray-500 dark:text-gray-400">
         <p suppressHydrationWarning>&copy; {new Date().getFullYear()} FreeTool</p>
         <ul className="flex gap-6">
-          <li>
-            <a href="/privacy-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Privacy</a>
-          </li>
-          <li>
-            <a href="/cookie-policy/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Cookies</a>
-          </li>
-          <li>
-            <a href="/terms/" className="hover:text-ft-ink dark:hover:text-white transition-colors">Terms</a>
-          </li>
+          {LEGAL_LINKS.map((l) => (
+            <li key={l.href}>
+              <a
+                href={`${l.href}/`}
+                aria-current={l.href === activeHref ? 'page' : undefined}
+                className="hover:text-ft-ink dark:hover:text-white aria-[current=page]:text-ft-ink dark:aria-[current=page]:text-white aria-[current=page]:underline underline-offset-4 transition-colors"
+              >
+                {l.label}
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
     </div>

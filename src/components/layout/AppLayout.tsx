@@ -24,7 +24,7 @@ import { getCachedMetrics } from '@/lib/toolStats';
 import { CommandPalette } from '../ui/CommandPalette';
 import { HEADER_LOGO_ID, HeaderLogo } from '../ui/Logo';
 import { SiteFooter } from './SiteFooter';
-import { NAV_LINKS } from '@/data/nav';
+import { NAV_LINKS, activeNavHref } from '@/data/nav';
 import { MenuIcon, type MenuIconVariant } from '../ui/MenuIcon';
 
 import { useToolSearch } from '@/utils/searchAi';
@@ -235,6 +235,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   }, [theme]);
 
   const isFullScreen = currentMatchedTool?.fullScreen;
+  const activeHref = activeNavHref(pathname, !!currentMatchedTool);
 
   if (isPopup) {
     return (
@@ -330,7 +331,8 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
             <div className="flex items-center justify-end gap-2 sm:gap-3">
               <a
                 href="/services"
-                className="hidden sm:inline-flex px-5 py-2 rounded-full border border-gray-200 dark:border-white/15 bg-white dark:bg-transparent text-gray-900 dark:text-white text-sm hover:border-gray-900 dark:hover:border-white transition-colors"
+                aria-current={activeHref === '/services' ? 'page' : undefined}
+                className="hidden sm:inline-flex px-5 py-2 rounded-full border border-gray-200 dark:border-white/15 aria-[current=page]:border-gray-900 dark:aria-[current=page]:border-white bg-white dark:bg-transparent text-gray-900 dark:text-white text-sm hover:border-gray-900 dark:hover:border-white transition-colors"
               >
                 Services
               </a>
@@ -395,9 +397,13 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
                         key={item.href}
                         href={item.href}
                         onClick={() => setIsMobileMenuOpen(false)}
-                        className="px-3 py-2.5 rounded-xl text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white hover:bg-ft-mist dark:hover:bg-white/5 transition-colors"
+                        aria-current={item.href === activeHref ? 'page' : undefined}
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white transition-colors ${
+                          item.href === activeHref ? 'bg-ft-lavender dark:bg-white/10' : 'hover:bg-ft-mist dark:hover:bg-white/5'
+                        }`}
                       >
                         {item.label}
+                        {item.href === activeHref && <span aria-hidden="true" className="w-2.5 h-2.5 bg-ft-orange" />}
                       </a>
                     ))}
                   </nav>
@@ -419,7 +425,7 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
         </ErrorBoundary>
       </main>
 
-      {!isFullScreen && <SiteFooter />}
+      {!isFullScreen && <SiteFooter activeHref={activeHref} />}
       <CommandPalette />
       <ToastContainer />
       <CookieConsent />
