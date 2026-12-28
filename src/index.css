@@ -62,10 +62,10 @@
   }
 }
 
-/* Footer: the logo's bird is the cursor (SiteFooter.tsx); links/buttons/fields keep native cursors */
+/* Footer: once the logo's bird has flown to the pointer it is the cursor (useFooterBird.ts); links/buttons/fields keep native cursors */
 @media (hover: hover) and (pointer: fine) {
-  .footer-bird-cursor,
-  .footer-bird-cursor * { cursor: none; }
+  .footer-bird-cursor[data-bird="cursor"],
+  .footer-bird-cursor[data-bird="cursor"] * { cursor: none; }
   .footer-bird-cursor :is(a, button, label),
   .footer-bird-cursor :is(a, button, label) * { cursor: pointer; }
   .footer-bird-cursor :is(input, textarea, select) { cursor: text; }

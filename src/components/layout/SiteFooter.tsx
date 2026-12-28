@@ -1,10 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { toast } from '@/store/toastStore';
-import { LogoIcon, LogoText } from '../ui/Logo';
+import { ICON_PATH, LogoIcon, LogoText } from '../ui/Logo';
 import { Gap } from '../ui/Gap';
 import { LEGAL_LINKS, NAV_LINKS } from '@/data/nav';
+import { useFooterBird } from './useFooterBird';
 
 /*
  * Site footer, in the same printed style as /roadmap, /about and /contact: the newsletter signup as one
@@ -97,57 +98,28 @@ const SignupForm = () => {
   );
 };
 
-/*
- * The footer logo is complete at rest. With a mouse over empty footer space, the bird fades
- * out of the logo and fades in at the pointer, as the cursor. When the normal cursor comes back
- * (over a link, button or field, or leaving the footer), the pointer bird fades out and the
- * bird fades back in on the FREETOOL name. Cursor rules: .footer-bird-cursor in index.css.
- * The swap is driven by data-bird on the footer, so pointer moves never re-render React.
- */
-const CURSOR_W = 72; // bird width while it is the cursor, px
-const BIRD_RATIO = 58.03 / 220.61; // LogoIcon viewBox height / width
-
-/* in/out: a quick fade + scale, so the bird seems to vanish in one place and appear in the other */
-const swap = 'transition-[opacity,scale] duration-300 ease-out motion-reduce:transition-none';
-
 /** `activeHref`: the main link the visitor is on, kept underlined and a little bolder. */
 export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
-  const footerRef = useRef<HTMLElement>(null);
-  const cursorBirdRef = useRef<HTMLDivElement>(null);
-
-  const move = (e: React.PointerEvent) => {
-    const footer = footerRef.current;
-    const bird = cursorBirdRef.current;
-    if (e.pointerType !== 'mouse' || !footer || !bird) return;
-    const f = footer.getBoundingClientRect();
-    // position first, so when it fades in it appears right at the pointer
-    bird.style.transform = `translate3d(${e.clientX - f.left - CURSOR_W / 2}px, ${e.clientY - f.top - (CURSOR_W * BIRD_RATIO) / 2}px, 0)`;
-    // links, buttons and fields show their normal cursor, and the bird returns to the logo
-    const native = !!(e.target as HTMLElement).closest('a, button, input, textarea, select, label');
-    footer.dataset.bird = native ? 'home' : 'cursor';
-  };
-  const leave = () => {
-    if (footerRef.current) footerRef.current.dataset.bird = 'home';
-  };
+  const { footerRef, skyRef, birdRef, perchRef, onPointerMove, onPointerLeave } = useFooterBird();
 
   return (
   <footer
     ref={footerRef}
     data-bird="home"
-    onPointerMove={move}
-    onPointerLeave={leave}
+    onPointerMove={onPointerMove}
+    onPointerLeave={onPointerLeave}
     className="group/bird footer-bird-cursor relative bg-[#f0eff4] dark:bg-[#0A0A0A] text-ft-ink dark:text-white"
   >
-    {/* the pointer bird: follows the mouse; visible only while it is the cursor */}
-    <div
-      ref={cursorBirdRef}
-      aria-hidden="true"
-      className="absolute left-0 top-0 z-[70] pointer-events-none will-change-transform"
-      style={{ width: CURSOR_W }}
-    >
-      <LogoIcon
-        className={`block w-full h-auto opacity-0 scale-50 group-data-[bird=cursor]/bird:opacity-100 group-data-[bird=cursor]/bird:scale-100 ${swap}`}
-      />
+    {/* the flying bird (see useFooterBird). The sky is a little taller than the footer and clips, so the bird never adds scrollbars. */}
+    <div ref={skyRef} aria-hidden="true" className="absolute inset-x-0 bottom-0 -top-16 z-[70] overflow-clip pointer-events-none">
+      <svg
+        ref={birdRef}
+        viewBox="52 33 220.61 58.03"
+        fill="currentColor"
+        className="absolute left-0 top-0 h-auto overflow-visible group-data-[bird=home]/bird:invisible"
+      >
+        <path d={ICON_PATH} />
+      </svg>
     </div>
 
     <div className="mx-auto max-w-[1920px] px-4 md:px-6 pt-10 md:pt-14 pb-5 border-t border-gray-200/70 dark:border-white/5">
@@ -186,11 +158,11 @@ export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
         </div>
       </div>
 
-      {/* The name, edge to edge. The bird sits on it, and leaves while it is the cursor. */}
+      {/* The name, edge to edge. The bird sits on it, and flies off to the pointer. */}
       <a href="/" aria-label="FreeTool home" className="block mt-10">
-        <LogoIcon
-          className={`block w-[24%] h-auto ml-auto mr-[3%] mb-[1%] group-data-[bird=cursor]/bird:opacity-0 group-data-[bird=cursor]/bird:scale-75 ${swap}`}
-        />
+        <span ref={perchRef} className="block w-[24%] ml-auto mr-[3%] mb-[1%] group-data-[bird=cursor]/bird:invisible group-data-[bird=flying]/bird:invisible">
+          <LogoIcon className="block w-full h-auto" />
+        </span>
         <LogoText className="block w-full h-auto" />
       </a>
 
