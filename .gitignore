@@ -34,3 +34,5 @@ next-env.d.ts
 /public/wasm/sqljs/
 # Supabase CLI state
 /supabase/.temp/
+# TypeScript build cache
+*.tsbuildinfo
