@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Copy, PinIcon, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Copy, PinIcon, Search, X } from 'lucide-react';
 import { useInView } from '@/hooks/useInView';
 import { toolRegistry, type RegistryTool } from '@/tools/toolRegistry';
 import {
@@ -24,6 +24,7 @@ import { TaskSearch } from '@/components/home/TaskSearch';
 /*
  * /tools: every tool as a big illustrated card (the home page's original card design),
  * with category tabs, search (the hero, TaskSearch) and sort. Opened from "+N more tools" on the home page.
+ * Once the big category words scroll away, the sticky bar shows the same categories as small tabs.
  */
 
 /** Card tones: the first card is ink, the rest cycle through the pastels. */
@@ -159,6 +160,39 @@ export const ToolsDirectory = () => {
     []
   );
 
+  const tabs = [{ name: 'All', count: toolRegistry.length }, ...categories];
+
+  // True once the big category words have gone up behind the header.
+  const wordsRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = wordsRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => setStuck(!entry.isIntersecting && entry.boundingClientRect.top < 64),
+      { rootMargin: '-64px 0px 0px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // Keep the chosen small tab in the middle of its strip.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!strip || !tab) return;
+    const offset = tab.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollBy({ left: offset - (strip.clientWidth - tab.offsetWidth) / 2, behavior: stuck ? 'smooth' : 'auto' });
+  }, [category, stuck]);
+
+  /** From the sticky bar: change the list, then go back to its first card. */
+  const showFromTop = (change: () => void) => {
+    change();
+    // after the new list is on the page, whose height may be very different
+    requestAnimationFrame(() => document.getElementById('tools-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+
   const outcome = useToolSearch(searchTerm, toolRegistry, !!searchTerm);
 
   const tools = useMemo(() => {
@@ -191,8 +225,8 @@ export const ToolsDirectory = () => {
       <section className="mx-auto max-w-[1920px] px-3 md:px-4">
         {/* Categories: large words with room around them; one swipeable line on phones */}
         <div className="-mx-3 md:-mx-4 px-4 md:px-6 pt-6 md:pt-12 pb-10 md:pb-20 overflow-x-auto md:overflow-visible hide-scrollbar">
-          <div className="flex w-max md:w-auto md:flex-wrap gap-x-7 md:gap-x-10 2xl:gap-x-14 md:gap-y-5 2xl:gap-y-7">
-            {[{ name: 'All', count: toolRegistry.length }, ...categories].map((cat) => {
+          <div ref={wordsRef} className="flex w-max md:w-auto md:flex-wrap gap-x-7 md:gap-x-10 2xl:gap-x-14 md:gap-y-5 2xl:gap-y-7">
+            {tabs.map((cat) => {
               const active = category === cat.name;
               return (
                 <button
@@ -225,20 +259,69 @@ export const ToolsDirectory = () => {
         </div>
 
         {/* Sticky bar: stays under the header while scrolling through the cards */}
+        <div id="tools-results" className="scroll-mt-16" />
         <div
-          id="tools-results"
-          className="sticky top-[var(--header-offset,64px)] scroll-mt-[var(--header-offset,64px)] transition-[top] duration-300 z-30 -mx-3 md:-mx-4 px-4 md:px-6 py-4 mb-6 bg-white/90 dark:bg-[#050505]/90 backdrop-blur-xl border-b border-gray-100 dark:border-white/5 flex items-center justify-between gap-4"
+          className="sticky top-[var(--header-offset,64px)] transition-[top] duration-300 z-30 -mx-3 md:-mx-4 px-4 md:px-6 py-4 mb-6 bg-white/90 dark:bg-[#050505]/90 backdrop-blur-xl border-b border-gray-100 dark:border-white/5 flex items-center justify-between gap-4"
         >
-          <div>
-            <h2 className="text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white">
-              {searchTerm.trim() ? `Results for “${searchTerm.trim()}”` : category === 'All' ? 'Everything' : category}
-            </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
-            </p>
-            {tools.length > 0 && <CorrectedNote corrected={outcome.corrected} className="mt-0.5" />}
+          {/* Title and tabs share one cell, so the bar keeps its height when they swap */}
+          <div className="grid min-w-0 flex-1 items-center">
+            <div
+              inert={stuck}
+              className={`[grid-area:1/1] min-w-0 transition-opacity duration-300 motion-reduce:transition-none ${stuck ? 'opacity-0' : ''}`}
+            >
+              <h2 className="truncate text-2xl font-medium tracking-[-0.03em] text-gray-900 dark:text-white">
+                {searchTerm.trim() ? `Results for “${searchTerm.trim()}”` : category === 'All' ? 'Everything' : category}
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {tools.length} {tools.length === 1 ? 'tool' : 'tools'}
+              </p>
+              {tools.length > 0 && <CorrectedNote corrected={outcome.corrected} className="mt-0.5" />}
+            </div>
+
+            <div
+              inert={!stuck}
+              className={`[grid-area:1/1] min-w-0 flex items-center gap-4 transition-opacity duration-300 motion-reduce:transition-none ${stuck ? '' : 'opacity-0'}`}
+            >
+              {searchTerm.trim() && (
+                <button
+                  type="button"
+                  onClick={() => showFromTop(() => setSearchTerm(''))}
+                  aria-label={`Clear search “${searchTerm.trim()}”`}
+                  className="shrink-0 flex items-center gap-1.5 rounded-full border border-gray-200 dark:border-white/10 px-3 py-1.5 text-sm text-gray-900 dark:text-white hover:border-gray-900 dark:hover:border-white/40 transition-colors"
+                >
+                  <span className="max-w-[6rem] md:max-w-[12rem] truncate">{searchTerm.trim()}</span>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <div
+                ref={stripRef}
+                role="group"
+                aria-label="Filter by category"
+                className="min-w-0 flex-1 flex gap-x-6 md:gap-x-7 px-4 -ml-4 overflow-x-auto hide-scrollbar [mask-image:linear-gradient(to_right,transparent,#000_16px,#000_calc(100%-32px),transparent)]"
+              >
+                {tabs.map((cat) => {
+                  const active = category === cat.name;
+                  return (
+                    <button
+                      key={cat.name}
+                      type="button"
+                      onClick={() => showFromTop(() => setCategory(cat.name))}
+                      aria-pressed={active}
+                      className={`shrink-0 py-2 whitespace-nowrap text-[15px] tracking-[-0.01em] border-b transition-colors duration-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current ${
+                        active
+                          ? 'border-current text-gray-900 dark:text-white'
+                          : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {cat.name === 'All' ? 'All tools' : cat.name}
+                      {active && <span className="ml-1.5 text-xs tabular-nums text-gray-500 dark:text-gray-400">{searchTerm.trim() ? tools.length : cat.count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="shrink-0 flex items-center gap-2">
             <div className="relative">
               <label htmlFor="tools-sort" className="sr-only">
                 Sort tools by
