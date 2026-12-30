@@ -1,216 +1,117 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight } from 'lucide-react';
-import { QRCodeSVG } from 'qrcode.react';
+import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import type { RegistryTool } from '@/tools/toolRegistry';
 import { recordToolView } from '@/lib/toolStats';
 import { PASTELS, PixelatedIcon, SectionHead } from './StudioSections';
-import { QUICK_TOOLS, STEPS } from './QuickTools';
-import { LiveArt } from './LiveArt';
+import { ToolArt } from './ToolArt';
+import { HowItWorks } from './HowItWorks';
 
 /*
- * "Popular tools.": the most-opened tools take the stage one by one, each one really working: type on the
- * left, the result is the big picture on the right. The line under the stage fills, then the next tool
- * comes. It waits under the pointer or while out of view, and stops for good once someone uses a tool.
+ * "Popular tools.": the most-opened tools as one group of cards, white in light mode and black in dark, in two uneven columns. Each card
+ * has its tool's illustration, and folds down to its name. Once in view the cards slide
+ * together, then their rows come in one by one out of a blur (.pop-* in index.css).
  */
 
-type StageProps = { tool: RegistryTool };
+/** Rows come in one after another: the nth thing in a card. */
+const nth = (n: number) => ({ '--n': n }) as React.CSSProperties;
 
-/** Every tool has the same places: big words, what you type, the way into the full tool, the result. */
-const Stage = ({ tool, title, field, children }: StageProps & { title: string[]; field?: React.ReactNode; children: React.ReactNode }) => (
-  <div className="anim-fade-up grid h-full grid-rows-[auto_minmax(0,1fr)] gap-7 p-6 md:grid-cols-2 md:grid-rows-1 md:gap-12 md:p-10 lg:p-12">
-    <div className="flex min-w-0 flex-col">
-      <h3 className="text-[2.1rem] md:text-[clamp(2.4rem,5vw,6rem)] font-light leading-[1.02] tracking-[-0.055em]">
-        {title.map((line) => (
-          <span key={line} className="block">{line}</span>
-        ))}
-      </h3>
-      <div className="mt-6 md:mt-auto">
-        {field}
-        <a
-          href={`/${tool.path}/`}
-          onClick={() => recordToolView(tool.id)}
-          className="group mt-5 inline-flex items-center gap-2 text-base lg:text-lg font-light underline decoration-1 underline-offset-[6px] decoration-ft-ink/40 hover:decoration-current transition-colors"
-        >
-          Open {tool.name}
-          <ArrowUpRight className="h-4 w-4 transition-transform group-hover:rotate-45" strokeWidth={1.5} aria-hidden="true" />
-        </a>
+/** The tool's illustration. Under the mouse, or after a tap, a line drawing shows how the tool works instead. */
+const Picture = ({ tool, tone }: { tool: RegistryTool; tone: string }) => {
+  const [how, setHow] = useState(false);
+  return (
+    <div
+      aria-hidden="true"
+      style={nth(0)}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHow(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHow(false)}
+      onPointerUp={(e) => e.pointerType !== 'mouse' && setHow(!how)}
+      className={`pop-in relative grid h-44 place-items-center overflow-hidden rounded-xl text-ft-ink md:h-52 ${tone}`}
+    >
+      <div className={`transition-[opacity,scale] duration-300 motion-reduce:transition-none md:scale-110 ${how ? 'scale-95 opacity-0 md:scale-100' : ''}`}>
+        <ToolArt tool={tool} />
       </div>
-    </div>
-    <div className="grid min-h-0 min-w-0 place-items-center">{children}</div>
-  </div>
-);
-
-const Field = ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => (
-  <input
-    aria-label={label}
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    maxLength={300}
-    spellCheck={false}
-    autoComplete="off"
-    autoCapitalize="off"
-    className="w-full rounded-none border-0 border-b-2 border-ft-ink bg-transparent pb-3 text-2xl lg:text-[clamp(1.75rem,2.6vw,3rem)] font-light leading-tight tracking-[-0.04em] text-ft-ink outline-none focus:border-ft-purple transition-colors"
-  />
-);
-
-const QrStage = ({ tool }: StageProps) => {
-  const [text, setText] = useState('freetool.shop');
-  const link = text.trim();
-  // phones only open what starts with https://
-  const value = /^[^\s:/]+\.[^\s]+$/.test(link) && !link.includes('@') ? `https://${link}` : link || ' ';
-  return (
-    <Stage tool={tool} title={['Type a link.', 'Get a QR code.']} field={<Field label="Link for the QR code" value={text} onChange={setText} />}>
-      <QRCodeSVG value={value} level="M" bgColor="transparent" fgColor="#141414" className="h-full w-full md:justify-self-end" preserveAspectRatio="xMidYMid meet" />
-    </Stage>
-  );
-};
-
-const JsonStage = ({ tool }: StageProps) => {
-  const [text, setText] = useState('{"tool":"JSON","free":true,"price":0}');
-  let tidy = '';
-  try {
-    tidy = JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    // still being typed
-  }
-  return (
-    <Stage tool={tool} title={['Paste messy JSON.', 'Get it clean.']} field={<Field label="JSON to format" value={text} onChange={setText} />}>
-      <pre className="h-full w-full overflow-auto rounded-2xl bg-ft-ink p-5 md:p-8 font-mono text-base md:text-[clamp(1.1rem,1.9vw,2.2rem)] leading-[1.6] text-white">
-        {tidy
-          ? tidy.split(/("(?:[^"\\]|\\.)*"\s*:)/).map((part, i) => <span key={i} className={i % 2 ? 'text-ft-violet' : 'text-ft-lime'}>{part}</span>)
-          : <span className="text-white/60">Not valid JSON yet.</span>}
-      </pre>
-    </Stage>
-  );
-};
-
-const PIPE = ['Trim', 'lowercase', 'Slug'];
-
-const PipelineStage = ({ tool }: StageProps) => {
-  const [text, setText] = useState('  My Summer Photos 2026 ');
-  const rows = PIPE.map((name, i) => ({ name, out: PIPE.slice(0, i + 1).reduce((t, s) => STEPS[s](t), text) }));
-  return (
-    <Stage tool={tool} title={['Type some text.', 'Fix it step by step.']} field={<Field label="Text for the pipeline" value={text} onChange={setText} />}>
-      <ol className="w-full">
-        {rows.map(({ name, out }, i) => (
-          <li key={name}>
-            {i > 0 && <span aria-hidden="true" className="ml-8 block h-4 md:h-8 w-0.5 bg-ft-ink" />}
-            <div className={`rounded-2xl px-5 py-3 md:px-8 md:py-6 ${i === rows.length - 1 ? 'bg-ft-ink text-white' : 'bg-white'}`}>
-              <span className="block text-sm opacity-60 first-letter:uppercase">{name}</span>
-              <span className="block truncate text-xl md:text-[clamp(1.4rem,2.3vw,2.8rem)] font-light leading-tight tracking-[-0.04em]">{out || '\u00a0'}</span>
-            </div>
-          </li>
-        ))}
-      </ol>
-    </Stage>
-  );
-};
-
-const FileStage = ({ tool }: StageProps) => (
-  <Stage tool={tool} title={['Pick a file.', 'Share one link.']}>
-    <div className="scale-[1.15] md:scale-[1.3] xl:scale-[1.8]">
-      <LiveArt tool={tool} />
-    </div>
-  </Stage>
-);
-
-/** Any other tool that becomes popular: its small working version, or its picture. */
-const OtherStage = ({ tool }: StageProps) => {
-  const Quick = QUICK_TOOLS[tool.id];
-  return (
-    <Stage tool={tool} title={[tool.name]}>
-      {Quick ? (
-        <div className="max-h-full w-full overflow-auto rounded-2xl bg-white p-4 md:p-6">
-          <Quick />
-        </div>
-      ) : (
-        <div className="scale-[1.15] md:scale-[1.3] xl:scale-[1.6]">
-          <LiveArt tool={tool} />
+      {how && (
+        <div className="absolute inset-0 grid place-items-center">
+          <HowItWorks id={tool.id} />
         </div>
       )}
-    </Stage>
+    </div>
   );
 };
 
-const STAGES: Partial<Record<string, (p: StageProps) => React.ReactElement>> = {
-  'qr-generator': QrStage,
-  'json-formatter': JsonStage,
-  'pipeline-builder': PipelineStage,
-  'file-share': FileStage,
+const Card = ({ tool, from, tone }: { tool: RegistryTool; from: string; tone: string }) => {
+  const [open, setOpen] = useState(true);
+  const body = `popular-${tool.id}`;
+  return (
+    <article style={{ '--from': from } as React.CSSProperties} className="pop-card rounded-[20px] border border-gray-200 bg-white text-ft-ink dark:border-white/10 dark:bg-ft-ink dark:text-white">
+      <header style={nth(0)} className="pop-in flex items-center gap-2 p-3 pl-4 md:pl-5">
+        <h3 className="min-w-0 flex-1">
+          <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)} className="group flex w-full cursor-pointer items-center gap-4 rounded-lg text-left">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-amber-700 dark:text-amber-400">
+              <PixelatedIcon icon={tool.icon} className="h-6 w-6" />
+            </span>
+            <span className="min-w-0 flex-1 truncate text-lg md:text-xl font-normal leading-tight tracking-[-0.03em]">{tool.name}</span>
+            <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-gray-600 dark:text-white/60 transition-[rotate,color] duration-500 group-hover:text-ft-ink dark:group-hover:text-white ${open ? 'rotate-180' : ''}`} strokeWidth={1.5} />
+          </button>
+        </h3>
+        <a
+          href={`/${tool.path}/`}
+          aria-label={`Open ${tool.name}`}
+          title={`Open ${tool.name}`}
+          onClick={() => recordToolView(tool.id)}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-gray-600 dark:text-white/60 transition-[color,rotate] duration-300 hover:rotate-45 hover:text-ft-ink dark:hover:text-white"
+        >
+          <ArrowUpRight className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
+        </a>
+      </header>
+      <div id={body} inert={!open} className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="mx-4 border-t border-gray-200 dark:border-white/10 pb-4 pt-4 md:mx-5 md:pb-5">
+            <Picture tool={tool} tone={tone} />
+          </div>
+        </div>
+      </div>
+    </article>
+  );
 };
 
-export const PopularTools = ({ tools }: { tools: RegistryTool[] }) => {
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [held, setHeld] = useState(false);
-  const [used, setUsed] = useState(false);
+/** Where each card slides in from, by its place in the ranking. */
+const FROM = ['0 -28px', '28px 0', '0 32px', '-28px 12px'];
+
+export const PopularTools = ({ tools: ranked }: { tools: RegistryTool[] }) => {
+  const [kept, setKept] = useState<RegistryTool[] | null>(null);
   const [seen, setSeen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const tools = kept ?? ranked;
+  // the ranking refreshes by itself; once someone uses a card, the cards stay where they are
+  const keep = () => setKept((k) => k ?? ranked);
 
   useEffect(() => {
     if (!box.current) return;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.35 });
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return;
+        setSeen(true);
+        io.disconnect();
+      },
+      { threshold: 0.2 }
+    );
     io.observe(box.current);
     return () => io.disconnect();
   }, []);
 
-  const at = Math.max(0, tools.findIndex((t) => t.id === activeId));
-  const tool = tools[at];
-  if (!tool) return null;
-  const Show = STAGES[tool.id] ?? OtherStage;
+  const card = (i: number) => tools[i] && <Card key={tools[i].id} tool={tools[i]} from={FROM[i]} tone={PASTELS[i % PASTELS.length]} />;
 
   return (
     <section className="mx-auto max-w-[1920px] px-4 md:px-6 mb-28 md:mb-36">
-      <SectionHead title="Popular tools." text="The ones people open most. Try them right here." href="/tools/" link="All tools" />
+      <SectionHead title="Popular tools." text="The ones people open most." href="/tools/" link="All tools" />
 
-      <div
-        ref={box}
-        onPointerEnter={(e) => e.pointerType === 'mouse' && setHeld(true)}
-        onPointerLeave={() => setHeld(false)}
-      >
-        <div
-          id="popular-stage"
-          role="tabpanel"
-          aria-label={tool.name}
-          onFocus={() => setUsed(true)}
-          onPointerDown={() => setUsed(true)}
-          className={`h-[600px] md:h-[clamp(480px,43vw,760px)] overflow-hidden rounded-[20px] text-ft-ink transition-colors duration-700 ${PASTELS[at % PASTELS.length]}`}
-        >
-          <Show key={tool.id} tool={tool} />
-        </div>
-
-        <div role="tablist" aria-label="Popular tools" className="mt-5 grid auto-cols-fr grid-flow-col gap-3 text-gray-900 dark:text-white">
-          {tools.map((t, i) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={i === at}
-              aria-controls="popular-stage"
-              aria-label={t.name}
-              onClick={() => {
-                setActiveId(t.id);
-                setUsed(true);
-              }}
-              className={`min-w-0 text-left transition-opacity duration-300 ${i === at ? '' : 'opacity-45 hover:opacity-100'}`}
-            >
-              <span className="block h-0.5 overflow-hidden bg-gray-300 dark:bg-white/25">
-                {i === at && (
-                  <span
-                    className={`block h-full bg-current ${used ? '' : 'popular-fill'}`}
-                    style={{ animationPlayState: held || !seen ? 'paused' : 'running' }}
-                    onAnimationEnd={() => setActiveId(tools[(at + 1) % tools.length].id)}
-                  />
-                )}
-              </span>
-              <span className="flex items-center gap-3 py-4">
-                <PixelatedIcon icon={t.icon} className="h-7 w-7 shrink-0" />
-                <span className="hidden truncate text-lg lg:text-xl font-light tracking-[-0.03em] md:block">{t.name}</span>
-              </span>
-            </button>
-          ))}
-        </div>
+      {/* first and last on the left, a step lower; the two between them on the right */}
+      <div ref={box} onFocus={keep} onPointerDown={keep} className={`pop-cards grid grid-cols-1 items-start gap-2 lg:grid-cols-2 ${seen ? 'is-seen' : ''}`}>
+        <div className="grid min-w-0 grid-cols-1 gap-2 lg:mt-20">{card(0)}{card(3)}</div>
+        <div className="grid min-w-0 grid-cols-1 gap-2">{card(1)}{card(2)}</div>
       </div>
     </section>
   );

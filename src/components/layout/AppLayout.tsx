@@ -39,6 +39,9 @@ const MENU_ICON: MenuIconVariant = 'burger';
 const noSubscription = () => () => {};
 const readPopup = () => new URLSearchParams(window.location.search).get('popup') === 'true';
 
+/** The team's portfolios stand alone: no site header or footer. */
+const PORTFOLIO_PATH = /^(\/about)?\/(tejas|khushboo|sneha)\/?$/;
+
 export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useAppStore();
   const pathname = usePathname();
@@ -245,6 +248,15 @@ export const AppLayout = ({ children }: { children: React.ReactNode }) => {
         </ErrorBoundary>
         <ToastContainer />
       </div>
+    );
+  }
+
+  if (PORTFOLIO_PATH.test(pathname)) {
+    return (
+      <main>
+        <ErrorBoundary>{children}</ErrorBoundary>
+        <CookieConsent />
+      </main>
     );
   }
 

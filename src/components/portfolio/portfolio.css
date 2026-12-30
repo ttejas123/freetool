@@ -1,0 +1,124 @@
+/* Portfolio pages (views/Portfolio.tsx): colours, type sizes and the draw-in motion. */
+
+.folio {
+  --bg: #0c0c0c;
+  --ink: #f7f7f7;
+  --grid: #292929;
+  --accent: #ff3708;
+  --ease: cubic-bezier(0.165, 0.84, 0.44, 1);
+  color-scheme: dark;
+  position: relative;
+  min-height: 100vh;
+  padding-inline: 24px;
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-switzer), Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+.folio[data-theme='light'] {
+  --bg: #f7f7f7;
+  --ink: #0c0c0c;
+  --grid: #dbdbdb;
+  color-scheme: light;
+}
+.folio :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.folio ::selection { background: var(--accent); color: #0c0c0c; }
+
+/* The page around it: overscroll colour and the scrollbar */
+html:has(.folio) { background: #0c0c0c; }
+html:has(.folio[data-theme='light']) { background: #f7f7f7; }
+html:has(.folio)::-webkit-scrollbar { width: 9px; }
+html:has(.folio)::-webkit-scrollbar-track { background: transparent; }
+html:has(.folio)::-webkit-scrollbar-thumb { background: #ff3708; }
+
+/* Type */
+.folio-display { font-size: 40px; line-height: 1.16; letter-spacing: -0.025em; font-weight: 400; }
+.folio-h2 { font-size: 34px; line-height: 1.14; letter-spacing: -0.02em; font-weight: 400; }
+.folio-h3 { font-size: 26px; line-height: 1.25; letter-spacing: -0.015em; font-weight: 400; }
+.folio-lead { font-size: 20px; line-height: 1.34; letter-spacing: -0.01em; font-weight: 400; }
+.folio-nav { font-size: 20px; line-height: 1.6; letter-spacing: -0.015em; }
+.folio i { font-family: var(--font-newsreader), Georgia, serif; font-style: italic; font-weight: 400; line-height: 0; }
+@media (min-width: 810px) {
+  .folio-display { font-size: 56px; }
+  .folio-h2 { font-size: 44px; }
+}
+@media (min-width: 1100px) {
+  .folio-display { font-size: 72px; }
+  .folio-h2 { font-size: 52px; }
+}
+@media (min-width: 1200px) {
+  .folio-h3 { font-size: 32px; }
+  .folio-lead { font-size: 24px; }
+}
+@media (min-width: 1440px) {
+  .folio-display { font-size: 94px; }
+  .folio-h2 { font-size: 64px; }
+}
+
+.folio-link { transition: color 0.3s; }
+.folio-link:hover, .folio-link:focus-visible { color: var(--accent); text-decoration: underline 1px; text-underline-offset: 5px; }
+
+/* The eight-column lines behind the page */
+.folio-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), var(--grid) calc(12.5% - 1px) 12.5%);
+  clip-path: inset(0 1px 0 0);
+}
+
+/* Rules and masks. A [data-reveal] block gets data-in once it is well inside the window. */
+.folio-line, .folio-vline { position: absolute; background: var(--ink); pointer-events: none; }
+.folio-line { left: 0; right: 0; height: 1px; }
+.folio-vline { top: 0; bottom: 0; width: 1px; }
+.folio-mask { display: block; clip-path: inset(0 -0.3em -0.04em); }
+.folio-mask > span { display: block; }
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .folio-line { transform: scaleX(0); transform-origin: 0 0; transition: transform 1s var(--ease) var(--d, 0s); }
+  .folio-vline { transform: scaleY(0); transform-origin: 0 0; transition: transform 1s var(--ease) var(--d, 0s); }
+  .folio-mask > span { transform: translateY(105%); transition: transform 1s var(--ease) var(--d, 0s); }
+  .folio-rise { clip-path: inset(100% 0 0 0); transition: clip-path 1s var(--ease) var(--d, 0s); }
+  .folio-fade { opacity: 0; transform: translateY(20px); transition: opacity 0.5s var(--ease) var(--d, 0.5s), transform 0.5s var(--ease) var(--d, 0.5s); }
+  .folio-wipe { clip-path: inset(0 100% 0 0); transition: clip-path 2s var(--ease); }
+  .folio-strip { transform-origin: 100% 0; transition: transform 1s var(--ease) var(--d, 0s); }
+
+  [data-in] :is(.folio-line, .folio-vline, .folio-mask > span) { transform: none; }
+  [data-in] :is(.folio-rise, .folio-wipe) { clip-path: inset(0); }
+  [data-in] .folio-fade { opacity: 1; transform: none; }
+  [data-in] .folio-strip { transform: scaleX(0); }
+
+  .folio-reel-in { animation: folio-reel 1s var(--ease) both; }
+  .folio-pill { animation: folio-pill 0.6s var(--ease) 0.6s backwards; }
+  .folio-ticker { animation: folio-ticker var(--t, 20s) linear infinite; }
+  .folio-ticker-box:hover .folio-ticker { animation-play-state: paused; }
+  .folio-glyph { animation: folio-glyph 3s ease-in-out infinite alternate; }
+  .folio-ping { transform-box: fill-box; transform-origin: center; animation: folio-ping 2.4s ease-out infinite; }
+}
+/* Nothing to wipe away when nothing moves */
+@media (prefers-reduced-motion: reduce) { .folio-strip { display: none; } .folio-ticker-box { overflow-x: auto; } }
+@media (scripting: none) { .folio-strip { display: none; } }
+
+@keyframes folio-reel { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
+@keyframes folio-pill { from { opacity: 0; transform: translateY(24px); } }
+@keyframes folio-ticker { to { transform: translateX(-50%); } }
+@keyframes folio-glyph { from { transform: var(--from); } to { transform: var(--to); } }
+@keyframes folio-ping { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+
+/* Name in the footer: as wide as its column (nameWidth in data/portfolios.ts) */
+.folio-wordmark { container-type: inline-size; }
+.folio-wordmark > span { display: block; font-size: calc(100cqw / var(--w)); font-weight: 600; line-height: 1; letter-spacing: -0.05em; white-space: nowrap; }
+
+/* The project window */
+.folio-window {
+  --bar: color-mix(in srgb, var(--bg) 86%, var(--ink));
+  --soft: color-mix(in srgb, var(--bg) 76%, var(--ink));
+  --canvas: color-mix(in srgb, var(--bg) 94%, var(--ink));
+  font-size: 14px;
+  line-height: 1.4;
+}
+.folio-window :focus-visible { outline-offset: -2px; }

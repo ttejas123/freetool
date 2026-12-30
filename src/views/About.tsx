@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { toolRegistry } from '@/tools/toolRegistry';
 import { useInView } from '@/hooks/useInView';
@@ -28,7 +29,7 @@ const TEAM: { name: string; role: string; line: string; photo: string; site: str
     role: 'Founder, Senior Software Engineer',
     line: 'Builds the systems behind busy, realtime products.',
     photo: '/images/team/tejas.jpg',
-    site: 'https://www.tejasthakare.site/',
+    site: '/about/tejas/',
     links: [
       { label: 'X', name: 'X (Twitter)', href: 'https://twitter.com/tejasthakare73' },
       { label: 'GH', name: 'GitHub', href: 'https://github.com/ttejas123' },
@@ -40,7 +41,7 @@ const TEAM: { name: string; role: string; line: string; photo: string; site: str
     role: 'Full Stack Developer',
     line: 'Turns ideas into polished, fast websites and apps.',
     photo: '/images/team/khushboo.jpg',
-    site: 'https://khushboo.freetool.shop/',
+    site: '/about/khushboo/',
     links: [
       { label: 'GH', name: 'GitHub', href: 'https://github.com/yadav-khush' },
       { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/yadav-khush' },
@@ -51,7 +52,7 @@ const TEAM: { name: string; role: string; line: string; photo: string; site: str
     role: 'UI/UX Designer',
     line: 'Designs clean, clear products and brands.',
     photo: '/images/team/sneha.jpg',
-    site: 'https://sneha-ui-ux-designer.framer.website/',
+    site: '/about/sneha/',
     links: [
       { label: 'IN', name: 'LinkedIn', href: 'https://www.linkedin.com/in/sneha-thakare-90a53330b/' },
       { label: 'IG', name: 'Instagram', href: 'https://www.instagram.com/uixplore_sneha/' },
@@ -99,7 +100,7 @@ const Person = ({ m, delay }: { m: (typeof TEAM)[number]; delay: number }) => {
   const ref = useInView({ threshold: 0.1 });
   return (
     <li ref={ref as React.RefObject<HTMLLIElement>} className="on-scroll group md:nth-[3n+2]:mt-28" style={{ transitionDelay: `${delay}ms` }}>
-      <a href={m.site} target="_blank" rel="noopener noreferrer" className="block">
+      <Link href={m.site} className="block">
         <div className="aspect-[4/5] overflow-hidden">
           <img
             src={m.photo}
@@ -109,13 +110,13 @@ const Person = ({ m, delay }: { m: (typeof TEAM)[number]; delay: number }) => {
           />
         </div>
         <h3 className={`mt-6 text-3xl lg:text-[42px] font-light tracking-[-0.045em] leading-[1.02] ${ink}`}>{m.name}</h3>
-      </a>
+      </Link>
       <p className={`mt-3 text-lg font-light ${ink}`}>{m.role}</p>
       <p className={`mt-1 max-w-sm text-lg font-light leading-[1.5] text-pretty ${muted}`}>{m.line}</p>
       <div className={`mt-5 flex items-center justify-between gap-6 ${ink}`}>
-        <a href={m.site} target="_blank" rel="noopener noreferrer" aria-label={`${m.name}, portfolio`} className={`pb-1 text-base ${underlined}`}>
+        <Link href={m.site} aria-label={`${m.name}, portfolio`} className={`pb-1 text-base text-ft-purple dark:text-brand-400 ${underlined}`}>
           Portfolio
-        </a>
+        </Link>
         {/* short labels between slashes, as in the footer */}
         <ul className="flex items-center gap-2 text-[13px] font-medium">
           {m.links.map((l, i) => (

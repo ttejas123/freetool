@@ -30,7 +30,7 @@ export const WhyFreeTool = () => {
   }, []);
 
   return (
-    <section className="bg-ft-ink text-white mb-28 md:mb-36 py-20 md:py-32">
+    <section className="bg-ft-ink text-white mb-28 md:mb-36 pt-12 pb-20 md:pt-16 md:pb-32">
       <div className="mx-auto max-w-[1920px] px-4 md:px-6">
         {/* "dark": the heading in its light-on-black colours */}
         <SectionHead
@@ -51,7 +51,7 @@ export const WhyFreeTool = () => {
           ref={row}
           role="img"
           aria-label="No sign up, no upload, no payment. Just done."
-          className={`why-row flex flex-col items-start md:flex-row md:items-baseline md:justify-between text-[19vw] md:text-[min(8.7vw,10.6rem)] font-light leading-[1.08] tracking-[-0.06em] whitespace-nowrap ${seen ? 'is-seen' : ''}`}
+          className={`why-row pt-10 md:pt-24 flex flex-col items-start md:flex-row md:items-baseline md:justify-between text-[19vw] md:text-[min(8.7vw,10.6rem)] font-light leading-[1.08] tracking-[-0.06em] whitespace-nowrap ${seen ? 'is-seen' : ''}`}
         >
           {ASKED.map((w, i) => (
             <span key={w} className="relative" style={{ '--i': i } as React.CSSProperties}>

@@ -412,6 +412,134 @@ const ART: Record<string, () => React.ReactNode> = {
       </div>
     </div>
   ),
+
+  'json-viewer': () => (
+    <CodeCard title="tree">
+      <div>▾ shop <span className="text-gray-500">3</span></div>
+      <div className="ml-1 border-l border-black/15 pl-3">
+        name <span className="text-emerald-700">&quot;FreeTool&quot;</span>
+        <br />
+        open <span className="text-purple-600">true</span>
+        <br />▸ tools <span className="text-gray-500">52</span>
+      </div>
+    </CodeCard>
+  ),
+
+  'json-compare': () => (
+    <div className="flex items-center gap-1.5 font-mono text-[11px] leading-[1.9]">
+      <Tile rotate={-4} className="w-24 px-3 py-2">
+        id: 7
+        <span className="-mx-3 block bg-rose-100 px-3 text-rose-700">price: 9</span>
+        free: true
+      </Tile>
+      <Tile rotate={4} className="w-24 px-3 py-2">
+        id: 7
+        <span className="-mx-3 block bg-emerald-100 px-3 text-emerald-700">price: 0</span>
+        free: true
+      </Tile>
+    </div>
+  ),
+
+  'json-schema': () => (
+    <Tile rotate={-2} className="w-48 px-4 py-2 font-mono text-[11px] leading-[2.1]">
+      {[
+        ['name', 'text', true],
+        ['age', 'number', true],
+        ['email', 'missing', false],
+      ].map(([key, type, ok]) => (
+        <span key={String(key)} className="flex items-center justify-between gap-3">
+          <span>{key}</span>
+          <span className={ok ? 'text-gray-500' : 'text-rose-700'}>
+            {type} {ok ? '✓' : '✕'}
+          </span>
+        </span>
+      ))}
+    </Tile>
+  ),
+
+  'json-query': () => (
+    <div className="flex flex-col items-center gap-2.5">
+      <Field>$.tools[?(@.free)]</Field>
+      <div className="flex gap-1.5">
+        <Chip dark>QR</Chip>
+        <Chip dark>JSON</Chip>
+        <span className="opacity-50"><Chip>PRO</Chip></span>
+      </div>
+    </div>
+  ),
+
+  'json-to-code': () => (
+    <CodeCard title="user.ts">
+      <span className="text-purple-600">interface</span> User {'{'}
+      <div className="pl-3">
+        name: <span className="text-blue-600">string</span>;
+        <br />
+        age: <span className="text-blue-600">number</span>;
+      </div>
+      {'}'}
+    </CodeCard>
+  ),
+
+  'json-transform': () => (
+    <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-1.5">
+        <Chip>first</Chip>
+        <Chip>last</Chip>
+      </div>
+      <Arrow />
+      <Field>fullName</Field>
+    </div>
+  ),
+
+  'json-converter': () => (
+    <div className="flex items-center gap-2">
+      <Field>{'{ }'}</Field>
+      <Arrow />
+      <div className="flex flex-col gap-1.5">
+        <Chip dark>YAML</Chip>
+        <Chip>CSV</Chip>
+        <Chip>XML</Chip>
+      </div>
+    </div>
+  ),
+
+  'xml-formatter': () => (
+    <CodeCard title="feed.xml">
+      <span className="text-blue-600">&lt;tool&gt;</span>
+      <div className="pl-3">
+        <span className="text-blue-600">&lt;name&gt;</span>QR<span className="text-blue-600">&lt;/name&gt;</span>
+      </div>
+      <span className="text-blue-600">&lt;/tool&gt;</span>
+    </CodeCard>
+  ),
+
+  'yaml-formatter': () => (
+    <CodeCard title="site.yml">
+      <span className="text-purple-600">site:</span>
+      <div className="pl-3">
+        <span className="text-purple-600">name:</span> FreeTool
+        <br />
+        <span className="text-purple-600">tools:</span> 52
+      </div>
+    </CodeCard>
+  ),
+
+  'code-formatter': () => (
+    <Tile rotate={-2} className="flex w-44 flex-col gap-2 p-4">
+      {[
+        ['ml-0 w-20', 'bg-ft-purple'],
+        ['ml-4 w-24', 'bg-ft-ink'],
+        ['ml-8 w-16', 'bg-ft-orange'],
+        ['ml-4 w-12', 'bg-ft-ink'],
+        ['ml-0 w-6', 'bg-ft-purple'],
+      ].map(([place, tone]) => (
+        <span key={place} className={`h-1.5 rounded-full transition-[margin] duration-500 ${place} ${tone}`} />
+      ))}
+    </Tile>
+  ),
+
+  'escape-unescape': () => <Transform from={'Say "hi"'} to={'Say \\"hi\\"'} />,
+  'encoder-decoder': () => <Transform from="a b&c" to="a%20b%26c" />,
 };
 
 /** The illustration for a tool card; tools without custom art get their icon on a white tile. */

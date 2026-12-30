@@ -28,6 +28,7 @@ import { YourTools } from '../components/home/YourTools';
 import { FromTheBlog } from '../components/home/FromTheBlog';
 import type { BlogSummary } from '../data/blogs';
 import { HeroTitle, HeroWordmark } from '../components/home/HeroWordmark';
+import { HeroWords } from '../components/home/HeroWords';
 
 export const Home = ({ posts }: { posts: BlogSummary[] }) => {
   const [mounted, setMounted] = useState(false);
@@ -104,23 +105,8 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
     });
   }, [metrics]);
 
-  const categories = useMemo(() => {
-    const cats = Array.from(new Set(toolRegistry.map((t) => t.category)));
-    return cats
-      .map((cat) => ({
-        name: cat,
-        count: toolRegistry.filter((t) => t.category === cat).length,
-      }))
-      .sort((a, b) => b.count - a.count);
-  }, []);
-
 
   const scrollToListing = () => document.getElementById('browse')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  /** A category picked in the studio statement opens the tools page filtered to it. */
-  const pickCategory = (cat: string) => {
-    window.location.href = `/tools?category=${encodeURIComponent(cat)}`;
-  };
 
   return (
     <div className="flex-1 w-full bg-white dark:bg-[#050505] transition-colors duration-200 overflow-x-clip">
@@ -130,9 +116,7 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
           <h1 className="sr-only">FreeTool: free, private, instant tools that run right in your browser</h1>
           <HeroWordmark>
             <HeroTitle />
-            <p className="mt-6 text-lg md:text-xl text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1">
-              Create. Convert. Optimize
-            </p>
+            <HeroWords className="mt-6 text-2xl md:text-3xl tracking-[-0.02em] text-gray-800 dark:text-gray-300 anim-fade-up anim-delay-1" />
           </HeroWordmark>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3 anim-fade-up anim-delay-2">
             <button
@@ -175,7 +159,7 @@ export const Home = ({ posts }: { posts: BlogSummary[] }) => {
 
       <TodayInTech />
 
-      <StudioStatement categories={categories.map((c) => c.name).sort()} onPick={pickCategory} />
+      <StudioStatement />
 
       <BrowserWindow />
 

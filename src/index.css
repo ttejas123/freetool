@@ -169,8 +169,6 @@
 }
 
 /* Popular tools (PopularTools.tsx): the line under the stage; when it is full, the next tool comes. */
-@keyframes popularFill { from { transform: scaleX(0); } }
-@media (prefers-reduced-motion: no-preference) { .popular-fill { transform-origin: left; animation: popularFill 6s linear; } }
 
 /* Word to PDF preview: plain document styles (the site's reset strips headings/spacing) */
 .w2p-page h1 { font-size: 2em; font-weight: 700; margin: 0 0 0.6em; }
@@ -215,14 +213,6 @@
   .ink-drawing svg :is(path, rect, ellipse) { opacity: 1; clip-path: none; transition: none; }
   .ink-drawing.in-view svg .ink-caret { animation: none; }
 }
-
-/* Home "Coming soon." (UpcomingTools.tsx): the arrow draws itself, then the second word slides in. */
-@keyframes soonDraw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
-@keyframes soonSlide { from { opacity: 0; transform: translateX(-120px); } }
-.soon-draw path { stroke-dasharray: 1; animation: soonDraw 0.5s ease-in-out both; }
-.soon-slide { animation: soonSlide 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.soon-paused * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .soon-draw path, .soon-slide { animation: none; } }
 
 /* Popular Tools: scan line sweeping over the palette photo */
 @keyframes ftScan {
@@ -498,3 +488,47 @@
   }
 }
 
+
+/* Hero line: one word at a time, 2.5s each. It turns to fine, faded pixels, swaps, and sharpens again (HeroWords.tsx). */
+.hero-words {
+  display: inline-grid;
+  justify-items: center;
+  padding-inline: 0.5em;
+  animation: hero-pixels 2.5s step-end -0.25s infinite;
+}
+.hero-words > span {
+  grid-area: 1 / 1;
+  animation: hero-word 7.5s step-end calc(var(--i) * 2.5s - 7.75s) infinite;
+}
+@keyframes hero-word {
+  0% { opacity: 1; }
+  33.333%, 100% { opacity: 0; }
+}
+@keyframes hero-pixels {
+  0%, 95%, 100% { filter: url(#hero-pixels); opacity: 0.45; }
+  5%, 90% { filter: url(#hero-pixels); opacity: 0.75; }
+  10% { filter: none; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-words { display: inline-flex; gap: 0.3em; animation: none; }
+  .hero-words > span { animation: none; }
+}
+
+/* Popular tools: the cards slide together, then their rows come in out of a blur (PopularTools.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .pop-card { transition: translate 0.9s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s; }
+  .pop-cards:not(.is-seen) .pop-card { translate: var(--from); opacity: 0.35; }
+  .pop-cards:not(.is-seen) .pop-in { opacity: 0; }
+  .is-seen .pop-in { animation: pop-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(0.35s + var(--n) * 0.09s) backwards; }
+}
+@keyframes pop-in { from { opacity: 0; filter: blur(8px); translate: 0 6px; } }
+
+/* How a tool works: pen strokes, dots and words appear in turn, each after its own delay (HowItWorks.tsx) */
+@media (prefers-reduced-motion: no-preference) {
+  .how-ink { stroke-dasharray: 1; animation: how-ink 0.6s ease-in-out backwards; }
+  .how-dot { transform-box: fill-box; transform-origin: center; animation: how-dot 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+  .how-word { animation: how-word 0.4s ease-out backwards; }
+}
+@keyframes how-ink { from { stroke-dashoffset: 1; } }
+@keyframes how-dot { from { transform: scale(0); } }
+@keyframes how-word { from { opacity: 0; translate: 0 4px; } }

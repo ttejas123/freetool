@@ -6,7 +6,7 @@ import { fetchAll, type NewsItem, type NewsResult } from '@/lib/news';
 import { PixelatedIcon, Reveal, SectionHead } from './StudioSections';
 
 /*
- * "Today in tech." on the home page: two large pictures with a headline each, nothing more. The rest,
+ * "Today in tech." on the home page: two large pictures with a headline each; the source shows on hover. The rest,
  * with sources, times and search, is on /tech-news.
  * Feeds load once the section nears the screen and refresh every 10 minutes; the section hides itself
  * if they cannot be loaded.
@@ -41,7 +41,7 @@ const Story = ({ item }: { item: NewsItem }) => (
       )}
     </span>
     <h3 className="mt-5 md:mt-6 max-w-[26em] text-[clamp(1.35rem,1.9vw,2.25rem)] font-light tracking-[-0.04em] leading-[1.15] text-pretty line-clamp-2">{item.title}</h3>
-    <span className="mt-2 block text-sm md:text-[15px] font-light text-gray-500 dark:text-gray-400">{item.source.name}</span>
+    <span className="mt-2 block text-sm md:text-[15px] font-light text-gray-500 dark:text-gray-400 opacity-0 -translate-y-1 transition-[opacity,translate] duration-500 ease-out group-hover:opacity-100 group-hover:translate-y-0 group-focus-visible:opacity-100 group-focus-visible:translate-y-0 motion-reduce:transition-none">{item.source.name}</span>
   </a>
 );
 

@@ -50,7 +50,7 @@ export const SectionHead = ({
     <div className="mb-10 md:mb-14 grid gap-5 md:grid-cols-2 md:gap-x-3 md:[align-items:last_baseline]">
       <SectionTitle>{title}</SectionTitle>
       <div className="flex flex-col items-start gap-5 md:flex-row md:justify-between md:gap-10 md:[align-items:last_baseline]">
-        <p className="max-w-[25rem] text-base lg:text-lg font-light leading-snug text-pretty text-gray-600 dark:text-gray-400">{text}</p>
+        <p className="max-w-[25rem] text-base lg:text-lg font-light leading-snug text-pretty text-[#7f58ea] dark:text-brand-300">{text}</p>
         <a
           href={href}
           className="group shrink-0 inline-flex items-center gap-2 text-base lg:text-lg font-light leading-snug text-gray-900 dark:text-white underline decoration-1 underline-offset-[6px] decoration-gray-400 hover:decoration-current transition-colors"
@@ -318,23 +318,12 @@ export const ServicesRow = () => {
 
 /* ─── Studio statement ───────────────────────────────────────────────────── */
 
-export const StudioStatement = ({ categories, onPick }: { categories: string[]; onPick: (cat: string) => void }) => (
-  <section className="container mx-auto px-6 mb-28 md:mb-36">
-    <Reveal className="max-w-3xl mx-auto text-center">
-      <p className="text-3xl md:text-[2.6rem] font-medium tracking-[-0.035em] leading-[1.12] text-gray-900 dark:text-white">
-        We&rsquo;re FreeTool<sup className="text-[0.5em] align-super">®</sup> — an independent software studio building websites and apps
-        for businesses, and free, browser-based utilities for everyday work.
+export const StudioStatement = () => (
+  <section className="mb-28 bg-ft-lavender px-6 py-28 md:mb-36 md:py-44 dark:bg-ft-purple">
+    <Reveal className="text-center">
+      <p className="mx-auto max-w-3xl text-balance text-3xl md:text-[2.6rem] font-medium tracking-[-0.035em] leading-[1.12] text-ft-ink dark:text-white">
+        We&rsquo;re FreeTool. We make free tools for everyday work, and build websites and apps for businesses.
       </p>
-      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] uppercase tracking-[0.08em] text-gray-500 dark:text-gray-400">
-        {categories.map((cat, i) => (
-          <React.Fragment key={cat}>
-            {i > 0 && <span aria-hidden="true">/</span>}
-            <button onClick={() => onPick(cat)} className="uppercase hover:text-gray-900 dark:hover:text-white transition-colors">
-              {cat}
-            </button>
-          </React.Fragment>
-        ))}
-      </div>
     </Reveal>
   </section>
 );

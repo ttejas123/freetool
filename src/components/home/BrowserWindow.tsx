@@ -78,7 +78,7 @@ export const BrowserWindow = () => {
             in your browser.
           </>
         }
-        text="No logins, no uploads, no ads in your way."
+        text="Pick one, use it, close the tab."
         href="/tools/"
         link="All tools"
       />
