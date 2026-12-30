@@ -98,6 +98,10 @@ const SignupForm = () => {
   );
 };
 
+/* Over a link the bird fades out at the pointer and in on the name. Only "swap" animates, so take-off and landing stay seamless. */
+const swap =
+  'group-data-[bird=swap]/bird:transition-[opacity,scale] group-data-[bird=swap]/bird:duration-300 motion-reduce:transition-none!';
+
 /** `activeHref`: the main link the visitor is on, kept underlined and a little bolder. */
 export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
   const { footerRef, skyRef, birdRef, perchRef, onPointerMove, onPointerLeave } = useFooterBird();
@@ -116,9 +120,12 @@ export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
         ref={birdRef}
         viewBox="52 33 220.61 58.03"
         fill="currentColor"
-        className="absolute left-0 top-0 h-auto overflow-visible group-data-[bird=home]/bird:invisible"
+        className="absolute left-0 top-0 h-auto overflow-visible"
       >
-        <path d={ICON_PATH} />
+        <path
+          d={ICON_PATH}
+          className={`origin-center [transform-box:fill-box] group-data-[bird=home]/bird:opacity-0 group-data-[bird=swap]/bird:opacity-0 group-data-[bird=swap]/bird:scale-50 ${swap}`}
+        />
       </svg>
     </div>
 
@@ -160,8 +167,10 @@ export const SiteFooter = ({ activeHref }: { activeHref?: string }) => {
 
       {/* The name, edge to edge. The bird sits on it, and flies off to the pointer. */}
       <a href="/" aria-label="FreeTool home" className="block mt-10">
-        <span ref={perchRef} className="block w-[24%] ml-auto mr-[3%] mb-[1%] group-data-[bird=cursor]/bird:invisible group-data-[bird=flying]/bird:invisible">
-          <LogoIcon className="block w-full h-auto" />
+        <span ref={perchRef} className="block w-[24%] ml-auto mr-[3%] mb-[1%]">
+          <LogoIcon
+            className={`block w-full h-auto group-data-[bird=cursor]/bird:opacity-0 group-data-[bird=cursor]/bird:scale-75 group-data-[bird=flying]/bird:opacity-0 group-data-[bird=flying]/bird:scale-75 ${swap}`}
+          />
         </span>
         <LogoText className="block w-full h-auto" />
       </a>

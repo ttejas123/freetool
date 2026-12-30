@@ -3,13 +3,15 @@ import { ICON_PATH } from '../ui/Logo';
 
 /*
  * The footer bird's flight. It takes off from the FREETOOL name, flaps to the pointer, becomes the
- * cursor, and flies back to land on the name over links and fields or when the mouse leaves.
+ * cursor, and flies back to land on the name when the mouse leaves. Over links and fields it does not
+ * fly back: it fades out where it is and fades in on the name.
  *
  * The logo path itself is bent on every frame, so the wings flex and there is no second drawing;
  * with no flap it is exactly the logo, which makes take-off and landing seamless.
  * Everything is written straight to the DOM: a frame never re-renders React.
  *
- * data-bird on the footer: "home" (sitting), "flying" (in the air, normal cursor), "cursor" (at the pointer).
+ * data-bird on the footer: "home" (sitting), "flying" (in the air, normal cursor), "cursor" (at the pointer),
+ * "swap" (sitting again, after fading out over a link or field).
  */
 
 const CURSOR_W = 72; // bird width at the pointer, px
@@ -137,11 +139,15 @@ export const useFooterBird = () => {
 
   const onPointerMove = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
-    // links, buttons and fields keep their normal cursor, and the bird heads home
+    // links, buttons and fields keep their normal cursor: stop the flight and swap the bird back to the name
     const native = !!(e.target as HTMLElement).closest('a, button, input, textarea, select, label');
     pointer.current = native ? null : { x: e.clientX, y: e.clientY };
     const footer = footerRef.current;
-    if (native && footer?.dataset.bird === 'cursor') footer.dataset.bird = 'flying';
+    if (native && footer && frame.current) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      footer.dataset.bird = 'swap';
+    }
     if (!native && !frame.current) takeOff();
   };
   const onPointerLeave = () => {
