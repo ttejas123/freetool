@@ -319,9 +319,9 @@ export const ServicesRow = () => {
 /* ─── Studio statement ───────────────────────────────────────────────────── */
 
 export const StudioStatement = () => (
-  <section className="container mx-auto px-6 mb-28 md:mb-36">
-    <Reveal className="max-w-3xl mx-auto text-center">
-      <p className="text-3xl md:text-[2.6rem] font-medium tracking-[-0.035em] leading-[1.12] text-gray-900 dark:text-white">
+  <section className="mb-28 bg-ft-lavender px-6 py-28 md:mb-36 md:py-44 dark:bg-ft-purple">
+    <Reveal className="text-center">
+      <p className="mx-auto max-w-3xl text-balance text-3xl md:text-[2.6rem] font-medium tracking-[-0.035em] leading-[1.12] text-ft-ink dark:text-white">
         We&rsquo;re FreeTool. We make free tools for everyday work, and build websites and apps for businesses.
       </p>
     </Reveal>

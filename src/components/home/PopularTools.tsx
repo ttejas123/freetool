@@ -11,7 +11,7 @@ import { HowItWorks } from './HowItWorks';
 import { QUICK_TOOLS, STEPS } from './QuickTools';
 
 /*
- * "Popular tools.": the most-opened tools as one group of black cards in two uneven columns. Each card
+ * "Popular tools.": the most-opened tools as one group of cards, white in light mode and black in dark, in two uneven columns. Each card
  * has its tool's illustration and a small working version of it, and folds down to its name. Once in view the cards slide
  * together, then their rows come in one by one out of a blur (.pop-* in index.css).
  */
@@ -21,13 +21,13 @@ const nth = (n: number) => ({ '--n': n }) as React.CSSProperties;
 
 /** The round light at the end of a row: amber when the row is on. */
 const Light = ({ on }: { on: boolean }) => (
-  <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors duration-300 ${on ? 'border-amber-500/50 bg-amber-500/15' : 'border-white/15 bg-white/5'}`}>
+  <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-colors duration-300 ${on ? 'border-amber-500/50 bg-amber-500/15' : 'border-gray-300 dark:border-white/15 bg-white dark:bg-white/5'}`}>
     <span className={`h-3 w-3 rounded-full bg-amber-500 transition-[scale,opacity] duration-300 ${on ? '' : 'scale-0 opacity-0'}`} />
   </span>
 );
 
 const ROW = 'pop-in flex w-full items-center gap-4 rounded-xl border px-3 py-2.5 text-left transition-colors duration-300';
-const rowTone = (on: boolean) => (on ? 'border-white/20 bg-white/[0.06] text-white' : 'border-transparent bg-white/[0.02] text-white/65 hover:bg-white/[0.06] hover:text-white');
+const rowTone = (on: boolean) => (on ? 'border-gray-300 dark:border-white/20 bg-gray-100 dark:bg-white/[0.06] text-ft-ink dark:text-white' : 'border-transparent bg-gray-50 dark:bg-white/[0.02] text-gray-600 dark:text-white/65 hover:bg-gray-100 dark:hover:bg-white/[0.06] hover:text-ft-ink dark:hover:text-white');
 
 const Field = ({ label, value, onChange, n = 0 }: { label: string; value: string; onChange: (v: string) => void; n?: number }) => (
   <input
@@ -39,7 +39,7 @@ const Field = ({ label, value, onChange, n = 0 }: { label: string; value: string
     autoComplete="off"
     autoCapitalize="off"
     style={nth(n)}
-    className="pop-in w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base md:text-lg font-light tracking-[-0.02em] text-white outline-none transition-colors focus:border-amber-500"
+    className="pop-in w-full rounded-xl border border-gray-300 dark:border-white/15 bg-gray-100 dark:bg-white/[0.04] px-4 py-3 text-base md:text-lg font-light tracking-[-0.02em] text-ft-ink dark:text-white outline-none transition-colors focus:border-amber-500"
   />
 );
 
@@ -51,7 +51,7 @@ const parse = (text: string): unknown => {
     return undefined;
   }
 };
-const NotYet = () => <p className="px-1 py-3 text-white/60">Not valid JSON yet.</p>;
+const NotYet = () => <p className="px-1 py-3 text-gray-600 dark:text-white/60">Not valid JSON yet.</p>;
 
 /* ─── What each card does ───────────────────────────────────────────────── */
 
@@ -76,14 +76,14 @@ const PipelineCard = () => {
               style={nth(i + 1)}
               className={`${ROW} cursor-pointer ${rowTone(is)}`}
             >
-              <span className="font-mono text-[13px] text-white/60">{i + 1}</span>
+              <span className="font-mono text-[13px] text-gray-600 dark:text-white/60">{i + 1}</span>
               <span className="flex-1 text-base md:text-lg font-light first-letter:uppercase">{step}</span>
               <Light on={is} />
             </button>
           );
         })}
       </div>
-      <p style={nth(4)} className="pop-in truncate px-1 pt-2 font-mono text-[15px] text-amber-400" aria-live="polite">
+      <p style={nth(4)} className="pop-in truncate px-1 pt-2 font-mono text-[15px] text-amber-700 dark:text-amber-400" aria-live="polite">
         {out || '\u00a0'}
       </p>
     </>
@@ -96,13 +96,13 @@ const JsonCard = () => {
   return (
     <>
       <Field label="JSON to format" value={text} onChange={setText} />
-      <div style={nth(1)} className="pop-in mt-2 h-[190px] overflow-auto rounded-xl bg-white/[0.03] px-4 py-3">
+      <div style={nth(1)} className="pop-in mt-2 h-[190px] overflow-auto rounded-xl bg-gray-100 dark:bg-white/[0.03] px-4 py-3">
         {data === undefined ? (
           <NotYet />
         ) : (
-          <pre className="font-mono text-[15px] leading-[1.8] text-white/65">
+          <pre className="font-mono text-[15px] leading-[1.8] text-gray-600 dark:text-white/65">
             {(JSON.stringify(data, null, 2) ?? '').split(/("(?:[^"\\]|\\.)*"\s*:)/).map((part, i) => (
-              <span key={i} className={i % 2 ? 'text-white' : 'text-amber-400'}>{part}</span>
+              <span key={i} className={i % 2 ? 'text-ft-ink dark:text-white' : 'text-amber-700 dark:text-amber-400'}>{part}</span>
             ))}
           </pre>
         )}
@@ -129,15 +129,15 @@ const ViewerCard = () => {
       ) : (
         <div className="mt-2 grid max-h-[260px] grid-cols-2 gap-1.5 overflow-auto">
           {keys.map(([k, v], i) => (
-            <div key={k} style={nth(Math.min(i, 5) + 1)} className="pop-in relative min-w-0 rounded-xl bg-white/[0.04] px-4 py-3">
-              <span className="block truncate pr-7 font-mono text-[13px] text-white/60">{k}</span>
+            <div key={k} style={nth(Math.min(i, 5) + 1)} className="pop-in relative min-w-0 rounded-xl bg-gray-100 dark:bg-white/[0.04] px-4 py-3">
+              <span className="block truncate pr-7 font-mono text-[13px] text-gray-600 dark:text-white/60">{k}</span>
               <span className="mt-2 block truncate text-base md:text-lg font-light">{JSON.stringify(v)}</span>
-              <button type="button" aria-label={`Remove ${k}`} onClick={() => drop(k)} className="absolute right-1.5 top-1.5 grid h-8 w-8 cursor-pointer place-items-center rounded-full text-white/60 transition-colors hover:text-white">
+              <button type="button" aria-label={`Remove ${k}`} onClick={() => drop(k)} className="absolute right-1.5 top-1.5 grid h-8 w-8 cursor-pointer place-items-center rounded-full text-gray-600 dark:text-white/60 transition-colors hover:text-ft-ink dark:hover:text-white">
                 <X className="h-4 w-4" strokeWidth={1.5} />
               </button>
             </div>
           ))}
-          {!keys.length && <p className="col-span-2 px-1 py-3 font-mono text-[15px] text-amber-400">{JSON.stringify(data)}</p>}
+          {!keys.length && <p className="col-span-2 px-1 py-3 font-mono text-[15px] text-amber-700 dark:text-amber-400">{JSON.stringify(data)}</p>}
         </div>
       )}
     </>
@@ -152,7 +152,7 @@ const QrCard = () => {
   return (
     <>
       <Field label="Link for the QR code" value={text} onChange={setText} />
-      <div style={nth(1)} className="pop-in mt-2 grid place-items-center rounded-xl bg-white p-5">
+      <div style={nth(1)} className="pop-in mt-2 grid place-items-center rounded-xl bg-gray-100 p-5 dark:bg-white">
         <QRCodeSVG value={value} level="M" fgColor="#141414" className="h-[180px] w-[180px]" />
       </div>
     </>
@@ -174,7 +174,7 @@ const Body = ({ tool }: { tool: RegistryTool }) => {
   const Quick = QUICK_TOOLS[tool.id];
   if (!Quick) return null;
   return (
-    <div style={nth(0)} className="pop-in rounded-xl bg-white p-4 text-ft-ink">
+    <div style={nth(0)} className="pop-in rounded-xl border border-gray-200 bg-white p-4 text-ft-ink dark:border-transparent">
       <Quick />
     </div>
   );
@@ -210,15 +210,15 @@ const Card = ({ tool, from, tone }: { tool: RegistryTool; from: string; tone: st
   const [open, setOpen] = useState(true);
   const body = `popular-${tool.id}`;
   return (
-    <article style={{ '--from': from } as React.CSSProperties} className="pop-card rounded-[20px] border border-transparent bg-ft-ink text-white dark:border-white/10">
+    <article style={{ '--from': from } as React.CSSProperties} className="pop-card rounded-[20px] border border-gray-200 bg-white text-ft-ink dark:border-white/10 dark:bg-ft-ink dark:text-white">
       <header style={nth(0)} className="pop-in flex items-center gap-2 p-3 pl-4 md:pl-5">
         <h3 className="min-w-0 flex-1">
           <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)} className="group flex w-full cursor-pointer items-center gap-4 rounded-lg text-left">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/[0.06] text-amber-400">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gray-100 dark:bg-white/[0.06] text-amber-700 dark:text-amber-400">
               <PixelatedIcon icon={tool.icon} className="h-6 w-6" />
             </span>
             <span className="min-w-0 flex-1 truncate text-lg md:text-xl font-normal leading-tight tracking-[-0.03em]">{tool.name}</span>
-            <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-white/60 transition-[rotate,color] duration-500 group-hover:text-white ${open ? 'rotate-180' : ''}`} strokeWidth={1.5} />
+            <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-gray-600 dark:text-white/60 transition-[rotate,color] duration-500 group-hover:text-ft-ink dark:group-hover:text-white ${open ? 'rotate-180' : ''}`} strokeWidth={1.5} />
           </button>
         </h3>
         <a
@@ -226,14 +226,14 @@ const Card = ({ tool, from, tone }: { tool: RegistryTool; from: string; tone: st
           aria-label={`Open ${tool.name}`}
           title={`Open ${tool.name}`}
           onClick={() => recordToolView(tool.id)}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/60 transition-[color,rotate] duration-300 hover:rotate-45 hover:text-white"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-gray-600 dark:text-white/60 transition-[color,rotate] duration-300 hover:rotate-45 hover:text-ft-ink dark:hover:text-white"
         >
           <ArrowUpRight className="h-5 w-5" strokeWidth={1.5} aria-hidden="true" />
         </a>
       </header>
       <div id={body} inert={!open} className={`grid transition-[grid-template-rows,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0'}`}>
         <div className="min-h-0 overflow-hidden">
-          <div className="mx-4 border-t border-white/10 pb-4 pt-4 md:mx-5 md:pb-5">
+          <div className="mx-4 border-t border-gray-200 dark:border-white/10 pb-4 pt-4 md:mx-5 md:pb-5">
             <Picture tool={tool} tone={tone} />
             <Body tool={tool} />
           </div>
