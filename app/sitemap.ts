@@ -20,6 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/terms/`, lastModified: today, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${base}/cookie-policy/`, lastModified: today, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${base}/tech-news/`, lastModified: today, changeFrequency: 'daily', priority: 0.8 },
+    ...['tejas', 'khushboo', 'sneha'].map((name) => ({ url: `${base}/${name}/`, lastModified: today, changeFrequency: 'monthly' as const, priority: 0.6 })),
   ];
 
   const toolPages: MetadataRoute.Sitemap = toolRegistry.map((tool) => ({
