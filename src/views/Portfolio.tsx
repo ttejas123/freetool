@@ -209,6 +209,17 @@ const Ticker = ({ items }: { items: Person['brands']['items'] }) => {
   );
 };
 
+/** A resume, with a face and lines of text, and an arrow that drops into a tray under the mouse. */
+const ResumeGlyph = () => (
+  <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M23 41H11a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h15l9 9v8M26 4v9h9" />
+    <circle cx="16.5" cy="13" r="2.75" />
+    <path d="M11.5 22c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5M26 20h3M13 28h12M13 33.5h8" />
+    <path d="M35 26v11M30.5 33l4.5 4.5 4.5-4.5" className="transition-transform duration-500 ease-[var(--ease)] group-hover:translate-y-[3px] motion-reduce:transition-none" />
+    <path d="M28 40v1.5A2.5 2.5 0 0 0 30.5 44h9a2.5 2.5 0 0 0 2.5-2.5V40" />
+  </svg>
+);
+
 const section = 'relative scroll-mt-16 min-[810px]:scroll-mt-[71px]';
 const heading = 'folio-h2 pt-6 pb-12 min-[810px]:pb-20';
 
@@ -475,12 +486,15 @@ export const Portfolio = ({ person }: { person: Person }) => {
         {person.cv && (
           <a
             href={person.cv}
+            // a file on this site is saved; a link elsewhere opens in a new tab
+            download={person.cv.startsWith('/') || undefined}
             target="_blank"
             rel="noopener noreferrer"
-            className="folio-pill fixed bottom-6 right-6 z-40 flex h-[52px] items-center gap-3 rounded-[26px] bg-[color:var(--accent)] px-[22px] font-medium text-[#0c0c0c] transition-colors duration-300 hover:bg-[color:var(--ink)] hover:text-[color:var(--bg)]"
+            aria-label={`Download ${first}’s resume`}
+            title="Download resume"
+            className="folio-pill group fixed bottom-6 right-6 z-40 grid h-[72px] w-[72px] place-items-center rounded-full bg-[color:var(--accent)] text-[#0c0c0c] transition-colors duration-300 hover:bg-[color:var(--ink)] hover:text-[color:var(--bg)]"
           >
-            Download Resume
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M8 1.5v9M4.5 7 8 10.5 11.5 7M2 14h12" /></svg>
+            <ResumeGlyph />
           </a>
         )}
       </div>

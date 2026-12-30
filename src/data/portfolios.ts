@@ -66,6 +66,7 @@ export const PORTFOLIOS: Record<'tejas' | 'khushboo' | 'sneha', Portfolio> = {
     intro: 'Backend-heavy full stack engineer focused on realtime architectures and distributed systems.',
     status: 'Available for opportunities.',
     email: TEJAS.email,
+    cv: '/resumes/Tejas_Thakare_Resume.docx',
     portrait: pic('portrait-tejas', 720, 800),
     nameWidth: 2.25,
     reel: ['Anomaly Detection Engine', 'Realtime Analytics Dashboard', 'Client Onboarding Automation', 'Distributed Caching Layer', 'NFT Minting Platform'],
@@ -153,7 +154,17 @@ export const PORTFOLIOS: Record<'tejas' | 'khushboo' | 'sneha', Portfolio> = {
     reel: ['Totality Solutions', 'Rolta', 'Prinova', 'Ledlum', 'Rational Equity'],
     brands: {
       title: 'Brands I’ve built for:',
-      items: ['Prinova', 'Totality', 'Rolta', 'Rational Equity', 'Jentra', 'Ledlum', 'Parqon', 'Deceuninck', 'Design POV'].map((name) => ({ name })),
+      items: [
+        { name: 'Prinova', logo: `${DIR}logo-k-prinova.webp`, w: 184, h: 35 },
+        { name: 'Totality', logo: `${DIR}logo-k-totality.webp`, w: 160, h: 41 },
+        { name: 'Rolta', logo: `${DIR}logo-k-rolta.webp`, w: 184, h: 31 },
+        { name: 'Rational Equity', logo: `${DIR}logo-k-rational.webp`, w: 166, h: 40 },
+        { name: 'Jentra', logo: `${DIR}logo-k-jentra.webp`, w: 170, h: 39 },
+        { name: 'Ledlum', logo: `${DIR}logo-k-ledlum.webp`, w: 171, h: 39 },
+        { name: 'Parqon', logo: `${DIR}logo-k-parqon.webp`, w: 173, h: 38 },
+        { name: 'Deceuninck', logo: `${DIR}logo-k-deceuninck.webp`, w: 88, h: 54 },
+        { name: 'Design POV', logo: `${DIR}logo-k-pov.webp`, w: 184, h: 23 },
+      ],
     },
     services: [
       { glyph: 'fan', title: 'Web Development', items: ['React and Next.js websites', 'Web apps and dashboards', 'Responsive layouts', 'Smooth animations', 'Micro-interactions'] },
