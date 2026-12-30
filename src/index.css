@@ -532,9 +532,3 @@
 @keyframes how-ink { from { stroke-dashoffset: 1; } }
 @keyframes how-dot { from { transform: scale(0); } }
 @keyframes how-word { from { opacity: 0; translate: 0 4px; } }
-
-/* Portfolio pages (views/Portfolio.tsx): the strip of words slides by without end */
-.folio-strip { animation: folio-strip 40s linear infinite; }
-.folio-strip:hover { animation-play-state: paused; }
-@keyframes folio-strip { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .folio-strip { animation: none; } }

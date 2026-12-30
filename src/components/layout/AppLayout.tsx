@@ -40,7 +40,7 @@ const noSubscription = () => () => {};
 const readPopup = () => new URLSearchParams(window.location.search).get('popup') === 'true';
 
 /** The team's portfolios stand alone: no site header or footer. */
-const PORTFOLIO_PATH = /^\/(tejas|khushboo|sneha)\/?$/;
+const PORTFOLIO_PATH = /^(\/about)?\/(tejas|khushboo|sneha)\/?$/;
 
 export const AppLayout = ({ children }: { children: React.ReactNode }) => {
   const { theme, toggleTheme } = useAppStore();
